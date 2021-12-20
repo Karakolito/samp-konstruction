@@ -1,14 +1,18 @@
 # samp-map-editor
 Инструкция по сборке:
-1. Скачайте и установите **Borland Delphi 7**
+1. Скачайте и установите **[Borland Delphi 7](https://dl.vsergeenko.com/Delphi7.iso)**
 2. Скачайте и скомпилируйте компоненты (см. ниже)
 3. Склонируйте репозиторий:
 ```
 git clone https://github.com/vsergeenko777/samp-map-editor.git
 ```
-4. Откройте проект **samp-map-editor/editor.dpr** через Borland Delphi 7
-5. Нажмите **Ctrl+F9** (или Project -> Compile editor), компиляция должна завершиться успешно
-6. В папке проекта появится исполняемый файл **editor.exe**, дополните его DLL (GTAINTERFACE.dll и newton.dll) и попробуйте запустить
+4. В Borland Delphi 7 выберите **Component -> Install Component**, откроется окно **Install Component**
+5. Во вкладке **Info existing package** нажмите **Browse** около **Unit file name** и выберите все файлы из папки **samp-map-editor/components**
+6. Оставьте остальные поля по умолчанию и нажмите OK, подтвердите пересборку пакета и закройте сообщение про успешную установку компонентов
+7. Закройте проект (File -> Close All), не сохраняя его
+8. Откройте проект **samp-map-editor/editor.dpr** через Borland Delphi 7
+9. Нажмите **Ctrl+F9** (или Project -> Compile editor), компиляция должна завершиться успешно
+10. В папке проекта появится исполняемый файл **editor.exe**, дополните его DLL (GTAINTERFACE.dll и newton.dll) и попробуйте запустить
 ### Компоненты
 Скачайте необходимые компоненты:
 * [GLScene 1.0.0.0714](https://sourceforge.net/projects/glscene/files/GLScene/GLScene%20v1.0.0.0714/glscene_v_1000714_delphi7_full.7z/download)
@@ -48,6 +52,6 @@ C:\GLScene\Source\VideoAPIs
 4. Возможно, при компиляции появится ошибка про неожиданные символы в файле **SynHighlighterJava.pas**, удалите их (в начале файла, до фигурной скобки) и попробуйте скомпилировать ещё раз
 5. Если компиляция завершилась успешно, закройте проект
 6. Откройте проект **C:\SynEdit\Packages\D7\SynEdit_D7.dpk** (именно **D7**), снова проигнорируйте ошибку про .res файл
-7. В окне **Package - SynEdit_D7.dpk** нажмите Compile
+7. В окне **Package - SynEdit_D7.dpk** нажмите Compile, после успешной компиляции нажмите Install
 8. Снова откройте **Enviroment Options** (как в инструкции выше), перейдите в **Library**, откройте **Library path** и добавьте путь **C:\SynEdit\Source**
 9. Проект можно закрыть, сохраняя или не сохраняя - без разницы
