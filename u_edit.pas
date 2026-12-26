@@ -1303,7 +1303,8 @@ begin
             needdff := lowercase(city.IDE[iide].Objects[ii].ModelName + '.dff');
 						needtxd := lowercase(city.IDE[iide].Objects[ii].TextureName + '.txd');
 
-						for i:= 4 downto 0 do begin
+						// todos, tambien cutscene.img: SA-MP usa texturas de ahi (la mesa 19922, por ejemplo)
+						for i:= high(city.imglist) downto 0 do begin
 							if city.imglist[i] <> nil then
 							begin
 								if city.IDE[iide].Objects[ii].modelinimg = -1 then

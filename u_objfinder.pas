@@ -528,7 +528,9 @@ var
 begin
   Result := TList.Create;
   if FTxd <> nil then
-    Result.Add(FTxd);
+    Result.Add(FTxd)
+  else if SameText(FTxdName, 'particle') then   // no esta en ningun .img: se carga al abrir
+    Result.Add((GtaObject.Components[particletxd] as TTxdUnit).texture);
   if (GtaObject.Components[vehicletxd] as TTxdUnit).texture <> nil then
     Result.Add((GtaObject.Components[vehicletxd] as TTxdUnit).texture);
   if city.globaltextures <> nil then
