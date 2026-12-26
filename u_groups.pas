@@ -6,6 +6,7 @@
     DrawGroupTints             tine los objetos: el grupo senalado y, con opt_showgroups, todos
     DrawGroupChain             la cadena de aros a la derecha de la vista, uno por grupo
     GroupAt(x, y)              grupo del aro que hay en ese punto, o 0
+    GroupsButtonAt(x, y)       si ahi esta el boton de encima, que abre la lista de todos
 
   En el codigo, cada objeto lo dice al final de su comentario: [group: Estantes #4DA3FF].
   El .map lleva ademas una linea por grupo (GroupLines), que conserva su orden.
@@ -44,6 +45,8 @@ var
   opt_showgroups: boolean = False;   // se eligen en Editor Options
   opt_groupnames: TGroupNames = gnNear;
   Groups: array of TGroup;           // el grupo n esta en n - 1
+  grouplistopen: boolean = False;    // los pone u_grouppanel: su lista esta abierta,
+  grouplisthover: integer = 0;       // y el grupo que se senala en ella, o 0
 
 procedure ClearGroups;
 // Rehace las cuentas de Groups. selection: lineas 'ipl objeto'.
@@ -72,6 +75,7 @@ procedure DrawGroupTints;
 procedure DrawGroupChain(vieww, viewh: integer);
 procedure HideGroupChain;
 function GroupAt(x, y: integer): integer;
+function GroupsButtonAt(x, y: integer): boolean;
 function GroupY(id: integer): integer;           // altura de su aro, o -1
 function ScrollGroups(x, delta: integer): boolean;   // la rueda, si no caben todos
 
@@ -88,7 +92,7 @@ const
   THICK      = 3;
   STEP       = 31;     // de un aro al siguiente
   MIN_STEP   = 25;     // si hay muchos se juntan hasta aqui; luego, la rueda
-  TOP_ROOM   = 66;     // libre arriba, para los iconos, y abajo, para "Object options"
+  TOP_ROOM   = 97;     // libre arriba, para los iconos y el boton, y abajo, para "Object options"
   LOW_ROOM   = 232;
 
   SHOWN_TINT = 0.40;   // fuerza del color con opt_showgroups
@@ -112,6 +116,7 @@ var
   scroll: integer = 0;         // aros que quedan por encima
   hidden: integer = 0;         // cuantos no caben
   hovered: integer = 0;
+  buttony: integer = -1;       // altura del boton de la lista, o -1 si no se ve
   pickedfree: integer = 0;     // creados seleccionados sin grupo; un prefab es uno
   imported: TStringList;       // nombre en el archivo que se lee -> numero de grupo
 
@@ -658,6 +663,7 @@ begin
   rings   := nil;
   hovered := 0;
   hidden  := 0;
+  buttony := -1;
 end;
 
 procedure Disc(x, y, inner, outer: double);
@@ -703,10 +709,41 @@ begin
   glColor4f(byte(color shr 16) / 255, byte(color shr 8) / 255, byte(color) / 255, alpha);
 end;
 
+// El boton de la lista: un aro mas de la cadena, gris y con tres rayas dentro.
+procedure DrawButton(x: integer; pointed: boolean);
+var
+  i: integer;
+  r: double;
+begin
+  r := RADIUS;
+  if pointed then
+    r := RADIUS + 2;
+  glColor4f(0.08, 0.09, 0.10, 0.85);
+  Disc(x, buttony, 0, r + 1.5);
+  if grouplistopen then
+    SetColor($FFD91A, 1)
+  else if pointed then
+    SetColor($F2F2F2, 1)
+  else
+    glColor4f(0.75, 0.75, 0.75, 1);
+  Disc(x, buttony, r - 2, r);
+  for i := -1 to 1 do
+  begin
+    glBegin(GL_QUADS);
+    glVertex2f(x - 4, buttony + i * 4);
+    glVertex2f(x + 4, buttony + i * 4);
+    glVertex2f(x + 4, buttony + i * 4 + 1);
+    glVertex2f(x - 4, buttony + i * 4 + 1);
+    glEnd;
+  end;
+end;
+
 // Lo que se ve el nombre de un aro, de 0 a 1. free: si el raton esta sobre la vista.
 function NameAlpha(const ring: TRing; const mouse: TPoint; free: boolean): single;
 begin
   Result := 0;
+  if grouplistopen then   // la lista ya los dice, y los taparia a medias
+    exit;
   if (opt_groupnames = gnAlways) or ((opt_groupnames = gnNear) and (ring.id = hovered)) then
     Result := 1
   else if (opt_groupnames = gnNear) and free then
@@ -731,7 +768,7 @@ end;
 
 procedure DrawGroupChain(vieww, viewh: integer);
 var
-  free: boolean;
+  free, onbutton: boolean;
   alpha: single;
   live: array of integer;
   i, n, fit, half, step_, x, y: integer;
@@ -756,7 +793,7 @@ begin
   // en el medio, sin llegar a los iconos de arriba ni a "Object options"
   half  := Max(2 * STEP, Min(viewh div 2 - TOP_ROOM, viewh - LOW_ROOM - viewh div 2));
   step_ := EnsureRange((2 * half) div n, MIN_STEP, STEP);
-  fit   := Min(Min(n, MAX_SIDES), Max(1, (2 * half) div step_));
+  fit   := Min(Min(n, MAX_SIDES - 1), Max(1, (2 * half) div step_));
   hidden := n - fit;
   scroll := EnsureRange(scroll, 0, hidden);
   SetLength(rings, fit);
@@ -766,6 +803,7 @@ begin
     rings[i].x  := vieww - CHAIN_WIDTH div 2 - 3;
     rings[i].y  := viewh div 2 - ((fit - 1) * step_) div 2 + i * step_;
   end;
+  buttony := rings[0].y - STEP;
 
   GetCursorPos(pt);
   pt := GtaEditor.GlPanel.ScreenToClient(pt);
@@ -773,9 +811,20 @@ begin
   free := (gcp or Gizmo.Dragging or GtaEditor.panelat(pt.x, pt.y)) = False;
   if free then
     hovered := GroupAt(pt.x, pt.y);
+  onbutton := free and GroupsButtonAt(pt.x, pt.y);
+  if LiveGroup(grouplisthover) then
+    hovered := grouplisthover;
 
   Begin2D(vieww, viewh);
   x := rings[0].x;
+  if scroll = 0 then   // si no, ahi va la flecha
+  begin
+    glColor4f(0.08, 0.09, 0.10, 0.72);
+    Link(x, buttony + RADIUS, rings[0].y - RADIUS, 2.5);
+    glColor4f(0.75, 0.75, 0.75, 1);
+    Link(x, buttony + RADIUS - 1, rings[0].y - RADIUS + 1, 1);
+  end;
+  DrawButton(x, onbutton);
   // los eslabones, primero en oscuro para que se vean sobre cualquier fondo
   for i := 1 to fit - 1 do
   begin
@@ -813,6 +862,8 @@ begin
     if alpha > 0.02 then
       DrawSide(i, x - RADIUS - 10, rings[i].y, vieww, viewh, ShownName(rings[i]), alpha);
   end;
+  if onbutton and (grouplistopen = False) then
+    DrawSide(MAX_SIDES - 1, x - RADIUS - 10, buttony, vieww, viewh, 'All groups', 1);
 end;
 
 function GroupAt(x, y: integer): integer;
@@ -823,6 +874,12 @@ begin
   for i := 0 to High(rings) do
     if (Abs(x - rings[i].x) <= CHAIN_WIDTH div 2 - 3) and (Abs(y - rings[i].y) <= RADIUS + 2) then
       Result := rings[i].id;
+end;
+
+function GroupsButtonAt(x, y: integer): boolean;
+begin
+  Result := (buttony <> -1) and (Length(rings) > 0) and (Abs(x - rings[0].x) <= CHAIN_WIDTH div 2 - 3) and
+    (Abs(y - buttony) <= RADIUS + 2);
 end;
 
 function GroupY(id: integer): integer;

@@ -3907,6 +3907,13 @@ begin
     exit;
   end;
 
+  if (Sender <> nil) and (gcp = False) and (Gizmo.Dragging = False) and GroupsButtonAt(X, Y) then
+  begin
+    if (button = mbLeft) and (Shift * [ssDouble, ssTriple, ssQuad] = []) then   // dos clics cuentan como uno
+      ToggleGroupList;
+    exit;
+  end;
+
   if (Sender <> nil) and (button = mbRight) and (gcp = False) and (Gizmo.Dragging = False) and (GroupAt(X, Y) > 0) then
   begin
     GoToGroup(GroupAt(X, Y));
@@ -4250,6 +4257,8 @@ begin
     exit;
   GetCursorPos(pt);
   pt := GlPanel.ScreenToClient(pt);
+  if GroupsButtonAt(pt.x, pt.y) then
+    exit;
   if GroupAt(pt.x, pt.y) > 0 then
   begin
     if wnd_group = nil then
@@ -6649,7 +6658,7 @@ end;
 // Si ese punto de la vista no es de la escena: un panel, un icono o el aro de un grupo.
 function TGtaEditor.overlayat(x, y: integer): boolean;
 begin
-  Result := panelat(x, y) or (GroupAt(x, y) > 0);
+  Result := panelat(x, y) or (GroupAt(x, y) > 0) or GroupsButtonAt(x, y);
 end;
 
 // Si un panel (los buscadores...) o un icono tapa ese punto de la vista.

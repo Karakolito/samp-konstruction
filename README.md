@@ -114,6 +114,9 @@ Con varios objetos creados seleccionados, "Group these objects" los une en un gr
 de una cadena en el medio del borde derecho: al señalarlo se lee su nombre y sus objetos se ven con su color, también a través de lo que
 los tape; un clic los selecciona, el clic derecho lleva la cámara hasta él y doble clic abre su nombre y su color, con "Ungroup". El aro está lleno
 si el grupo está seleccionado entero y lleva un punto si lo está en parte. Si no caben todos, la rueda recorre la cadena.
+El aro gris con tres rayas, encima de la cadena, abre la lista de todos los grupos. Un clic en uno lo selecciona y permite cambiarle ahí
+mismo el nombre y el color; con Ctrl se suma a la selección y con doble clic la cámara va hasta él. Las flechas y Enter pasan de uno a otro
+sin soltar el teclado. "Show colors", en el título, pinta en el mapa todos los grupos a la vez.
 Al pasar el ratón por un objeto agrupado, el nombre y el color de su grupo salen abajo en el centro, junto a su nota.
 En la vista, Ctrl+clic en un objeto agrupado selecciona el grupo entero, o lo quita; un clic normal sigue eligiendo solo ese objeto.
 El mismo botón cambia según lo elegido: "Ungroup", "Remove from..." con una parte del grupo y "Add to..." con un grupo y objetos sueltos.
