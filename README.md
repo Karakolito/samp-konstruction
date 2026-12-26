@@ -195,8 +195,10 @@ El cuadro de abajo a la izquierda recuerda los controles y permite elegir si se 
 creados, a los del mapa o a ambos.
 
 Teclado: Ctrl+C copia, Ctrl+V pega en el mismo sitio, Supr borra, Ctrl+Z deshace y Ctrl+Y rehace
-(hasta que se cambie otra cosa). Q y E giran lo seleccionado 90° y -90° en horizontal;
-varios objetos giran juntos alrededor de su centro.
+(hasta que se cambie otra cosa). Q y E giran lo seleccionado 90° y -90° en horizontal (eje Z);
+con Shift, sobre el eje X, y con Ctrl, sobre el Y: los del mapa, como los anillos rojo y verde. Varios objetos giran juntos alrededor de su
+centro. "Object options" tiene un botón por eje: clic gira 90° y clic derecho, -90°.
+Ahí mismo, "Bring to camera" trae lo seleccionado delante de la cámara, sin girarlo y conservando las distancias entre los objetos.
 
 Cámara: W, A, S y D la mueven despacio y a velocidad constante. Manteniendo Alt se mira con el ratón a esa
 misma velocidad; con el botón derecho, además, las teclas van más deprisa y aceleran, y con Ctrl aún más.

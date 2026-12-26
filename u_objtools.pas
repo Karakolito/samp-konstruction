@@ -4,7 +4,7 @@
   se aparta si otro panel ocupa ese sitio.
 
   Para otra accion: un AddOption mas en Create y, si estrena fila, sumar OPTION_ROW a
-  PANEL_HEIGHT. }
+  OBJTOOLS_HEIGHT. }
 unit u_objtools;
 
 {$mode delphi}
@@ -12,10 +12,11 @@ unit u_objtools;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, u_overlay;
+  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, u_overlay, u_hotkeys;
 
 const
-  OBJTOOLS_WIDTH = 314;
+  OBJTOOLS_WIDTH  = 314;
+  OBJTOOLS_HEIGHT = 244;
 
 type
   Twnd_objtools = class(TOverlayPanel)
@@ -25,6 +26,8 @@ type
     FNote, FProps: TLabel;
     FGroup: TLabel;                // su texto dice lo que haria: ver GroupAction
     FPrefab: TLabel;               // crea o separa uno; solo cuando se puede
+    FTurns: array[0..2] of TLabel; // uno por eje: X, Y, Z
+    FKeys: array[0..2] of string;  // las que se han puesto en cada uno
     FHasNote, FIsStatic: boolean;  // como estan marcados esos dos botones
     procedure Put(control: TControl; x, y, w, h: integer);
     // column: 0 la fila entera, 1 la mitad izquierda, 2 la derecha.
@@ -33,7 +36,10 @@ type
     procedure SwapClick(Sender: TObject);
     procedure NoteClick(Sender: TObject);
     procedure PropsClick(Sender: TObject);
+    procedure TurnDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
+    procedure NameTurns;
     procedure ResetClick(Sender: TObject);
+    procedure BringClick(Sender: TObject);
     procedure GroupClick(Sender: TObject);
     procedure PrefabClick(Sender: TObject);
     procedure ShowGroup;
@@ -52,13 +58,23 @@ uses
 
 const
   PANEL_WIDTH  = OBJTOOLS_WIDTH;
-  PANEL_HEIGHT = 203;
+  PANEL_HEIGHT = OBJTOOLS_HEIGHT;
   TEXTS_TOP    = 2;
   TEXT_HEIGHT  = 22;
   OPTIONS_TOP  = 54;
   OPTION_ROW   = 27;
+  TURN_ROW     = 2;    // la fila de los giros, mas alta: el eje y debajo sus teclas
+  TURN_HEIGHT  = 37;
+
+  // las teclas de cada boton: el giro de 90 y el de -90
+  TURNS: array[0..2, 0..1] of THotkey = (
+    (hkTurnXLeft, hkTurnXRight), (hkTurnYLeft, hkTurnYRight), (hkTurnLeft, hkTurnRight));
 
 constructor Twnd_objtools.Create(AOwner: TComponent);
+const
+  THIRD = (PANEL_WIDTH - 16 - 8) div 3;
+var
+  i: integer;
 begin
   inherited Create(AOwner);
   Title := 'Object options';
@@ -79,9 +95,20 @@ begin
   AddOption('Swap for another object', 0, 0, SwapClick);
   FNote  := AddOption('Add note', 1, 1, NoteClick);
   FProps := AddOption('Properties', 1, 2, PropsClick);
-  AddOption('Reset rotation', 2, 0, ResetClick);
-  FGroup := AddOption('Group', 3, 0, GroupClick);
-  FPrefab := AddOption('Create prefab', 3, 2, PrefabClick);
+  for i := 0 to 2 do
+  begin
+    FTurns[i] := AddOption('', TURN_ROW, 0, nil);
+    FTurns[i].SetBounds(i * (THIRD + 4), FTurns[i].Top, THIRD, TURN_HEIGHT);
+    FTurns[i].Tag           := i;
+    FTurns[i].ShowAccelChar := False;
+    FTurns[i].OnMouseDown   := TurnDown;
+    FKeys[i] := '?';   // sin poner todavia
+    FTurns[i].ShowHint      := True;
+  end;
+  AddOption('Reset rotation', 3, 1, ResetClick);
+  AddOption('Bring to camera', 3, 2, BringClick);
+  FGroup := AddOption('Group', 4, 0, GroupClick);
+  FPrefab := AddOption('Create prefab', 4, 2, PrefabClick);
   FPrefab.Visible := False;
 end;
 
@@ -96,13 +123,18 @@ function Twnd_objtools.AddOption(const text: string; row, column: integer; click
 const
   FULL = PANEL_WIDTH - 16;
   HALF = (FULL - 4) div 2;
+var
+  y: integer;
 begin
+  y := OPTIONS_TOP + row * OPTION_ROW;
+  if row > TURN_ROW then
+    Inc(y, TURN_HEIGHT - 23);
   Result := MakeButton(FBody, text, click);
   Result.OnDblClick := nil;
   case column of
-    0: Result.SetBounds(0, OPTIONS_TOP + row * OPTION_ROW, FULL, 23);
-    1: Result.SetBounds(0, OPTIONS_TOP + row * OPTION_ROW, HALF, 23);
-    2: Result.SetBounds(FULL - HALF, OPTIONS_TOP + row * OPTION_ROW, HALF, 23);
+    0: Result.SetBounds(0, y, FULL, 23);
+    1: Result.SetBounds(0, y, HALF, 23);
+    2: Result.SetBounds(FULL - HALF, y, HALF, 23);
   end;
 end;
 
@@ -169,11 +201,76 @@ begin
     end;
   end;
   ShowGroup;
+  NameTurns;
   if Visible then
     exit;
   TopGap := Max(OVERLAY_GAP, GtaEditor.GlPanel.Height - PANEL_HEIGHT - OVERLAY_GAP);
   ShowOver(GtaEditor.GlPanel, 0, PANEL_WIDTH, PANEL_HEIGHT);
   Anchors := [akRight, akBottom];
+end;
+
+// Las dos teclas juntas, "Shift+Q/E", o las que haya: se pueden cambiar en "Controls".
+function PairText(first, second: THotkey): string;
+var
+  a, b: string;
+  i: integer;
+begin
+  a := HotkeyText(first);
+  b := HotkeyText(second);
+  if (a = '') or (b = '') then
+    exit(a + b);
+  i := Length(a) - 1;   // el ultimo signo puede ser la tecla
+  while (i > 0) and (a[i] <> '+') do
+    Dec(i);
+  if (i > 0) and (Copy(a, 1, i) = Copy(b, 1, i)) and (Pos('+', Copy(b, i + 1, Length(b) - i - 1)) = 0) then
+    Delete(b, 1, i);
+  Result := a + '/' + b;
+end;
+
+// Lo que ocupa un texto; el lienzo del propio boton no sirve hasta que se ve.
+function WidthOf(const text: string; font: TFont): integer;
+var
+  paper: TBitmap;
+begin
+  paper := TBitmap.Create;
+  try
+    paper.Canvas.Font := font;
+    Result := paper.Canvas.TextWidth(text);
+  finally
+    paper.Free;
+  end;
+end;
+
+procedure Twnd_objtools.NameTurns;
+const
+  AXES: array[0..2] of string = ('X', 'Y', 'Z');
+var
+  i: integer;
+  text, keys: string;
+begin
+  for i := 0 to 2 do
+  begin
+    text := 'Turn ' + AXES[i];
+    keys := PairText(TURNS[i, 0], TURNS[i, 1]);
+    if FKeys[i] = keys then
+      continue;
+    FKeys[i] := keys;
+    FTurns[i].Hint := Trim('Click: 90'#$C2#$B0'. Right-click: -90'#$C2#$B0'. ' + keys);
+    if WidthOf(keys, FTurns[i].Font) > FTurns[i].Width - 6 then
+      keys := '...';   // no caben: se ven dejando el raton encima
+    if keys <> '' then
+      text := text + LineEnding + keys;
+    FTurns[i].Caption := text;
+  end;
+end;
+
+// Al pulsar y no al soltar: asi dos clics seguidos son dos giros, tambien con el derecho.
+procedure Twnd_objtools.TurnDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
+begin
+  case Button of
+    mbLeft:  GtaEditor.turnbykey(TURNS[TLabel(Sender).Tag, 0]);
+    mbRight: GtaEditor.turnbykey(TURNS[TLabel(Sender).Tag, 1]);
+  end;
 end;
 
 procedure Twnd_objtools.ShowGroup;
@@ -269,6 +366,11 @@ begin
   if wnd_objprops = nil then
     wnd_objprops := Twnd_objprops.Create(GtaEditor);
   wnd_objprops.Toggle;
+end;
+
+procedure Twnd_objtools.BringClick(Sender: TObject);
+begin
+  GtaEditor.bringselection;
 end;
 
 procedure Twnd_objtools.ResetClick(Sender: TObject);

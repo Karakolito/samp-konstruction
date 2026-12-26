@@ -228,7 +228,10 @@ type
     function objectexists(ipl, item: integer): boolean;
     procedure changeobjectid(ipl, item, id: integer);
     procedure nudgeselection(dx, dy, dz, turnx, turny, turnz: single);
-    procedure turnselection(angle: integer);
+    procedure turnselection(angle: integer; around: integer = 2);
+    procedure turnbykey(hk: THotkey);
+    procedure bringselection;
+    function seenahead(const without: array of TMapItem; out place: TVector3f): boolean;
     procedure resetrotation;
     function vehicleselected: boolean;
     procedure setcarcolor(which, color: integer);
@@ -3633,9 +3636,9 @@ begin
         key := 0;
         exit;
       end;
-      else if HotkeyLoose(key, Shift) in [hkTurnLeft, hkTurnRight] then
+      else if HotkeyLoose(key, Shift) in TURN_KEYS then   // estas solo giran sobre si mismas
       begin
-        if HotkeyLoose(key, Shift) = hkTurnLeft then
+        if HotkeyLoose(key, Shift) in [hkTurnLeft, hkTurnXLeft, hkTurnYLeft] then
           RawPlacer.Turn(15)
         else
           RawPlacer.Turn(-15);
@@ -3817,13 +3820,10 @@ begin
       hkObjects:  openobjfinder;
       hkTextures: opentexfinder;
       hkWorldMap: openworldmap;
-      hkTurnLeft, hkTurnRight:
+      hkTurnLeft..hkTurnYRight:
       begin
         if (turnheld = False) and (lb_selection.Items.Count > 0) then
-          if hk = hkTurnLeft then
-            turnselection(90)
-          else
-            turnselection(-90);
+          turnbykey(hk);
         turnheld := True;
       end;
       hkMode1..hkMode5:
@@ -4679,19 +4679,71 @@ begin
     updateeditorfromipl;
 end;
 
-// Gira lo seleccionado en horizontal, en grados; varios objetos, juntos alrededor de su
-// centro, que es el de los ejes.
-procedure TGtaEditor.turnselection(angle: integer);
+// Lo que hace cada una de TURN_KEYS; tambien los botones de "Object options".
+procedure TGtaEditor.turnbykey(hk: THotkey);
+const
+  AXES: array[0..2] of integer = (2, 0, 1);
 var
-  i, n, k, ipl, item: integer;
-  s, c: double;
-  center, rel: array[0..1] of double;
-  turned: array of TINST;
+  i: integer;
 begin
+  i := Ord(hk) - Ord(hkTurnLeft);
+  if odd(i) then
+    turnselection(-90, AXES[i div 2])
+  else
+    turnselection(90, AXES[i div 2]);
+end;
+
+// Gira lo seleccionado, en grados, sobre un eje del mapa (around: 0 X, 1 Y, 2 Z), como los
+// anillos; varios objetos, juntos alrededor de su centro, que es el de los ejes.
+procedure TGtaEditor.turnselection(angle: integer; around: integer);
+var
+  i, n, k, u, v, ipl, item: integer;
+  s, c: double;
+  center, rel: array[0..2] of double;
+  turned: array of TINST;
+  axis: TVec;
+  rx, ry, rz: single;
+
+  function Clean(value: single): single;   // 89.99999 es 90
+  begin
+    Result := clamp360(Round(value * 1E4) / 1E4);
+  end;
+
+  // Si solo hay posiciones guardadas, que no se inclinan.
+  function OnlyRaw: boolean;
+  var
+    i, ipl, item: integer;
+  begin
+    Result := False;
+    for i := 0 to lb_selection.Items.Count - 1 do
+    begin
+      textparser.setworkspace(lb_selection.Items[i]);
+      ipl  := textparser.intindex(0);
+      item := textparser.intindex(1);
+      if objectexists(ipl, item) = False then
+        continue;
+      Result := IsRawPos(city.IPL[ipl].InstObjects[item]);
+      if Result = False then
+        exit;
+    end;
+  end;
+
+begin
+  // los otros dos ejes, los que cambian de sitio
+  u := (around + 1) mod 3;
+  v := (around + 2) mod 3;
+  if (around <> 2) and OnlyRaw then
+  begin
+    ShowToast('A raw position only turns on Z');
+    exit;
+  end;
   SetLength(turned, lb_selection.Items.Count);
   n := 0;
-  center[0] := 0;
-  center[1] := 0;
+  for k := 0 to 2 do
+  begin
+    center[k] := 0;
+    axis[k]   := Ord(k = around);
+  end;
   makeundogroup;
   for i := 0 to lb_selection.Items.Count - 1 do
   begin
@@ -4702,7 +4754,7 @@ begin
       continue;
     makeundo(ipl, item, 1, 'edited');
     turned[n] := city.IPL[ipl].InstObjects[item];
-    for k := 0 to 1 do
+    for k := 0 to 2 do
       center[k] := center[k] + turned[n].Location[k];
     Inc(n);
   end;
@@ -4715,13 +4767,196 @@ begin
     begin
       if n > 1 then
       begin
-        for k := 0 to 1 do
+        for k := 0 to 2 do
           rel[k] := Location[k] - center[k] / n;
-        Location[0] := center[0] / n + rel[0] * c - rel[1] * s;
-        Location[1] := center[1] / n + rel[0] * s + rel[1] * c;
+        Location[u] := center[u] / n + rel[u] * c - rel[v] * s;
+        Location[v] := center[v] / n + rel[u] * s + rel[v] * c;
       end;
-      SetGTARotation(rux, ruy, clamp360(ruz + angle));
+      if around = 2 then
+        SetGTARotation(rux, ruy, clamp360(ruz + angle))
+      else if IsRawPos(turned[i]) = False then   // esas van con las demas, pero siguen de pie
+      begin
+        TurnAngles(rux, ruy, ruz, axis, DegToRad(angle), rx, ry, rz);
+        SetGTARotation(Clean(rx), Clean(ry), Clean(rz));
+      end;
     end;
+  makeundogroup;
+  if objectexists(selipl, selitem) then
+    updateeditorfromipl;
+end;
+
+// Lo que se ve en el centro de la vista sin contar esos objetos. False si no hay nada, o si la
+// tarjeta grafica no deja saberlo.
+function TGtaEditor.seenahead(const without: array of TMapItem; out place: TVector3f): boolean;
+const
+  // tres puntos, y vale el mas bajo, por si un cable o un poste cruza el centro
+  ASIDE: array[0..2] of integer = (0, -25, 25);
+var
+  i, x, y: integer;
+  p: TVector3f;
+begin
+  Result := False;
+  if IdView.Start = False then
+    exit;
+  SetLength(pickskip, length(without));
+  for i := 0 to high(without) do
+    pickskip[i] := MakeLong(without[i].ipl, without[i].item);
+  is_picking := True;
+  try
+    gldraw;
+  finally
+    is_picking := False;
+    IdView.Stop;
+    pickskip := nil;
+  end;
+  for i := 0 to 2 do
+  begin
+    x := GlPanel.Width div 2 + ASIDE[i];
+    y := GlPanel.Height div 2 + ASIDE[i];
+    if IdView.At(x, y) = 0 then
+      continue;
+    p := GetOpenGLPos(x, y);
+    if (Result = False) or (p[2] < place[2]) then
+      place := p;
+    Result := True;
+  end;
+end;
+
+// Trae lo seleccionado delante de la camara, todo junto y sin girarlo: su centro queda donde
+// se mira, a una distancia a la que se vea entero, como lo que crea el Object Finder. Si ahi
+// quedaria bajo el suelo se apoya en el, y si hay una pared se queda delante de ella.
+procedure TGtaEditor.bringselection;
+const
+  LEVEL   = -0.2;   // mirando mas abajo que esto se ve el suelo
+  NEAREST = 3;      // metros; mas cerca no se veria
+var
+  i, k, n, ipl, item: integer;
+  mine: array of TMapItem;
+  center, reach, lo, hi, dir, target: TVec;
+  half: TAxes;
+  ahead: TVector3f;
+  len, radius, away, flat, needed: double;
+
+  // Como BoxOf, con su colision: de lejos el modelo no esta cargado.
+  procedure CollisionBox(inst: TINST);
+  var
+    j, k: integer;
+    axes: TAxes;
+    low, high_: TVec;
+  begin
+    for k := 0 to 2 do
+    begin
+      center[k] := inst.Location[k];
+      low[k]    := -2;   // no se sabe
+      high_[k]  := 2;
+    end;
+    if (inst.id >= 0) and (inst.id <= high(city.idemapping)) and (city.idemapping[inst.id] <> nil) then
+      with (city.idemapping[inst.id] as TIDEinforecord).collbounds do
+        if radius > 0 then
+          for k := 0 to 2 do
+          begin
+            low[k]   := min[k];
+            high_[k] := max[k];
+          end;
+    axes := InstAxes(inst);
+    for j := 0 to 2 do
+      for k := 0 to 2 do
+      begin
+        center[k]  := center[k] + axes[j][k] * (low[j] + high_[j]) / 2;
+        half[j][k] := axes[j][k] * (high_[j] - low[j]) / 2;
+      end;
+  end;
+
+begin
+  SetLength(mine, lb_selection.Items.Count);
+  n := 0;
+  for i := 0 to lb_selection.Items.Count - 1 do
+  begin
+    textparser.setworkspace(lb_selection.Items[i]);
+    ipl  := textparser.intindex(0);
+    item := textparser.intindex(1);
+    if (objectexists(ipl, item) = False) or (city.IPL[ipl].InstObjects[item].added = False) then
+      continue;
+    mine[n].ipl  := ipl;
+    mine[n].item := item;
+    Inc(n);
+  end;
+  SetLength(mine, n);
+  if n = 0 then
+  begin
+    ShowToast('Only objects you placed can be moved');
+    exit;
+  end;
+
+  // la caja recta que lo contiene todo
+  for i := 0 to n - 1 do
+  begin
+    if AxisSpot.BoxOf([mine[i]], center, half) = False then
+      CollisionBox(city.IPL[mine[i].ipl].InstObjects[mine[i].item]);
+    for k := 0 to 2 do
+      reach[k] := abs(half[0][k]) + abs(half[1][k]) + abs(half[2][k]);
+    for k := 0 to 2 do
+    begin
+      if (i = 0) or (center[k] - reach[k] < lo[k]) then
+        lo[k] := center[k] - reach[k];
+      if (i = 0) or (center[k] + reach[k] > hi[k]) then
+        hi[k] := center[k] + reach[k];
+    end;
+  end;
+  radius := 0;
+  for k := 0 to 2 do
+  begin
+    center[k] := (lo[k] + hi[k]) / 2;
+    radius    := radius + sqr((hi[k] - lo[k]) / 2);
+  end;
+  radius := sqrt(radius);
+
+  len := 0;
+  for k := 0 to 2 do
+  begin
+    dir[k] := Camera.View[k] - Camera.Position[k];
+    len    := len + sqr(dir[k]);
+  end;
+  len  := Max(0.0001, sqrt(len));
+  away := EnsureRange(radius * 3, 5, 250);
+  for k := 0 to 2 do
+  begin
+    dir[k]    := dir[k] / len;
+    target[k] := Camera.Position[k] + dir[k] * away;
+  end;
+
+  if seenahead(mine, ahead) then
+    if dir[2] > LEVEL then
+    begin  // de frente: lo que se ve es una pared
+      len := sqrt(sqr(ahead[0] - Camera.Position[0]) + sqr(ahead[1] - Camera.Position[1]) + sqr(ahead[2] - Camera.Position[2]));
+      if len - radius < away then
+        for k := 0 to 2 do
+          target[k] := Camera.Position[k] + dir[k] * Max(NEAREST, len - radius);
+    end
+    else if target[2] - (hi[2] - lo[2]) / 2 < ahead[2] then
+    begin  // hacia abajo: es el suelo
+      for k := 0 to 1 do
+        target[k] := ahead[k];
+      target[2] := ahead[2] + (hi[2] - lo[2]) / 2;
+      // algo grande no debe dejar la camara dentro: se aleja lo que haga falta
+      flat   := sqrt(sqr(dir[0]) + sqr(dir[1]));
+      needed := NEAREST;
+      if flat > 0.01 then
+        needed := needed + (abs(dir[0]) * (hi[0] - lo[0]) + abs(dir[1]) * (hi[1] - lo[1])) / flat / 2;
+      if (flat > 0.01) and (Camera.Position[2] < ahead[2] + hi[2] - lo[2] + 1) and
+        (sqrt(sqr(ahead[0] - Camera.Position[0]) + sqr(ahead[1] - Camera.Position[1])) < needed) then
+        for k := 0 to 1 do
+          target[k] := Camera.Position[k] + dir[k] / flat * needed;
+    end;
+
+  makeundogroup;
+  for i := 0 to n - 1 do
+  begin
+    makeundo(mine[i].ipl, mine[i].item, 1, 'edited');
+    with city.IPL[mine[i].ipl].InstObjects[mine[i].item] do
+      for k := 0 to 2 do
+        Location[k] := Location[k] - center[k] + target[k];
+  end;
   makeundogroup;
   if objectexists(selipl, selitem) then
     updateeditorfromipl;
@@ -6625,11 +6860,14 @@ begin
 end;
 
 procedure TGtaEditor.FormKeyUp(Sender: TObject; var Key: word; Shift: TShiftState);
+var
+  hk: THotkey;
 begin
   if key = HotkeyCode(hkPaste) then
     pasteheld := False;
-  if (key = HotkeyCode(hkTurnLeft)) or (key = HotkeyCode(hkTurnRight)) then
-    turnheld := False;
+  for hk := hkTurnLeft to hkTurnYRight do
+    if key = HotkeyCode(hk) then
+      turnheld := False;
 
 
   if cursorseen = False then

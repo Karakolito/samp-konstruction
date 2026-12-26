@@ -37,9 +37,10 @@ type
       box: TSnapBox;
     end;
     function ModelBox(const item: TMapItem; out box: TSnapBox): boolean;
-    function BoxOf(const objects: array of TMapItem; out center: TVec; out half: TAxes): boolean;
   public
     Follow: boolean;                    // casilla Axis follows view
+    // La caja que los contiene: su centro y sus tres medios lados. False si no se sabe.
+    function BoxOf(const objects: array of TMapItem; out center: TVec; out half: TAxes): boolean;
     procedure Update(const cam: TCamera; const objects: array of TMapItem; const pos: TVector3f);
     procedure Hold(const cam: TCamera);
     function At(const pos: TVector3f): TVector3f;

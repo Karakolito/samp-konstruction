@@ -71,7 +71,7 @@ procedure ToggleGroupList;          // abre o cierra la lista de todos
 implementation
 
 uses
-  Windows, u_edit, u_groups;
+  Windows, u_edit, u_groups, u_objtools;
 
 const
   PANEL_WIDTH  = 270;
@@ -84,7 +84,7 @@ const
   MIN_ROWS  = 3;
   LIST_GAP  = 8;       // de la lista a lo de abajo
   BAR_WIDTH = 10;
-  LOW_ROOM  = 227;     // "Object options", que sale debajo al seleccionar
+  LOW_ROOM  = OBJTOOLS_HEIGHT + 2 * OVERLAY_GAP;   // "Object options", que sale debajo al seleccionar
 
 constructor Twnd_group.Create(AOwner: TComponent);
 

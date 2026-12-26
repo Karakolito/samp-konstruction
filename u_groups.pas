@@ -82,7 +82,7 @@ function ScrollGroups(x, delta: integer): boolean;   // la rueda, si no caben to
 implementation
 
 uses
-  Windows, Math, LazUTF8, OpenGL12, VectorTypes, RenderWareDFF, u_edit, u_materials, u_gllabel, u_idview, u_prefabs;
+  Windows, Math, LazUTF8, OpenGL12, VectorTypes, RenderWareDFF, u_edit, u_materials, u_gllabel, u_idview, u_prefabs, u_objtools;
 
 const
   TAG_START   = '[group: ';
@@ -93,7 +93,7 @@ const
   STEP       = 31;     // de un aro al siguiente
   MIN_STEP   = 25;     // si hay muchos se juntan hasta aqui; luego, la rueda
   TOP_ROOM   = 97;     // libre arriba, para los iconos y el boton, y abajo, para "Object options"
-  LOW_ROOM   = 232;
+  LOW_ROOM   = OBJTOOLS_HEIGHT + 29;
 
   SHOWN_TINT = 0.40;   // fuerza del color con opt_showgroups
   HOVER_TINT = 0.65;   // del grupo senalado
@@ -771,7 +771,7 @@ var
   free, onbutton: boolean;
   alpha: single;
   live: array of integer;
-  i, n, fit, half, step_, x, y: integer;
+  i, n, fit, room, middle, step_, x, y: integer;
   r: double;
   pt: TPoint;
 begin
@@ -790,10 +790,11 @@ begin
     exit;
   end;
 
-  // en el medio, sin llegar a los iconos de arriba ni a "Object options"
-  half  := Max(2 * STEP, Min(viewh div 2 - TOP_ROOM, viewh - LOW_ROOM - viewh div 2));
-  step_ := EnsureRange((2 * half) div n, MIN_STEP, STEP);
-  fit   := Min(Min(n, MAX_SIDES - 1), Max(1, (2 * half) div step_));
+  // en el medio, o mas arriba si hace falta para no llegar a "Object options"
+  room  := Max(4 * STEP, viewh - TOP_ROOM - LOW_ROOM);
+  step_ := EnsureRange(room div n, MIN_STEP, STEP);
+  fit   := Min(Min(n, MAX_SIDES - 1), Max(1, room div step_));
+  middle := EnsureRange(viewh div 2, TOP_ROOM + (fit * step_) div 2, Max(TOP_ROOM + (fit * step_) div 2, viewh - LOW_ROOM - (fit * step_) div 2));
   hidden := n - fit;
   scroll := EnsureRange(scroll, 0, hidden);
   SetLength(rings, fit);
@@ -801,7 +802,7 @@ begin
   begin
     rings[i].id := live[scroll + i];
     rings[i].x  := vieww - CHAIN_WIDTH div 2 - 3;
-    rings[i].y  := viewh div 2 - ((fit - 1) * step_) div 2 + i * step_;
+    rings[i].y  := middle - ((fit - 1) * step_) div 2 + i * step_;
   end;
   buttony := rings[0].y - STEP;
 
