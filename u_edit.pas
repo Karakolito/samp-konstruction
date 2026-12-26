@@ -3826,6 +3826,12 @@ begin
           turnbykey(hk);
         turnheld := True;
       end;
+      hkBring:
+      begin
+        if (turnheld = False) and (lb_selection.Items.Count > 0) then
+          bringselection;
+        turnheld := True;
+      end;
       hkMode1..hkMode5:
         if (ActiveControl is TListBox) = False then
           setmousemode(Ord(hk) - Ord(hkMode1));
@@ -6865,7 +6871,7 @@ var
 begin
   if key = HotkeyCode(hkPaste) then
     pasteheld := False;
-  for hk := hkTurnLeft to hkTurnYRight do
+  for hk := hkTurnLeft to hkBring do
     if key = HotkeyCode(hk) then
       turnheld := False;
 

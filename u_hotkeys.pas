@@ -27,6 +27,7 @@ type
     hkMapOptions, hkEditorOptions, hkExport, hkCamera, hkObjects, hkTextures, hkWorldMap,
     hkCopy, hkPaste, hkUndo, hkRedo, hkSave, hkDelete, hkInsert, hkClone, hkCloneMove,
     hkTurnLeft, hkTurnRight, hkTurnXLeft, hkTurnXRight, hkTurnYLeft, hkTurnYRight,   // ver TURN_KEYS
+    hkBring,
     // se mantienen pulsadas para mover lo seleccionado: ver NUDGE_KEYS
     hkNudgeForward, hkNudgeBack, hkNudgeLeft, hkNudgeRight, hkSpinLeft, hkSpinRight, hkRaise, hkLower,
     hkMode1, hkMode2, hkMode3, hkMode4, hkMode5);
@@ -101,6 +102,7 @@ const
     (id: 'turn_x_right'; name: 'Turn -90'#$C2#$B0' on X'; combo: KEY_SHIFT or Ord('E')),
     (id: 'turn_y_left'; name: 'Turn 90'#$C2#$B0' on Y'; combo: KEY_CTRL or Ord('Q')),
     (id: 'turn_y_right'; name: 'Turn -90'#$C2#$B0' on Y'; combo: KEY_CTRL or Ord('E')),
+    (id: 'bring'; name: 'Bring to camera'; combo: KEY_SHIFT or Ord('C')),
     (id: 'nudge_forward'; name: 'Move forward'; combo: VK_UP),
     (id: 'nudge_back'; name: 'Move back'; combo: VK_DOWN),
     (id: 'nudge_left'; name: 'Move left'; combo: VK_LEFT),

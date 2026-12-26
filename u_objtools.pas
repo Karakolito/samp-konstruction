@@ -26,8 +26,8 @@ type
     FNote, FProps: TLabel;
     FGroup: TLabel;                // su texto dice lo que haria: ver GroupAction
     FPrefab: TLabel;               // crea o separa uno; solo cuando se puede
-    FTurns: array[0..2] of TLabel; // uno por eje: X, Y, Z
-    FKeys: array[0..2] of string;  // las que se han puesto en cada uno
+    FTurns: array[0..2] of TOverlayButton;   // uno por eje: X, Y, Z
+    FBring: TOverlayButton;
     FHasNote, FIsStatic: boolean;  // como estan marcados esos dos botones
     procedure Put(control: TControl; x, y, w, h: integer);
     // column: 0 la fila entera, 1 la mitad izquierda, 2 la derecha.
@@ -37,7 +37,7 @@ type
     procedure NoteClick(Sender: TObject);
     procedure PropsClick(Sender: TObject);
     procedure TurnDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
-    procedure NameTurns;
+    procedure NameKeys;
     procedure ResetClick(Sender: TObject);
     procedure BringClick(Sender: TObject);
     procedure GroupClick(Sender: TObject);
@@ -97,16 +97,16 @@ begin
   FProps := AddOption('Properties', 1, 2, PropsClick);
   for i := 0 to 2 do
   begin
-    FTurns[i] := AddOption('', TURN_ROW, 0, nil);
+    FTurns[i] := AddOption('Turn ' + Chr(Ord('X') + i), TURN_ROW, 0, nil) as TOverlayButton;
     FTurns[i].SetBounds(i * (THIRD + 4), FTurns[i].Top, THIRD, TURN_HEIGHT);
     FTurns[i].Tag           := i;
-    FTurns[i].ShowAccelChar := False;
     FTurns[i].OnMouseDown   := TurnDown;
-    FKeys[i] := '?';   // sin poner todavia
+    FTurns[i].KeysBelow     := True;
     FTurns[i].ShowHint      := True;
   end;
   AddOption('Reset rotation', 3, 1, ResetClick);
-  AddOption('Bring to camera', 3, 2, BringClick);
+  FBring := AddOption('Bring to camera', 3, 2, BringClick) as TOverlayButton;
+  FBring.ShowHint := True;
   FGroup := AddOption('Group', 4, 0, GroupClick);
   FPrefab := AddOption('Create prefab', 4, 2, PrefabClick);
   FPrefab.Visible := False;
@@ -201,7 +201,7 @@ begin
     end;
   end;
   ShowGroup;
-  NameTurns;
+  NameKeys;
   if Visible then
     exit;
   TopGap := Max(OVERLAY_GAP, GtaEditor.GlPanel.Height - PANEL_HEIGHT - OVERLAY_GAP);
@@ -227,41 +227,20 @@ begin
   Result := a + '/' + b;
 end;
 
-// Lo que ocupa un texto; el lienzo del propio boton no sirve hasta que se ve.
-function WidthOf(const text: string; font: TFont): integer;
-var
-  paper: TBitmap;
-begin
-  paper := TBitmap.Create;
-  try
-    paper.Canvas.Font := font;
-    Result := paper.Canvas.TextWidth(text);
-  finally
-    paper.Free;
-  end;
-end;
-
-procedure Twnd_objtools.NameTurns;
-const
-  AXES: array[0..2] of string = ('X', 'Y', 'Z');
+// Al dejar el raton encima se leen siempre enteras, quepan o no en el boton.
+procedure Twnd_objtools.NameKeys;
 var
   i: integer;
-  text, keys: string;
+  keys: string;
 begin
   for i := 0 to 2 do
   begin
-    text := 'Turn ' + AXES[i];
     keys := PairText(TURNS[i, 0], TURNS[i, 1]);
-    if FKeys[i] = keys then
-      continue;
-    FKeys[i] := keys;
+    FTurns[i].Keys := keys;
     FTurns[i].Hint := Trim('Click: 90'#$C2#$B0'. Right-click: -90'#$C2#$B0'. ' + keys);
-    if WidthOf(keys, FTurns[i].Font) > FTurns[i].Width - 6 then
-      keys := '...';   // no caben: se ven dejando el raton encima
-    if keys <> '' then
-      text := text + LineEnding + keys;
-    FTurns[i].Caption := text;
   end;
+  FBring.Keys := HotkeyText(hkBring);
+  FBring.Hint := HotkeyText(hkBring);
 end;
 
 // Al pulsar y no al soltar: asi dos clics seguidos son dos giros, tambien con el derecho.

@@ -35,6 +35,19 @@ const
 type
   TWheelEvent = procedure(delta: integer) of object;
 
+  // Los botones de MakeButton. Con Keys, su tecla sale en gris: a la derecha del texto si
+  // cabe, o debajo con KeysBelow.
+  TOverlayButton = class(TLabel)
+  private
+    FKeys: string;
+    procedure SetKeys(const value: string);
+  protected
+    procedure Paint; override;
+  public
+    KeysBelow: boolean;
+    property Keys: string read FKeys write SetKeys;
+  end;
+
   TOverlayPanel = class(TPanel)
   private
     FTop: TPanel;
@@ -291,9 +304,66 @@ begin
   field.Font.Color  := OVERLAY_TEXT;
 end;
 
+procedure TOverlayButton.SetKeys(const value: string);
+begin
+  if FKeys = value then
+    exit;
+  FKeys := value;
+  Invalidate;
+end;
+
+procedure TOverlayButton.Paint;
+const
+  GAP = 8;
+var
+  x, y, h, textw, keysw: integer;
+  shown: string;
+begin
+  if FKeys = '' then
+  begin
+    inherited Paint;
+    exit;
+  end;
+  Canvas.Font        := Font;
+  Canvas.Brush.Color := Color;
+  Canvas.Brush.Style := bsSolid;
+  Canvas.FillRect(ClientRect);
+  Canvas.Brush.Style := bsClear;
+  shown := FKeys;
+  h     := Canvas.TextHeight('Mg');
+  textw := Canvas.TextWidth(Caption);
+  keysw := Canvas.TextWidth(shown);
+  if KeysBelow then
+  begin
+    if keysw > Width - 6 then
+    begin
+      shown := '...';
+      keysw := Canvas.TextWidth(shown);
+    end;
+    y := (Height - 2 * h) div 2;
+    Canvas.TextOut((Width - textw) div 2, y, Caption);
+    x := (Width - keysw) div 2;
+    Inc(y, h);
+  end
+  else
+  begin
+    y := (Height - h) div 2;
+    if textw + GAP + keysw > Width - 6 then
+    begin
+      Canvas.TextOut((Width - textw) div 2, y, Caption);
+      exit;
+    end;
+    x := (Width - textw - GAP - keysw) div 2;
+    Canvas.TextOut(x, y, Caption);
+    Inc(x, textw + GAP);
+  end;
+  Canvas.Font.Color := OVERLAY_DIM;
+  Canvas.TextOut(x, y, shown);
+end;
+
 function TOverlayPanel.MakeButton(where: TWinControl; const text: string; click: TNotifyEvent): TLabel;
 begin
-  Result := TLabel.Create(Self);
+  Result := TOverlayButton.Create(Self);
   Result.Parent      := where;
   Result.AutoSize    := False;
   Result.Alignment   := taCenter;
