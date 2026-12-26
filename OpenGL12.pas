@@ -5763,7 +5763,7 @@ var
   {$EXTERNALSYM wglShareLists}
   wglSwapLayerBuffers: function(p1: HDC; p2: Cardinal): BOOL; stdcall;
   {$EXTERNALSYM wglSwapLayerBuffers}
-  wglSwapMultipleBuffers: function(p1: UINT; const p2: PWGLSwap): DWORD; stdcall;
+  wglSwapMultipleBuffers: function(p1: UINT; const p2: Pointer): DWORD; stdcall;
   {$EXTERNALSYM wglSwapMultipleBuffers}
   wglUseFontBitmapsA: function(DC: HDC; p2, p3, p4: DWORD): BOOL; stdcall;
   {$EXTERNALSYM wglUseFontBitmapsA}

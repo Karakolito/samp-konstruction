@@ -1,5 +1,5 @@
 {
-
+
 <Zamaroht> your editor shouldn't let letters to be pressed in the coordinates or rotation boxes :p
 <Zamaroht> if you touch something there, and then move the camera around with wasd, the keys get written there
 <Zamaroht> or maybe remove focus from the box when right click is pressed in the 3d view
@@ -39,9 +39,9 @@ unit u_edit;
 interface
 
 uses
-	Windows, Messages, SysUtils, Classes, Graphics,
-  Controls, Forms, Dialogs, StdCtrls, CheckLst, ExtCtrls, ThdTimer,
-  ComCtrls, Buttons, clipbrd, tlhelp32, Math, jpeg,
+	Windows, LCLType, Messages, SysUtils, Classes, Graphics,
+  Controls, Forms, Dialogs, StdCtrls, ExtCtrls, ThdTimer,
+  ComCtrls, Buttons, clipbrd, Math,
   gtadll,
   textparser,
   u_Objects,
@@ -49,25 +49,16 @@ uses
   Geometry,
   VectorTypes,
   RenderWareDFF,
-  CameraClass,
+  CameraClass, u_freecamera, u_gizmo, u_snap, u_axisspot,
   rwtxd,
   u_txdrecords,
-  OpenGL12, SynEdit, Menus, ImgList,
+  OpenGL12, Menus, ImgList,
   colobject, newton, FileCtrl
-  , vectorgeometry, DNK_edit, uHashedStringList, Trackbar_32, inifiles,
-  checkbox_32, DNK_RoundSlider, bitunit, Grids, registry, DNK_Panel,
-  SynMemo;
-
-{$L EliRT.obj}
-
-function RT_GetVersion(pReserved: Pointer): longword; stdcall; external;
-function xVirtualAllocEx(hProcess: longword; lpAddress: Pointer; dwSize: longword; flAllocationType: longword; flProtect: longword): Pointer;
-  stdcall; external;
-function xCreateRemoteThread(hProcess: longword; lpThreadAttributes: Pointer; dwStackSize: longword; lpStartAddress: Pointer; lpParameter: Pointer; dwCreationFlags: longword; var lpThreadId: cardinal): longword; stdcall; external;
+  , DNK_edit, uHashedStringList, Trackbar_32, inifiles,
+  checkbox_32, bitunit, Grids, registry,
+  u_texviewer, u_overlay, u_theme, u_mainpanels, u_hotkeys;
 
 const
-
-  ScreenINFOF_PRIMARY = $1;
 
   hl_normal    = 0;
   hl_selected  = 1;
@@ -76,30 +67,6 @@ const
 	editor_regkey = 'SOFTWARE\JernejL\SAMP-MAPED\';
 
 type
-
-tagScreenINFOEXA = record
-		cbSize:   DWORD;
-		rcScreen: TRect;
-		rcWork:   TRect;
-		dwFlags:  DWORD;
-		szDevice: array[0..CCHDEVICENAME] of AnsiChar;
-	end;
-
-	PScreenINFOEXA = ^tagScreenINFOEXA;
-
-	HScreen = type integer;
-
-	TScreenEnumProc = function(hm: HScreen; dc: HDC; r: PRect; l: LPARAM): boolean;
-		stdcall;
-
-	// engine records
-
-	TScreen = packed record
-		Rect: Trect;
-		Name: array[0..127] of AnsiChar;
-		def:  boolean;
-		depth: integer;
-	end;
 
   t3drect = array[0..1] of TVector3f;
 
@@ -111,55 +78,39 @@ tagScreenINFOEXA = record
   end;
 	PHit = ^THit;
 
+  // Un objeto copiado con CTRL+C, con sus datos de ese momento.
+  TCopiedObject = record
+    id, model, color1, color2: integer;
+    Location: TVector3f;
+    rx, ry, rz, rw, rux, ruy, ruz, distance: single;
+    materials: TObjectMaterials;
+    note: string;
+    isstatic, rawcar: boolean;
+    group: integer;   // solo si se copio entero: ver u_groups
+    prefab: integer;  // las piezas del mismo numero serian un prefab con ese nombre: ver u_prefabs
+    prefabname: string;
+  end;
+  TCopiedObjects = array of TCopiedObject;
+
+  // Un objeto que se arrastra con los ejes y como estaba al agarrarlo.
+  TAxisObject = record
+    item: TMapItem;
+    Location: TVector3f;
+    rux, ruy, ruz: single;
+  end;
+
   TGtaEditor = class(TForm)
     Panel5:    TPanel;
-    Image4:    TImage;
-    Panel_imageoptionpanel: TPanel;
-    Image3:    TImage;
-		Image5:    TImage;
-    Splitter1: TSplitter;
-    ProgressBar1: TProgressBar;
-		statuslabel: TLabel;
     ThreadedTimer1: TThreadedTimer;
     GlPanel:   TPanel;
     PageControl1: TPageControl;
-    TabSheet2: TTabSheet;
     ThreadedTimer2: TThreadedTimer;
-    TabSheet3: TTabSheet;
-    Panel2:    TPanel;
-    Image2:    TImage;
-    btn_addtoprefabs: TSpeedButton;
-    btn_deleteprefab: TSpeedButton;
-    label_exstatus: TLabel;
-    Panel1:    TPanel;
-    Image1:    TImage;
-    btn_addcameraview: TSpeedButton;
-    btn_delcameraview: TSpeedButton;
     imgipls:   TMemo;
     Memo2:     TMemo;
     readwriter: TMemo;
     pnl_cam:   TPanel;
-    Label1:    TLabel;
-    Label3:    TLabel;
-    Label2:    TLabel;
-    view_interiors: TCheckBox;
     box_tex:   TCheckBox;
-    pnl_favcap: TPanel;
-    Imageo:    TImage;
-		Label11:   TLabel;
-    Panel3:    TPanel;
-		Image6:    TImage;
-		Label12:   TLabel;
-		btn_inp:   TSpeedButton;
     OpenDialog1: TOpenDialog;
-    btn_clear: TSpeedButton;
-    btn_about: TSpeedButton;
-    Panel6:    TPanel;
-    Image8:    TImage;
-    Label14:   TLabel;
-    PopupMenu2: TPopupMenu;
-    Copy1:     TMenuItem;
-    btn_renobj: TSpeedButton;
     cb_cullzones: TCheckBox;
     cb_mode_nolighting: TCheckBox;
     btn_ipl:   TSpeedButton;
@@ -168,39 +119,13 @@ tagScreenINFOEXA = record
     ProgressBar2: TProgressBar;
     btn_impipl: TSpeedButton;
     OpenDialog2: TOpenDialog;
-    Panel8:    TPanel;
-    btn_camerahere: TBitBtn;
-    Edit4:     TDNK_edit;
-    btn_showcode: TSpeedButton;
-    pnlhelp:   TPanel;
-    btn_sos:   TSpeedButton;
     ThreadedTimer3: TThreadedTimer;
     cb_nvc:    TCheckBox;
 		lodaggresivity: TTrackbar_32;
     drawdistance: TTrackbar_32;
     streamlimit: TTrackbar_32;
-		Bevel1:    TBevel;
-    Bevel2:    TBevel;
-    Panel9:    TPanel;
-    Image10:   TImage;
-    Label17:   TLabel;
-    labelinstructions2: TLabel;
-    cloneobj:  TSpeedButton;
-    delobj:    TSpeedButton;
-    ASDASDS1:  TMenuItem;
     renderpredabbtn: TBitBtn;
-		btn_copyview: TBitBtn;
-    btn_addnewobj: TSpeedButton;
-		Bevel5:    TBevel;
-    cameraviews: TListBox;
-    SpeedButton1: TSpeedButton;
-    NewPrefabs: TListBox;
-    Panel11:   TPanel;
-    ObjFilter: TDNK_edit;
-    PFListFiltered: TListBox;
-    lblfilterindiactor: TLabel;
-    btnclearfilter: TSpeedButton;
-    Splitter2: TSplitter;
+    btn_menu: TDarkButton;       // en la esquina de la vista, encima de los FPS
     pnl_addide: TPanel;
     Label9:    TLabel;
     Label18:   TLabel;
@@ -213,70 +138,19 @@ tagScreenINFOEXA = record
     btn_renderranges: TBitBtn;
     Edit5: TDNK_edit;
     Edit6: TDNK_edit;
-    Panel12:   TPanel;
-    Panel13:   TPanel;
-    Label20:   TLabel;
-    Label21:   TLabel;
     waterr:    TTrackbar_32;
     waterg:    TTrackbar_32;
     watera:    TTrackbar_32;
     waterb:    TTrackbar_32;
-    Panel14:   TPanel;
     Trackbar_321: TTrackbar_32;
     btn_animatewater: Tcheckbox_32;
-    Label22:   TLabel;
-    logger:    TSynEdit;
     Panel15:   TPanel;
     Image11:   TImage;
     btn_addprefabok: TSpeedButton;
 		cb_fixup_addprefab: TCheckBox;
-    Panel16:   TPanel;
-		Label23:   TLabel;
-    Panel17:   TPanel;
-    Label24:   TLabel;
-    Label25:   TLabel;
-		Panel18:   TPanel;
-    Panel19:   TPanel;
-    Label26:   TLabel;
-		Label27:   TLabel;
-    Panel20:   TPanel;
-    Label28:   TLabel;
-    Label29:   TLabel;
-    Panel21:   TPanel;
-    Label30:   TLabel;
-    Panel22:   TPanel;
-    Label31:   TLabel;
-    Panel23:   TPanel;
-    Label16:   TLabel;
-    Label32:   TLabel;
-    Panel24:   TPanel;
-    Label33:   TLabel;
-    Label34:   TLabel;
-    Panel25:   TPanel;
-    Label35:   TLabel;
-    Label36:   TLabel;
-    Panel26:   TPanel;
-    Label15:   TLabel;
-    Label37:   TLabel;
-    Label38:   TLabel;
-    Panel27:   TPanel;
-    Panel28:   TPanel;
-    Label39:   TLabel;
-    Label40:   TLabel;
-    Label41:   TLabel;
-    Panel29:   TPanel;
-		Label42:   TLabel;
-    Label43:   TLabel;
-    Label44:   TLabel;
-		Label45:   TLabel;
-    btn_load:  TSpeedButton;
 		cb_ambient: TCheckBox;
     Trackbar_322: TTrackbar_32;
 		cb_realrendering: TCheckBox;
-    btn_testmap: TSpeedButton;
-    Bevel6:    TBevel;
-    Label46:   TLabel;
-    Panel30:   TPanel;
     btn_prefabresetzoom: TBitBtn;
     list_ideall: TListBox;
     Label48:   TLabel;
@@ -286,7 +160,6 @@ tagScreenINFOEXA = record
     rb_bigger: TRadioButton;
     RadioButton2: TRadioButton;
     cb_bysize: TCheckBox;
-    SpeedButton2: TSpeedButton;
     tab_newton: TTabSheet;
     btn_newton_a: TBitBtn;
     btn_buildworld: TBitBtn;
@@ -296,124 +169,25 @@ tagScreenINFOEXA = record
     Edit3: TDNK_edit;
     Memo1:     TMemo;
 		oyea:      TMemo;
-    TabSheet1: TTabSheet;
 		cb_showlod: TCheckBox;
-    brn_importpaste: TSpeedButton;
-    Bevel3:    TBevel;
-    Panel31:   TPanel;
-    Image9:    TImage;
-    Label47:   TLabel;
     cb_wire: TCheckBox;
+    cb_axis: TCheckBox;
+    cb_axisfollow: TCheckBox;   // los ejes se deslizan por el objeto; ver u_axisspot
+    cb_effects: TCheckBox;   // particulas
+    cb_objanim: TCheckBox;   // objetos animados
 		cb_showcoll: TCheckBox;
     dassaddsa: TBitBtn;
-    fuckbutton: TBitBtn;
-    btn_wantcols: TCheckBox;
-		btn_loadwithcols: TSpeedButton;
-    btn_cyclecolumns: TSpeedButton;
-    btn_undo: TSpeedButton;
-    Bevel4: TBevel;
     Panel37: TPanel;
     Image14: TImage;
     Memo4: TMemo;
-    btn_report: TSpeedButton;
-    wnd_advinfo: TPanel;
-    Label60: TLabel;
-    Label61: TLabel;
-    Label62: TLabel;
-    Label63: TLabel;
-    Label64: TLabel;
-    Label65: TLabel;
-    Label66: TLabel;
-    iadv_iden: TEdit;
-    list_dfftextures: TSynMemo;
-    mdl_name: TEdit;
-    txdtextures: TSynMemo;
-    inp_txdname: TEdit;
-    ainp_interior: TEdit;
-    ideflags: TCheckListBox;
-    extras: TSynMemo;
-    Panel38: TPanel;
-    Image15: TImage;
-    lbl_advinfocaption: TLabel;
-    btn_closematerial: TSpeedButton;
     CheckBox2: TCheckBox;
     Panel39: TPanel;
     Image16: TImage;
     btn_gtfoaddide: TSpeedButton;
-    ScrollBox1: TScrollBox;
-    Label50: TLabel;
-    lb_mmode: TListBox;
-    Panel7: TPanel;
-	Label5: TLabel;
-    Label4: TLabel;
-    Label6: TLabel;
-    Label7: TLabel;
-    Label8: TLabel;
-    TrackBar1: TTrackBar;
-    TrackBar2: TTrackBar;
-    TrackBar3: TTrackBar;
-    inp_coordsedit: TDNK_edit;
-    Panel10: TPanel;
-    Label10: TLabel;
-    inp_ide: TDNK_edit;
-    btn_previouside: TBitBtn;
-    btn_nextide: TBitBtn;
-    inp_rotations: TDNK_edit;
-    BitBtn1: TBitBtn;
-    btn_rstangles: TBitBtn;
-    Panel4: TPanel;
-    Image7: TImage;
-    Label13: TLabel;
-    cb_autopick: Tcheckbox_32;
     lb_selection: TListBox;
-    Panel32: TPanel;
-    Image12: TImage;
-    Label51: TLabel;
-    Panel33: TPanel;
-    Label52: TLabel;
-    Label53: TLabel;
-    Label54: TLabel;
-    Label55: TLabel;
-    Label56: TLabel;
-    Label58: TLabel;
-    Label59: TLabel;
-    nudge_power: TTrackBar;
-    inp_ax: TDNK_edit;
-    inp_ay: TDNK_edit;
-    inp_az: TDNK_edit;
-    inp_rz: TDNK_edit;
-    BitBtn2: TBitBtn;
-    btn_thingsgodown: TBitBtn;
-    BitBtn4: TBitBtn;
-    BitBtn5: TBitBtn;
-    BitBtn6: TBitBtn;
-    BitBtn7: TBitBtn;
-    btn_rotatel: TBitBtn;
-    btn_arrr: TBitBtn;
-    inp_rx: TDNK_edit;
-    btn_rxd: TBitBtn;
-    btn_rxu: TBitBtn;
-    inp_ry: TDNK_edit;
-    btn_ryd: TBitBtn;
-    btn_ryu: TBitBtn;
-    Panel34: TPanel;
-    inp_transformer: TDNK_edit;
-    btn_transformall: TBitBtn;
-    Panel35: TPanel;
-    Image13: TImage;
-    Label57: TLabel;
-    Panel36: TPanel;
-    nudgeup: TBitBtn;
-    nudgedown: TBitBtn;
-    nudgeleft: TBitBtn;
-    nudgeright: TBitBtn;
     undostack: TListBox;
     convert_some_colls: TBitBtn;
     btn_exportmap: TBitBtn;
-    fobj_frawdistance: TDNK_edit;
-    Label67: TLabel;
-    nudgepowerrot: TTrackBar;
-    Label68: TLabel;
 
 		function calculatecenterofmapping: t3drect;
 
@@ -429,16 +203,86 @@ tagScreenINFOEXA = record
     procedure performmousemoving(X, Y: integer);
     procedure CloneSelection(switchnewobj: boolean);
 
-		procedure importreadwriter();
+		function importreadwriter: boolean;   // False si no habia nada
+    procedure createmenus;
+    procedure placemenubutton;
+    procedure btn_menuClick(Sender: TObject);
+    procedure leavemenu(done: boolean);
+    procedure openexport;
+    procedure opensettings(exporting: boolean);
+    function inmenu: boolean;
+    function samepick(picked: gluint): boolean;
+    function pickgroup(picked: gluint): boolean;
+    function panelat(x, y: integer): boolean;
+    function canchangemap: boolean;
+    function hasopenmap: boolean;
+    procedure btn_mapoptionsClick(Sender: TObject);
+    procedure btn_editoroptionsClick(Sender: TObject);
+    procedure closepanels(keep: TObject);
+    procedure cameraiconClick(Sender: TObject);
+    procedure axisiconClick(Sender: TObject);
+    procedure cariconClick(Sender: TObject);
+    procedure updateicons;
+    procedure axischanged;
+    procedure setmousemode(mode: integer);
+    function objectexists(ipl, item: integer): boolean;
+    procedure changeobjectid(ipl, item, id: integer);
+    procedure nudgeselection(dx, dy, dz, turnx, turny, turnz: single);
+    procedure turnselection(angle: integer);
+    procedure resetrotation;
+    function vehicleselected: boolean;
+    procedure setcarcolor(which, color: integer);
+    function modeltextures(model: TComponent): TList;   // un TDFFUnit
+    procedure mi_createmapClick(Sender: TObject);
+    procedure mi_importmapClick(Sender: TObject);
+    procedure mi_importpasteClick(Sender: TObject);
+    procedure mi_loadmapClick(Sender: TObject);
+    procedure mi_savemapClick(Sender: TObject);
+    procedure mi_exportmapClick(Sender: TObject);
+    procedure mi_mapsettingsClick(Sender: TObject);
+    procedure mi_deletemapClick(Sender: TObject);
+    procedure mi_showcodeClick(Sender: TObject);
+    procedure clearmap;
+    procedure startup(Data: PtrInt);
+    procedure startoptions;
+    procedure startoptionsdone;
+    procedure showcorners;
+    procedure playintro;
+    procedure skipintro;
+    procedure startchosen(Sender: TObject);
+    procedure runstart(Data: PtrInt);
+    function lastmap: string;
+    procedure loadworld;
+    function ensureworld: boolean;
+    function mapsfolder: string;
+    function maptext: string;
+    function savemap: boolean;
+    function continuemap: boolean;
+    function readytoimport: boolean;
+    procedure readcamera(lines: TStrings);
+    function canleavemap: boolean;
+    procedure setcurrentmap(const filename: string);
+    function openmap(filename: string): boolean;
+    function choosemap: boolean;
+    function newmap: boolean;
+    function importmapfile: boolean;
+    procedure lookat(x, y, z, distance: single);
+    procedure lookatnew(first: integer);
+    function groundheight(x, y: single): single;
+    function importlines(lines: TStrings): integer;
+    procedure openobjfinder(swap: boolean = False; vehicles: boolean = False);
+    procedure swapselection(id: integer);
+    procedure opentexfinder;
+    procedure openworldmap;
 
 		procedure makeundogroup();
+		function objectstate(group, iplf, ipli: integer; const reason: string): string;
+		procedure restorestate(const line: string);
+		procedure redolast;
 		procedure makeundo(iplf, ipli: integer; typ: integer; reason:string);
 
 		procedure QuickSort(iLo, iHi: Integer) ;
 
-		procedure updatenudgeedtors();
-    procedure btn_loadClick(Sender: TObject);
-    procedure Image5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
 		procedure GlPanelResize(Sender: TObject);
@@ -446,31 +290,21 @@ tagScreenINFOEXA = record
     procedure FormKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
 		procedure GlPanelMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
     procedure ThreadedTimer2Timer(Sender: TObject);
-    procedure oldListView1DblClick(Sender: TObject);
-    procedure btn_addcameraviewClick(Sender: TObject);
-		procedure saveeditorinfo();
+    procedure saveeditorinfo();
+    procedure formoptions(reg: TRegistry; save: boolean);
+    procedure reloadmodels;
+		procedure addrecent(id: integer);
     procedure FormShow(Sender: TObject);
-    procedure btn_delcameraviewClick(Sender: TObject);
-    procedure btn_addtoprefabsClick(Sender: TObject);
     procedure insertobject(ide: integer; px, py, pz: single);
-    procedure Deleteobject1Click(Sender: TObject);
-    procedure btn_deleteprefabClick(Sender: TObject);
-    procedure PopupMenu1Popup(Sender: TObject);
-    procedure inp_coordseditChange(Sender: TObject);
-    procedure TrackBar1Change(Sender: TObject);
+    procedure selectcreated(item: integer; more: boolean);
     procedure GlPanelDblClick(Sender: TObject);
-    procedure btn_inpClick(Sender: TObject);
-    procedure btn_clearClick(Sender: TObject);
-    procedure btn_aboutClick(Sender: TObject);
     procedure FormCloseQuery(Sender: TObject; var CanClose: boolean);
-    procedure Copy1Click(Sender: TObject);
+    procedure coordsMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
     procedure GlPanelMouseMove(Sender: TObject; Shift: TShiftState; X, Y: integer);
     procedure renderpredabbtnClick(Sender: TObject);
-    procedure btn_renobjClick(Sender: TObject);
     procedure GlPanelClick(Sender: TObject);
     procedure GlPanelMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
     procedure updateeditorfromipl;
-    procedure Cloneobject1Click(Sender: TObject);
 		procedure btn_iplClick(Sender: TObject);
     procedure btn_buildRCserverClick(Sender: TObject);
     procedure randomfunc2Click(Sender: TObject);
@@ -479,31 +313,49 @@ tagScreenINFOEXA = record
     procedure FormKeyPress(Sender: TObject; var Key: char);
     procedure btn_impiplClick(Sender: TObject);
 		procedure btn_oldtestgtarClick(Sender: TObject);
-    procedure btn_camerahereClick(Sender: TObject);
-    procedure btn_previousideClick(Sender: TObject);
-    procedure btn_nextideClick(Sender: TObject);
 		procedure gencode();
-    procedure btn_showcodeClick(Sender: TObject);
     procedure FormKeyUp(Sender: TObject; var Key: word; Shift: TShiftState);
     procedure refreshselectedobjectineditors();
+    procedure refreshtexturegallery();
     function cursorinview(): boolean;
+    function overlayat(x, y: integer): boolean;
+    function selectionname(count, id: integer): string;
     procedure mapedited();
     procedure renderbackground();
     procedure a2mp;
-    procedure a2macc;
+    procedure updatefreecamera;
+    procedure dragobject;
+    procedure axiscursor;
+    function pickobject(x, y: integer): gluint;
+    function pickbehind(x, y: integer; current: gluint): gluint;
+    function cyclinghere(x, y: integer): boolean;
+    procedure cycleselection(x, y: integer);
+    procedure selectonly(id: gluint);
+    function nearnote(x, y: integer): boolean;
+    procedure measurebounds(L, i: integer);
+    procedure hovernote;
+    procedure sweepbegin(x, y: integer);
+    procedure sweepselect(x, y: integer);
+    procedure sweepadd(picked: gluint);
+    procedure endsweep;
+    procedure selectsametype(x, y: integer);
+    function axisready: boolean;
+    function cleanview: boolean;
+    procedure trackaxis(x, y: integer);
+    procedure moveaxisobjects;
+    procedure drawaxishelp;
+    procedure undolast;
+    function deleteselection: string;
+    function copyselection: TCopiedObjects;
+    procedure pasteobjects(const objects: TCopiedObjects; select: boolean);
+    function shortcutsallowed(typing: boolean = False): boolean;   // typing: tambien al escribir
+    procedure endlook;
     procedure btn_sosClick(Sender: TObject);
     procedure ThreadedTimer3Timer(Sender: TObject);
     procedure btn_randomthingsClick(Sender: TObject);
     procedure cb_nvcClick(Sender: TObject);
-    procedure Edit4Click(Sender: TObject);
-		procedure btn_copyviewClick(Sender: TObject);
 		function getcameracmds(): string;
     procedure btn_addnewobjClick(Sender: TObject);
-    procedure SpeedButton1Click(Sender: TObject);
-    procedure cameraviewsDrawItem(Control: TWinControl; Index: integer; Rect: TRect; State: TOwnerDrawState);
-    procedure ObjFilterChange(Sender: TObject);
-    procedure PFListFilteredDrawItem(Control: TWinControl; Index: integer; Rect: TRect; State: TOwnerDrawState);
-    procedure btnclearfilterClick(Sender: TObject);
 		procedure renderoneClick(Sender: TObject);
     procedure btn_renderrangesClick(Sender: TObject);
     procedure btn_addprefabokClick(Sender: TObject);
@@ -513,9 +365,6 @@ tagScreenINFOEXA = record
     procedure btnincClick(Sender: TObject);
     procedure cb_mode_nolightingClick(Sender: TObject);
 		procedure SpeedButton2Click(Sender: TObject);
-    procedure RunDebug(gta_sa_exe: string; txtfile: string);
-    procedure btn_testmapClick(Sender: TObject);
-    procedure BitBtn1Click(Sender: TObject);
     procedure btn_prefabresetzoomClick(Sender: TObject);
     procedure inp_searchideChange(Sender: TObject);
     procedure list_ideallClick(Sender: TObject);
@@ -523,53 +372,27 @@ tagScreenINFOEXA = record
     procedure btn_newton_aClick(Sender: TObject);
     procedure btn_buildworldClick(Sender: TObject);
     procedure DebugShowCollision_POLY;
-		procedure lb_mmodeDrawItem(Control: TWinControl; Index: integer; Rect: TRect; State: TOwnerDrawState);
-    procedure brn_importpasteClick(Sender: TObject);
-    procedure btn_transformallClick(Sender: TObject);
-    procedure btn_rstanglesClick(Sender: TObject);
     procedure dassaddsaClick(Sender: TObject);
-    procedure fuckbuttonClick(Sender: TObject);
-    procedure nudgeleftClick(Sender: TObject);
-    procedure nudgerightClick(Sender: TObject);
-    procedure nudgeupClick(Sender: TObject);
-    procedure nudgedownClick(Sender: TObject);
-    procedure nudge_powerChange(Sender: TObject);
-		procedure nudgeraiseClick(Sender: TObject);
-    procedure nudgelowClick(Sender: TObject);
-    procedure BitBtn4Click(Sender: TObject);
-    procedure BitBtn5Click(Sender: TObject);
-		procedure btn_thingsgodownClick(Sender: TObject);
-    procedure BitBtn2Click(Sender: TObject);
-    procedure BitBtn6Click(Sender: TObject);
-    procedure btn_rotatelClick(Sender: TObject);
-    procedure btn_arrrClick(Sender: TObject);
-    procedure inp_axChange(Sender: TObject);
-    procedure BitBtn7Click(Sender: TObject);
-    procedure btn_loadwithcolsClick(Sender: TObject);
-    procedure btn_rxdClick(Sender: TObject);
-    procedure btn_rxuClick(Sender: TObject);
-    procedure btn_rydClick(Sender: TObject);
-    procedure btn_ryuClick(Sender: TObject);
-    procedure TabSheet2Resize(Sender: TObject);
-    procedure btn_cyclecolumnsClick(Sender: TObject);
-    procedure btn_undoClick(Sender: TObject);
-    procedure btn_reportClick(Sender: TObject);
-    procedure btn_closematerialClick(Sender: TObject);
-	procedure Image15MouseDown(Sender: TObject; Button: TMouseButton;
-      Shift: TShiftState; X, Y: Integer);
     procedure convert_some_collsClick(Sender: TObject);
     procedure btn_exportmapClick(Sender: TObject);
-    procedure nudgepowerrotChange(Sender: TObject);
 	private
 		{ Private declarations }
 		 procedure WMNCHitTest(var Msg: TWMNCHitTest) ; message WM_NCHitTest; 
   public
     { Public declarations }
+    cameraicon, axisicon, caricon: TOverlayIcon;
+    coordstext, rotationtext: TOverlayText;   // del objeto activo
+    loadcard: TLoadingCard;
+    materials: TStrings;         // donde TDFFLoader escribe sus materiales
+    logger: TMemo;               // el de wnd_log
+    wantcolls: boolean;          // cargar tambien las colisiones
+    gamemissing: boolean;        // no se encuentra el juego
+    recents: TStringList;   // ID de los objetos colocados, sin repetir; el ultimo, al final
     DC: hdc;
     rc: HGLRC;
     procedure Idle(Sender: TObject; var Done: boolean);
 	procedure glDraw();
-	procedure StreamView;
+	procedure StreamView(budget: integer = 0);
 	function loadcoll(fobj: Pobjs): integer;
 	procedure coll2newton(fname: string; coll: TColObject);
 
@@ -618,22 +441,23 @@ const
 	SCREEN_ZAXIS   = 6;
 	SCREEN_SCREEN  = 7;
 
-	default_move_speed = 0.5;
-
 	X = 0.525731112119133606;
 	Z = 0.850650808352039932;
 
 
 var
 
-		MaxScreens: integer;
-		Screens: array of TScreen;
+
+
 
 	undogroup: integer = 0;
+	undohold: boolean = False;	// varias acciones en un solo paso: makeundogroup no hace nada
+	// Lo deshecho, a la par: como estaba cada objeto y su linea de undostack.
+	redostates, redosteps: TStringList;
 
 	blobs: single = 0.02;
-	nudgemp: single = 0.02;
-	nudgerotmp: single = 0.02;
+	nudgemp: single = 0.02;   // pasos del panel "Object": unidades...
+	nudgerotmp: single = 1;   // ...y grados
 
   materialcolors: array[0..12] of longword = ($505000, $909000, $535E64, $32C092, $405F77, $7EE1E7, $FCE9A7, $446993, $D5C8BF, $A0AAAF, $63A52E, $E19364, $07ABF1
 
@@ -851,7 +675,36 @@ $F1AB07
 
   mousecontrol: boolean = False;
 
-  mousemovemodifier: single = default_move_speed;
+  // Seleccion arrastrando: Shift con el boton izquierdo apretado fuera de los ejes.
+  leftheld:     boolean = False;   // boton izquierdo apretado en la vista, sin eje
+  shiftpos:     Tpoint;            // ultimo clic con Shift, para reconocer el doble
+  shifttime:    QWord = 0;
+  sweeping:     boolean = False;
+  sweeppos:     Tpoint;            // hasta donde se ha recorrido la linea del raton
+  // clic repetido sobre lo ya elegido: pasa a lo de detras (cycleselection)
+  clickpos:     TPoint;            // el ultimo clic izquierdo y su hora
+  clicktime:    QWord;
+  clickrepeat:  (ckNone, ckObject, ckHandle, ckGroup);   // si al soltar toca pasar; ckHandle: en un eje; ckGroup: ahi y con Ctrl
+  cyclefrom:    gluint;            // objeto que estaba elegido antes de pasar, o 0
+  cycletime:    QWord;             // cuando, donde y con que camara
+  cyclepos:     TPoint;
+  cyclecam:     TCamera;
+  notehover:    string;            // nota del objeto que hay bajo el puntero, o ''
+  propshover:   string;            // y sus propiedades (PropertiesText)
+  grouphover:   integer;           // y su grupo, o 0: ver u_groups
+  prefabhover:  integer;           // y su prefab, o 0: ver u_prefabs
+  notetime:     QWord;             // hora, punto y camara de la ultima vez que se miro
+  notepos:      TPoint;
+  notecam:      TCamera;
+  hoveripl:     integer = -1;   // el objeto bajo el raton, si hace falta saberlo; -1, ninguno
+  hoveritem:    integer;
+  sweepcam:     TCamera;           // camara y hora de la imagen de IdView en uso
+  sweeptime:    QWord;
+  sweepchanged: boolean = False;   // falta mostrar en el panel lo seleccionado
+
+  FreeCamera: TFreeCamera;
+  selection_now: TStringList; // copia de lb_selection para la imagen en curso
+  lastcamtick: int64 = 0; // QueryPerformanceCounter de la imagen anterior
 
   working_gta_dir: string;
 
@@ -861,11 +714,32 @@ $F1AB07
   keys: TKeyboardState;
 
   mmp:    single = 1.0; // timed multiplier thing
+  Gizmo:      TGizmo;            // ejes del objeto seleccionado
+  Snapper:    TSnapper;          // Shift al mover: pega a los objetos cercanos
+  copied:     TCopiedObjects;    // CTRL+C
+  turnheld:   boolean = False;   // Q o E siguen pulsadas: un giro por pulsacion
+  pasteheld:  boolean = False;   // V sigue pulsada: no se repite el pegado
+  axisobjs:   array of TAxisObject;     // los que mueven los ejes
+  axispos, axisstart: TVector3f;        // posicion de esos objetos, ahora y al agarrarlos
+  AxisSpot:   TAxisSpot;                // en que punto de ellos se ven los ejes
+  axisrot:    array[0..2] of single;    // con un objeto, sus angulos; si no, lo girado
+  clickmoved: boolean = False;          // el ultimo clic movio un eje
+  axissaved:  boolean = False;          // ya hay paso de deshacer de este arrastre
+  axishidden: boolean = False;          // puntero oculto mientras se mueve con los ejes
+  axiscentered: boolean = False;        // puntero puesto en el centro de los ejes...
+  axiscenter: Tpoint;                   // ...aqui, en la pantalla
+  escused:    boolean = False;          // ese ESC ha cerrado un panel
+  optionrow:  integer = -1;      // fila de la primera casilla del cuadro de controles
+  hinthover:  integer = -1;      // fila del cuadro de controles bajo el puntero
+  showaxis:   boolean = True;    // casilla Toggle Axis
+  mousemode:   integer = 0;       // que hace arrastrar sin los ejes (teclas 1 a 4)
+  mouseauto:   boolean = True;    // lo eligen el boton del raton y Ctrl (tecla 5)
+  framescale: single = 1.0;   // duracion de la imagen anterior; 1 = a 60 FPS
+  panelpending: boolean = False; // falta mostrar en el panel lo que se ha movido
   movacc: single = 1.0;
-  hadtf:  boolean = False;
 
   fpsclock:  integer;
-  LastTime, ElapsedTime, AppStart: longword;
+  fpstext:   string;             // lo que se lee en la esquina de la vista
   fpsframes: longword = 0;
 
   nw: Tvector3f = (-2048, 2048, 100.0);
@@ -875,6 +749,12 @@ $F1AB07
 
   lastimg:   integer;
   maploaded: boolean = False;
+  startshown:   boolean = False;   // la ventana de inicio ya ha salido
+  worldloading: boolean = False;
+  starting:  boolean = True;    // aun en el panel de inicio: no se puede usar nada mas
+  currentmap: string = '';      // archivo del mapa abierto; '' si aun no se ha guardado
+  savedmap:   string = '';      // maptext la ultima vez que se guardo o abrio
+  mapopen:   boolean = False;   // hay un mapa de la persona: creado, importado o editado
 
   city:   TGTAMAP;
 	Camera: TCamera;
@@ -896,7 +776,6 @@ $F1AB07
 
   loadnext: TStrings;
 
-  codeupdating: boolean = False;
 
   tx, ty:    integer;
   nightmode: boolean = False;
@@ -914,6 +793,8 @@ $F1AB07
 
   CenX, CenY, CenZ: glFloat;
 
+  texturegallery: TTextureGallery;
+
   prefabrenderid: string;
   prefabextrastr: string = '';
 
@@ -927,6 +808,8 @@ $F1AB07
 
   light_position: array[0..3] of GLfloat = (0, 0, 1000, 1);
   light_ambient:  array[0..3] of GLfloat = (1, 1, 1, 1);
+  light_none:     array[0..3] of GLfloat = (0, 0, 0, 1);
+  opt_light:      single = 1;   // brillo elegido en las opciones, de 0 a 1
 
   MatDiffuse:  array [0..3] of GLfloat = (1.0, 1.0, 1.0, 1.0);
   MatSpecular: array [0..3] of GLfloat = (1.0, 1.0, 1.0, 1.0);
@@ -939,14 +822,26 @@ const
 
   nxt: array[0..2] of integer = (1, 2, 0);
 
-function GetMonitorInfoA(hScreen: HScreen; lpScreenInfo: PScreenInfoEXA): boolean; stdcall; external user32;
-function EnumDisplayMonitors(hdc: HDC; lprcIntersect: PRect; lpfnEnumProc: TScreenEnumProc; lData: pointer): boolean; stdcall; external user32;
+
+
+function findIDE(ide: longword; wantindex: boolean): Pobjs;
+
+function AlphaLimit(id: integer): integer;
+
+// El modelo ya cargado de un objeto, en GtaObject.Components, o -1.
+function rendermodel(idenum: integer): integer;
+function CameraLine: string;   // la primera linea de un .map
+function CopiedFrom(inst: TINST): TCopiedObject;
+function GetOpenGLPos(X, Y: integer): Tvector3f;   // el punto del mapa dibujado ahi
 
 implementation
 
-uses U_main, u_showcode, u_carcolors, u_report;
+uses LazFileUtils, u_showcode, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro;
 
-{$R *.DFM}
+{$R *.lfm}
+
+const
+  CLICK_SLACK = 4;   // pixeles que puede moverse el raton en un clic
 
 function CreateGlRotateMatrix(angle, x, y, z: single): TMatrix;
 var
@@ -955,7 +850,7 @@ var
   invLen: single;
 begin
 
-  angle := vectorgeometry.degtorad(angle);
+  angle := geometry.degtorad(angle);
 
   invLen := RSqrt(x * x + y * y + z * z);
   x      := x * invLen;
@@ -979,31 +874,6 @@ begin
   Result[1, 2] := y * z * (1 - c) + x * s;
   Result[2, 2] := (z * z) * (1 - c) + c;
 
-end;
-
-function GetDebugPrivs: boolean;
-var
-  hToken: THandle;
-  xTokenPriv: TTokenPrivileges;
-  oTokenPriv: TTokenPrivileges;
-  iRetLen: DWord;
-  la: longword;
-begin
-  Result := True;
-
-  if OpenProcessToken(GetCurrentProcess, TOKEN_ADJUST_PRIVILEGES or TOKEN_QUERY, hToken) then
-  begin
-    if LookupPrivilegeValue(nil, 'SeDebugPrivilege', xTokenPriv.Privileges[0].Luid) = False then
-      ShowMessage('a problem.');
-    xTokenPriv.PrivilegeCount := 1;
-    xTokenPriv.Privileges[0].Attributes := SE_PRIVILEGE_ENABLED;
-    if AdjustTokenPrivileges(hToken, False, xTokenPriv, sizeof(xTokenPriv), oTokenPriv, iRetLen) = False then
-    begin
-      la := GetLastError();
-      ShowMessage('permissions are fucked (' + IntToStr(la) + ') ' + SysErrorMessage(la));
-      Result := False;
-    end;
-	end;
 end;
 
 function clamp360(angle: single): single;
@@ -1053,78 +923,11 @@ begin
   Tmemorystream(serializeHandle).Read(buffer^, size);
 end;
 
-function KillTask(ExeFileName: string): integer;
-const
-  PROCESS_TERMINATE = $0001;
-var
-  ContinueLoop:    BOOL;
-  FSnapshotHandle: THandle;
-  FProcessEntry32: TProcessEntry32;
-begin
-  Result := 0;
-  FSnapshotHandle := CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-  FProcessEntry32.dwSize := Sizeof(FProcessEntry32);
-  ContinueLoop := Process32First(FSnapshotHandle,
-    FProcessEntry32);
-  while integer(ContinueLoop) <> 0 do
-  begin
-    if ((UpperCase(ExtractFileName(FProcessEntry32.szExeFile)) =
-      UpperCase(ExeFileName)) or (UpperCase(FProcessEntry32.szExeFile) =
-      UpperCase(ExeFileName))) then
-      Result := integer(TerminateProcess(OpenProcess(
-        PROCESS_TERMINATE, BOOL(0),
-        FProcessEntry32.th32ProcessID), 0));
-    ContinueLoop := Process32Next(FSnapshotHandle,
-      FProcessEntry32);
-  end;
-  CloseHandle(FSnapshotHandle);
-end;
-
 procedure Tgtaeditor.updateeditorfromipl;
 begin
-  // fill in the editor controls
-  with city.IPL[selipl].InstObjects[selitem] do
-  begin
-		codeupdating := True;
-		inp_ide.Text := IntToStr(id);
-		fobj_frawdistance.text:= Format('%1.4f', [draw_distance]);
-
-		inp_coordsedit.Text := Format('%1.4f, %1.4f, %1.4f', [Location[0], Location[1], Location[2]]);
-
-		updatenudgeedtors();
-
-    inp_rotations.Text := Format('%1.4f, %1.4f, %1.4f', [rux, ruy, ruz]);
-
-    TrackBar1.Position := geometry.round(rux);
-    TrackBar2.Position := geometry.round(ruy);
-    TrackBar3.Position := geometry.round(ruz);
-
-    if carcolor1 <> -1 then
-    begin
-      wnd_carcolorpicker.DrawGrid1.Row := carcolor1 div wnd_carcolorpicker.DrawGrid1.colCount;
-	  wnd_carcolorpicker.DrawGrid1.Col := carcolor1 - wnd_carcolorpicker.DrawGrid1.Row * wnd_carcolorpicker.DrawGrid1.colcount;
-    end
-    else
-    begin
-      wnd_carcolorpicker.CheckBox1.Checked := carcolor1 = -1;
-      wnd_carcolorpicker.DrawGrid1.Row     := 0;
-      wnd_carcolorpicker.DrawGrid1.col     := 1;
-    end;
-
-    if carcolor2 <> -1 then
-    begin
-      wnd_carcolorpicker.DrawGrid2.Row := carcolor2 div wnd_carcolorpicker.DrawGrid2.colCount;
-      wnd_carcolorpicker.DrawGrid2.Col := carcolor2 - wnd_carcolorpicker.DrawGrid2.Row * wnd_carcolorpicker.DrawGrid2.colcount;
-    end
-    else
-    begin
-      wnd_carcolorpicker.CheckBox2.Checked := carcolor2 = -1;
-      wnd_carcolorpicker.DrawGrid2.Row     := 0;
-      wnd_carcolorpicker.DrawGrid2.col     := 1;
-    end;
-
-    codeupdating := False;
-  end;
+  panelpending := False;
+  if (wnd_object <> nil) and wnd_object.Visible then
+    wnd_object.Reload;
 end;
 
 procedure ScreenToWorldCoordsDrag(X, Y: double; var OutV: TVector3d);
@@ -1349,7 +1152,7 @@ var
 
   fof, fnf: single;
 
-  column: array[0..127] of THit;
+  column: array[0..High(buffer) div 4 - 1] of THit;
 
 begin
 
@@ -1358,6 +1161,8 @@ begin
   glMatrixMode(GL_MODELVIEW);      // Select The Modelview Matrix
   hits := glRenderMode(GL_RENDER); // Switch To Render Mode, Find Out How Many
 
+  if (hits < 0) or (hits > length(column)) then
+    hits := length(column);   // no cabian todos
   if (hits > 0) then
   begin
 
@@ -1544,6 +1349,7 @@ begin
             //         if ft > 10 then exit; // only 10 at a time!
 			//GtaEditor.logger.lines.add('Unloading texture: ' + (GtaObject.Components[i] as TTxdUnit).filename + '.txd');
             (GtaObject.Components[i] as TTxdUnit).texture.unload;
+            (GtaObject.Components[i] as TTxdUnit).texture.Free;
             (GtaObject.Components[i] as TTxdUnit).texture := nil;
             (GtaObject.Components[i] as TTxdUnit).filename := '';
 
@@ -1668,11 +1474,32 @@ begin
 
 end;
 
-procedure TGtaEditor.Deleteobject1Click(Sender: TObject);
+// Borra los objetos seleccionados, en un solo paso de deshacer.
+// Para los avisos: 'nombre (ID)', o cuantos son si hay varios.
+function TGtaEditor.selectionname(count, id: integer): string;
+begin
+  if (count > 1) and (PrefabSelected > 0) then
+    Result := PlacedName(PrefabSelected) + ' (prefab)'
+  else if count > 1 then
+    Result := format('%d objects', [count])
+  else if id = SKIN_ID then
+    Result := 'raw position'
+  else if findIDE(id, False) <> nil then
+    Result := format('%s (%d)', [findIDE(id, False).ModelName, id])
+  else
+    Result := IntToStr(id);
+end;
+
+// Devuelve que se ha borrado, o '' si no habia nada que borrar.
+function TGtaEditor.deleteselection: string;
 var
-	i: integer;
+	i, count, id: integer;
 	tipl, titem: integer;
 begin
+
+	makeundogroup();
+	count := 0;
+	id    := 0;
 
 	for i:= 0 to lb_selection.items.count-1 do begin
 
@@ -1681,7 +1508,12 @@ begin
 	tipl:= textparser.intindex(0);
 	titem:= textparser.intindex(1);
 
-	makeundogroup();
+	if city.IPL[tipl].InstObjects[titem].deleted then
+		continue;
+
+	count := count + 1;
+	id    := city.IPL[tipl].InstObjects[titem].id;
+
 	makeundo(tipl, titem, 1, 'deleted object');
 
 	city.IPL[tipl].InstObjects[titem].deleted := True;
@@ -1695,19 +1527,40 @@ begin
 
 	end;
 
+	Result := '';
+	if count > 0 then
+		Result := selectionname(count, id);
+
 end;
 
 procedure TGtaEditor.Idle(Sender: TObject; var Done: boolean);
 var
+  hk: THotkey;
+  nudging: boolean;   // se mueve lo seleccionado con el teclado
   i: integer;
 	chead: single;
 	tipl, titem: integer;
+
+  // Mirando con la camara, las teclas de volar no mueven lo seleccionado.
+  function NudgeHeld(hk: THotkey): boolean;
+  begin
+    Result := HotkeyHeld(hk, keys) and ((gcp = False) or (FlyKey(HotkeyCode(hk)) = False) or
+      ((keys[VK_RBUTTON] <= 13) and (HotkeyOf(HotkeyCode(hk), [ssAlt]) = hk)));   // elegida con Alt: ver updatefreecamera
+  end;
+
 begin
 
   if pnl_addide.Visible = True then
   begin
     renderpredabbtnClick(renderpredabbtn);
 	exit;
+  end;
+
+  if Intro.Running then
+  begin
+    playintro;
+    Done := False;
+    exit;
   end;
 
   if CheckBox1.Checked = False then
@@ -1719,15 +1572,11 @@ begin
   if maploaded = False then
     exit;
 
-  LastTime    := ElapsedTime;
-  ElapsedTime := GetTickCount() - AppStart;      // Calculate Elapsed Time
-  ElapsedTime := (LastTime + ElapsedTime) div 2; // Average it out for smoother movement
-
-	ElapsedTime := 20000;
-
-	// 1000
-
 	GetKeyboardState(keys);
+
+  nudging := False;
+  for hk := Low(THotkey) to High(THotkey) do
+    nudging := nudging or ((hk in NUDGE_KEYS) and NudgeHeld(hk));
 
   for i:= 0 to lb_selection.items.count-1 do begin
 
@@ -1740,91 +1589,104 @@ begin
 		if (cursorinview() = True) and city.IPL[tipl].InstObjects[titem].added = True then
 		begin
 
-			if keys[vk_control] > 13 then
-			begin
-				if keys[vk_left] > 13 then
+				if NudgeHeld(hkSpinLeft) then
 				begin
 					makeundo(tipl, titem, 1, 'edited');
-					city.IPL[tipl].InstObjects[titem].ruz := clamp360(city.IPL[tipl].InstObjects[titem].ruz + 0.01 * mmp);
-          updateeditorfromipl;
+					city.IPL[tipl].InstObjects[titem].ruz := clamp360(city.IPL[tipl].InstObjects[titem].ruz + 0.01 * mmp * framescale);
+          panelpending := True;
           city.IPL[tipl].InstObjects[titem].SetGTARotation(city.IPL[tipl].InstObjects[titem].rux, city.IPL[tipl].InstObjects[titem].ruy, city.IPL[tipl].InstObjects[titem].ruz);
           a2mp;
         end;
 
-				if keys[vk_right] > 13 then
+				if NudgeHeld(hkSpinRight) then
 				begin
 					makeundo(tipl, titem, 1, 'edited');
-          city.IPL[tipl].InstObjects[titem].ruz := clamp360(city.IPL[tipl].InstObjects[titem].ruz - 0.01 * mmp);
-          updateeditorfromipl;
+          city.IPL[tipl].InstObjects[titem].ruz := clamp360(city.IPL[tipl].InstObjects[titem].ruz - 0.01 * mmp * framescale);
+          panelpending := True;
           city.IPL[tipl].InstObjects[titem].SetGTARotation(city.IPL[tipl].InstObjects[titem].rux, city.IPL[tipl].InstObjects[titem].ruy, city.IPL[tipl].InstObjects[titem].ruz);
           a2mp;
         end;
 
-        if keys[vk_up] > 13 then
+        if NudgeHeld(hkRaise) then
 				begin
 					makeundo(tipl, titem, 1, 'edited');
-          city.IPL[tipl].InstObjects[titem].Location[2] := city.IPL[tipl].InstObjects[titem].Location[2] + 0.01 * mmp;
-          updateeditorfromipl;
+          city.IPL[tipl].InstObjects[titem].Location[2] := city.IPL[tipl].InstObjects[titem].Location[2] + 0.01 * mmp * framescale;
+          panelpending := True;
           a2mp;
         end;
-        if keys[vk_down] > 13 then
+        if NudgeHeld(hkLower) then
 				begin
 					makeundo(tipl, titem, 1, 'edited');
-          city.IPL[tipl].InstObjects[titem].Location[2] := city.IPL[tipl].InstObjects[titem].Location[2] - 0.01 * mmp;
-          updateeditorfromipl;
+          city.IPL[tipl].InstObjects[titem].Location[2] := city.IPL[tipl].InstObjects[titem].Location[2] - 0.01 * mmp * framescale;
+          panelpending := True;
           a2mp;
         end;
-      end
-      else
+
+        if NudgeHeld(hkNudgeLeft) then
+				begin
+					chead := camera.getheading;
+					makeundo(tipl, titem, 1, 'edited');
+					city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] + (cos(chead + 1.57079633) * 0.01 * mmp * framescale);
+          city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] + (sin(chead + 1.57079633) * 0.01 * mmp * framescale);
+          panelpending := True;
+          a2mp;
+        end;
+        if NudgeHeld(hkNudgeRight) then
+        begin
+					chead := camera.getheading;
+					makeundo(tipl, titem, 1, 'edited');
+          city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] - (cos(chead + 1.57079633) * 0.01 * mmp * framescale);
+          city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] - (sin(chead + 1.57079633) * 0.01 * mmp * framescale);
+          panelpending := True;
+          a2mp;
+        end;
+
+
+        if NudgeHeld(hkNudgeForward) then
+        begin
+					chead := camera.getheading;
+					makeundo(tipl, titem, 1, 'edited');
+          city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] + (cos(chead) * 0.01 * mmp * framescale);
+          city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] + (sin(chead) * 0.01 * mmp * framescale);
+          panelpending := True;
+          a2mp;
+        end;
+        if NudgeHeld(hkNudgeBack) then
+        begin
+					chead := camera.getheading;
+					makeundo(tipl, titem, 1, 'edited');
+          city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] - (cos(chead) * 0.01 * mmp * framescale);
+					city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] - (sin(chead) * 0.01 * mmp * framescale);
+          panelpending := True;
+          a2mp;
+        end;
+
+      if nudging = False then
       begin
-        // NO CONTROL KEY ZOMG
-
-        if keys[vk_left] > 13 then
-				begin
-					chead := camera.getheading;
-					makeundo(tipl, titem, 1, 'edited');
-					city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] + (cos(chead + 1.57079633) * 0.01 * mmp);
-          city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] + (sin(chead + 1.57079633) * 0.01 * mmp);
-          updateeditorfromipl;
-          a2mp;
-        end;
-        if keys[vk_right] > 13 then
-        begin
-					chead := camera.getheading;
-					makeundo(tipl, titem, 1, 'edited');
-          city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] - (cos(chead + 1.57079633) * 0.01 * mmp);
-          city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] - (sin(chead + 1.57079633) * 0.01 * mmp);
-          updateeditorfromipl;
-          a2mp;
-        end;
-
-
-        if keys[vk_up] > 13 then
-        begin
-					chead := camera.getheading;
-					makeundo(tipl, titem, 1, 'edited');
-          city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] + (cos(chead) * 0.01 * mmp);
-          city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] + (sin(chead) * 0.01 * mmp);
-          updateeditorfromipl;
-          a2mp;
-        end;
-        if keys[vk_down] > 13 then
-        begin
-					chead := camera.getheading;
-					makeundo(tipl, titem, 1, 'edited');
-          city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] - (cos(chead) * 0.01 * mmp);
-					city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] - (sin(chead) * 0.01 * mmp);
-          updateeditorfromipl;
-          a2mp;
-        end;
-	  end;
-
-      if ((keys[vk_down] > 13) or (keys[vk_up] > 13) or (keys[vk_left] > 13) or (keys[vk_right] > 13)) = False then
+        // al soltar las flechas empieza otro paso de deshacer
+        if (mmp <> 10) and (mousecontrol = False) then
+          makeundogroup();
         mmp := 10;
+      end;
 
     end; // cursor in view
 
 	end;
+
+  Gizmo.Follow(Camera, framescale / 60); // antes de arrastrar: el objeto va con la camara
+  dragobject;
+  updatefreecamera;
+  axiscursor;
+  updateicons;
+  hovernote;
+  if wnd_objfinder <> nil then
+    wnd_objfinder.UpdatePlaced;
+
+  // Pocos milisegundos por imagen al moverse, para que cargar no de tirones.
+  if FreeCamera.Moving then
+    StreamView(6)
+  else
+    StreamView(40);
 
   application.Tag := application.Tag + 1;
   glDraw;
@@ -1832,8 +1694,65 @@ begin
   SwapBuffers(DC);
 end;
 
+type
+  // Objeto con partes transparentes, que se dibuja al final.
+  PDeferred = ^TDeferred;
+  TDeferred = record
+    ipl, item: integer;
+    distance: single;
+  end;
+
+var
+  pickskip: array of gluint;   // objetos que pickobject no ve; los pone pickbehind
+
+const
+  PICK_ALPHA = 40;   // lo menos opaco no se puede elegir: casi no se ve
+
+function skipped(id: gluint): boolean;
+var
+  i: integer;
+begin
+  Result := False;
+  for i := 0 to high(pickskip) do
+    if pickskip[i] = id then
+      exit(True);
+end;
+
+function FartherFirst(a, b: pointer): integer;
+begin
+  Result := Sign(PDeferred(b).distance - PDeferred(a).distance);
+end;
+
+var
+  alphalimits: array of smallint;   // por ID, mas 1; 0 es que aun no se ha mirado
+
+// Opacidad, de 0 a 255, por debajo de la que no se ve un modelo. Los que el .ide marca
+// como transparentes y los vehiculos se ven enteros.
+function AlphaLimit(id: integer): integer;
+var
+  obj: Pobjs;
+begin
+  if (id >= 0) and (id < length(alphalimits)) and (alphalimits[id] > 0) then
+    exit(alphalimits[id] - 1);
+
+  Result := ALPHA_CUT;
+  obj    := findIDE(id, False);
+  if ((id >= 400) and (id <= 611)) or (obj = nil) or (obj.Flags and (4 or 8) <> 0) then
+    Result := 0;
+
+  // buscarlo es lento y esto se pide para cada objeto en cada imagen
+  if (obj <> nil) and (id >= 0) then
+  begin
+    if id >= length(alphalimits) then
+      setlength(alphalimits, id + 1000);
+    alphalimits[id] := Result + 1;
+  end;
+end;
+
 procedure TGtaEditor.glDraw();
 var
+  hovername: string;
+  hovercolor: longword;
   i, l:     integer;
   x, y, z, w, s: single;
   Axis, temp: Tvector3f;
@@ -1844,6 +1763,28 @@ var
   lodinfo: Tlodarray;
   fobj:    Pobjs;
   realvis: integer;
+
+  // Copia de las opciones del panel, leidas una vez por imagen: en la LCL cada
+  // lectura pregunta a Windows, y por objeto eso costaba mas que dibujar.
+  opt_realrendering, opt_nolighting, opt_showcoll, opt_showlod, opt_wire, opt_effects, opt_objanim: boolean;
+  opt_lodaggresivity, opt_drawdistance, opt_streamlimit: integer;
+
+  // Objetos con partes transparentes, para la segunda pasada.
+  deferred: array of TDeferred;
+  deferredcount: integer;
+
+  gamelight: boolean;    // con la luz del juego (u_gamelight)
+  darkcolors: boolean;   // con los colores de noche de los modelos
+
+  procedure defer(iplfile, IplItem: integer);
+  begin
+    if deferredcount = length(deferred) then
+      setlength(deferred, deferredcount + 256);
+    deferred[deferredcount].ipl      := iplfile;
+    deferred[deferredcount].item     := IplItem;
+    deferred[deferredcount].distance := geometry.VectorDistance(Camera.Position, city.IPL[iplfile].InstObjects[IplItem].Location);
+    Inc(deferredcount);
+  end;
 
   function lookuplods(iplfile, IplItem: integer; cameradistance: single; recursivedepth: integer; lodarray: Tlodarray): integer;
   var
@@ -1883,7 +1824,7 @@ var
       //    lodarray[recursivedepth].idenum:= fobj.ID;
       //    lodarray[recursivedepth].distance:= fobj.DrawDist;
 
-      drawdistance := fobj.DrawDist * (lodaggresivity.position + 1);
+      drawdistance := fobj.DrawDist * (opt_lodaggresivity + 1);
 
       if cameradistance > drawdistance then // distance is close enough, and the object HAS lod (meaning it's not a lod or no-lod object)
         Result := lookuplods(iplfile, city.IPL[iplfile].InstObjects[IplItem].lod, cameradistance, recursivedepth + 1, lodarray);
@@ -1968,10 +1909,10 @@ var
         if not selectionmode then
           glcolor3ubv(@materialcolors[matmappers[box[i].surf.mat]]);
 
-        verts[0] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].min[2]);
-        verts[1] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].min[2]);
-        verts[2] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].max[2]);
-        verts[3] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].max[2]);
+        verts[0] := geometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].min[2]);
+        verts[1] := geometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].min[2]);
+        verts[2] := geometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].max[2]);
+        verts[3] := geometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].max[2]);
 
         normal := GetFaceNormal(verts[0], verts[1], verts[2]);
         glNormal3f(normal[0], normal[1], normal[2]);
@@ -1981,10 +1922,10 @@ var
         glvertex3fv(@verts[2][0]);
         glvertex3fv(@verts[3][0]);
 
-        verts[0] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].max[2]);
-		verts[1] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].max[2]);
-        verts[2] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].max[2]);
-        verts[3] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].max[2]);
+        verts[0] := geometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].max[2]);
+		verts[1] := geometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].max[2]);
+        verts[2] := geometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].max[2]);
+        verts[3] := geometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].max[2]);
 
         normal := GetFaceNormal(verts[0], verts[1], verts[2]);
         glNormal3f(normal[0], normal[1], normal[2]);
@@ -1994,10 +1935,10 @@ var
         glvertex3fv(@verts[2][0]);
         glvertex3fv(@verts[3][0]);
 
-        verts[0] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].min[2]);
-        verts[1] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].min[2]);
-        verts[2] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].min[2]);
-        verts[3] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].min[2]);
+        verts[0] := geometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].min[2]);
+        verts[1] := geometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].min[2]);
+        verts[2] := geometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].min[2]);
+        verts[3] := geometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].min[2]);
 
         normal := GetFaceNormal(verts[0], verts[1], verts[2]);
         glNormal3f(normal[0], normal[1], normal[2]);
@@ -2007,10 +1948,10 @@ var
         glvertex3fv(@verts[2][0]);
         glvertex3fv(@verts[3][0]);
 
-        verts[0] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].min[2]);
-        verts[1] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].min[2]);
-        verts[2] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].max[2]);
-        verts[3] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].max[2]);
+        verts[0] := geometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].min[2]);
+        verts[1] := geometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].min[2]);
+        verts[2] := geometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].max[2]);
+        verts[3] := geometry.AffineVectorMake(box[i].max[0], box[i].min[1], box[i].max[2]);
 
         normal := GetFaceNormal(verts[0], verts[1], verts[2]);
         glNormal3f(normal[0], normal[1], normal[2]);
@@ -2020,10 +1961,10 @@ var
         glvertex3fv(@verts[2][0]);
         glvertex3fv(@verts[3][0]);
 
-        verts[0] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].min[2]);
-        verts[1] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].max[2]);
-        verts[2] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].max[2]);
-        verts[3] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].min[2]);
+        verts[0] := geometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].min[2]);
+        verts[1] := geometry.AffineVectorMake(box[i].min[0], box[i].min[1], box[i].max[2]);
+        verts[2] := geometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].max[2]);
+        verts[3] := geometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].min[2]);
 
         normal := GetFaceNormal(verts[0], verts[1], verts[2]);
         glNormal3f(normal[0], normal[1], normal[2]);
@@ -2033,10 +1974,10 @@ var
         glvertex3fv(@verts[2][0]);
         glvertex3fv(@verts[3][0]);
 
-        verts[0] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].min[2]);
-        verts[1] := vectorgeometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].max[2]);
-        verts[2] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].max[2]);
-        verts[3] := vectorgeometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].min[2]);
+        verts[0] := geometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].min[2]);
+        verts[1] := geometry.AffineVectorMake(box[i].min[0], box[i].max[1], box[i].max[2]);
+        verts[2] := geometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].max[2]);
+        verts[3] := geometry.AffineVectorMake(box[i].max[0], box[i].max[1], box[i].min[2]);
 
         normal := GetFaceNormal(verts[0], verts[1], verts[2]);
         glNormal3f(normal[0], normal[1], normal[2]);
@@ -2118,6 +2059,9 @@ var
   end;
   //////////
 
+  // Dibuja un objeto. Con "Correct Alpha mode" las partes transparentes van en una
+  // segunda pasada (order 1), con todo lo demas ya puesto: si no, detras de ellas se
+  // veria el cielo y taparian lo que se dibuja despues.
   procedure drawthisobject(iplfile, IplItem: integer; var distance: single; nightcolors: boolean; order: integer);
   var
     hilitemodel: integer;
@@ -2127,16 +2071,31 @@ var
     normal:  TVector3f;
     verts:   array[0..3] of TVector3f;
     textures: TList;
+    marked: integer;
     gtxdidx: integer;
+    model: TDffLoader;
+    translucent, faint, twopass: boolean;
+    limit: integer;
   begin
 
     if IplItem = -1 then
+      exit;
+
+    if is_picking and skipped(MakeLong(iplfile, IplItem)) then
       exit;
 
     if iplfile > high(city.IPL) then
       exit; //showmessage('screwed #1');
     if IplItem > high(city.IPL[iplfile].InstObjects) then
       exit; //showmessage('screwed #2');
+
+    // en su lugar se ve el objeto por el que se cambiaria
+    if (is_picking = False) and (wnd_objfinder <> nil) and wnd_objfinder.HidesSelection and
+      (selection_now.IndexOf(format('%d %d', [iplfile, IplItem])) <> -1) then
+      exit;
+
+    if (order = 0) and (is_picking = False) and (IdView.Active = False) and (cleanview = False) then
+      HitboxSeen(iplfile, IplItem);
 
     with city.IPL[iplfile].InstObjects[IplItem] do
       if deleted = False then
@@ -2154,14 +2113,6 @@ var
               else
                 alphatrickery := False;
 
-              if cb_realrendering.Checked = True then
-              begin
-                if (alphatrickery = True) and (order = 0) then
-                  exit;
-                if (alphatrickery = False) and (order = 1) then
-                  exit;
-              end;
-
               if alphatrickery then
                 GlDisable(GL_CULL_FACE)
               else
@@ -2176,6 +2127,7 @@ var
               glPushMatrix;
               glTranslatef(Location[0], Location[1], Location[2]);
 
+              rotang := IdentityHmgMatrix;
               // preprocess quarternion rotations
               X := rx;
               Y := ry;
@@ -2202,17 +2154,48 @@ var
                 end;
               end;
 
-              if is_picking = True then
+              if IdView.Active then
+                IdView.SetObject(MakeLong(iplfile, IplItem))
+              else if is_picking = True then
                 glPushName(MakeLong(iplfile, IplItem));
+
+              model := (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model;
+              if (order = 0) and (model <> nil) and (model.Anim <> nil) then
+              begin
+                if opt_objanim then
+                  Effects.Animate(model, id)
+                else
+                  Effects.Stop(model);
+                if length(model.Anim.Emitters) > 0 then
+                  if IdView.Active or is_picking then
+                  begin
+                    if OnlyEffect(id) then   // y por sus particulas: Effects.DrawPick
+                      DrawPickCube;
+                  end
+                  else if opt_effects then
+                  begin
+                    rotang[3][0] := Location[0];
+                    rotang[3][1] := Location[1];
+                    rotang[3][2] := Location[2];
+                    Effects.Place(iplfile, IplItem, model, rotang);
+                  end;
+              end;
 
 			  if (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model <> nil then
 					hilitemodel := hl_normal;
 
-			  if (lb_selection.Items.indexof(format('%d %d', [iplfile, iplitem])) <> -1) or ((selipl = iplfile) and (IplItem = selitem)) then
+			  if ((selection_now.Count > 0) and (selection_now.IndexOf(format('%d %d', [iplfile, iplitem])) <> -1)) or ((selipl = iplfile) and (IplItem = selitem)) then
 //			  if (selipl = iplfile) and (IplItem = selitem) then
 					hilitemodel := hl_selected;
 
-			  if (cb_mode_nolighting.Checked = True) and (hilitemodel <> 1) then
+			  // eligiendo colores, el rojo de la seleccion no dejaria verlos
+			  if (hilitemodel = hl_selected) and (wnd_carcolors <> nil) and wnd_carcolors.Visible and (id >= 400) and (id <= 611) then
+				hilitemodel := hl_normal;
+
+			  if (hilitemodel = hl_selected) and (wnd_materials <> nil) and wnd_materials.Visible and ((id < 400) or (id > 611)) then
+				hilitemodel := hl_normal;
+
+			  if (opt_nolighting = True) and (hilitemodel <> 1) then
 				hilitemodel := hl_novertexl;
 
               if carcolor1 = -1 then
@@ -2226,15 +2209,15 @@ var
                 (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model.seccolor := city.colors.colors[carcolor2];
 
 
-			  if cb_showcoll.Checked = True then
+			  if opt_showcoll = True then
               begin
-				if (GtaObject.Components[LoadedModelIndex] as TDFFUnit).collref <> nil then
+				if (order = 0) and ((GtaObject.Components[LoadedModelIndex] as TDFFUnit).collref <> nil) then
 				begin
 				  // do it now
 
 									glPushAttrib(GL_ALL_ATTRIB_BITS);
 
-									if cb_wire.checked then
+									if opt_wire then
 										glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)
 									else
 										glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
@@ -2272,32 +2255,51 @@ var
               end
               else
               begin
-                textures := TList.Create;
-                if (GtaObject.Components[LoadedModelIndex] as TDFFUnit).txdref <> -1 then
-                begin
-                  textures.Add((GtaObject.Components[(GtaObject.Components[LoadedModelIndex] as TDFFUnit).txdref] as TTxdUnit).texture);
-                end;
-                textures.Add((GtaObject.Components[vehicletxd] as TTxdUnit).texture);
+                textures := modeltextures(GtaObject.Components[LoadedModelIndex]);
 
-                if city.globaltextures <> nil then
-                begin
-                  if city.globaltextures.Count > 0 then
-                  begin
-                    for gtxdidx := 0 to city.globaltextures.Count-1 do
-                    begin
-                      textures.Add(TTxdUnit(city.globaltextures[gtxdidx]).texture);
-                    end;
-                  end;
-                end;
+                // el material senalado en el cuadro de index, solo en el objeto activo
+                marked := -1;
+                if (wnd_materials <> nil) and (selipl = iplfile) and (IplItem = selitem) then
+                  marked := wnd_materials.Hover;
 
-                (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model.glDraw(textures, False, hilitemodel, nightcolors, id <= 611);
+                MaterialsAlpha(newmaterials, translucent, faint);
+                limit := AlphaLimit(id);
+                if faint then
+                begin
+                  limit := 0;
+                  if IdView.Active then
+                    IdView.SetCut(False);
+                end
+                else if IdView.Active then
+                begin
+                  IdView.SetCut(limit > 0);
+                  limit := Max(limit, PICK_ALPHA);
+                end;
+                // Los modelos sin marca de transparencia van enteros en la primera pasada,
+                // recortados: el juego lo hace asi, y por eso sus bordes se mezclan con el cielo.
+                twopass := opt_realrendering and (limit < ALPHA_CUT) and (IdView.Active = False) and (is_picking = False);
+                if twopass and (order = 0) then
+                  AlphaSolid
+                else
+                  AlphaAbove(limit);
+
+                model.FixLight := FixedLight(id);
+                PrelitLight(opt_light + Ord(gamelight));
+                if (length(newmaterials) > 0) or (marked >= 0) then
+                  DrawWithMaterials((GtaObject.Components[LoadedModelIndex] as TDFFUnit).model, newmaterials, marked, textures, hilitemodel, nightcolors)
+                else
+                  (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model.glDraw(textures, False, hilitemodel, nightcolors, id <= 611);
+                PrelitLight(0);
+                if twopass and (order = 0) and (translucent or model.Translucent) then
+                  defer(iplfile, IplItem);
+                textures.Free;
               end;
 
               (GtaObject.Components[LoadedModelIndex] as TDFFUnit).lastdrawn := GetTickCount;
               (GtaObject.Components[LoadedModelIndex] as TDFFUnit).lastframe := fpsframes;
               (GtaObject.Components[LoadedModelIndex] as TDFFUnit).lastrendercoords := Location;
 
-              if is_picking = True then
+              if (is_picking = True) and (IdView.Active = False) then
                 glPopName;
 
               glpopmatrix;
@@ -2310,6 +2312,8 @@ var
 
           LoadedModelIndex := rendermodel(id); // finds model (if loaded)
 
+          if IdView.Active then
+            IdView.SetObject(0);
           gldisable(gl_texture_2d);
           glpointsize(10);
           glcolor4f(0.5, 0, 0, 1);
@@ -2317,9 +2321,9 @@ var
           glvertex3fv(@location);
           glend;
 
-          if ((distance < 0.0) or (distance < drawdistance.position) and (LoadedModelIndex = -1)) then
+          if ((distance < 0.0) or (distance < opt_drawdistance) and (LoadedModelIndex = -1)) then
           begin
-            if loadnext.Count < streamlimit.Position then
+            if loadnext.Count < opt_streamlimit then
               if loadnext.indexof(IntToStr(id)) = -1 then
               begin
 				// logger.lines.add('adding to streamer: ' + inttostr(id));
@@ -2333,6 +2337,29 @@ var
 
   end;
 
+  // La segunda pasada: de lejos a cerca, para que cada cosa se mezcle con lo de detras.
+  procedure drawdeferred;
+  var
+    order: TFPList;
+    k: integer;
+    away: single;
+  begin
+    order := TFPList.Create;
+    try
+      for k := 0 to deferredcount - 1 do
+        order.Add(@deferred[k]);
+      order.Sort(FartherFirst);
+      for k := 0 to order.Count - 1 do
+        with PDeferred(order[k])^ do
+        begin
+          away := distance;
+          drawthisobject(ipl, item, away, darkcolors, 1);
+        end;
+    finally
+      order.Free;
+    end;
+  end;
+
 begin
 
   if city = nil then
@@ -2343,6 +2370,27 @@ begin
 
   if pnl_addide.Visible = True then
     exit;
+
+  opt_realrendering  := cb_realrendering.Checked;
+  opt_nolighting     := cb_mode_nolighting.Checked;
+  opt_showcoll       := cb_showcoll.Checked;
+  opt_showlod        := cb_showlod.Checked;
+  opt_wire           := cb_wire.Checked;
+  opt_effects        := cb_effects.Checked;
+  opt_objanim        := cb_objanim.Checked;
+  if (is_picking = False) and (opt_effects or opt_objanim) then
+    Effects.BeginFrame(working_gta_dir);
+  if opt_effects = False then
+    Effects.Clear;
+  opt_lodaggresivity := lodaggresivity.Position;
+  opt_drawdistance   := drawdistance.Position;
+  opt_streamlimit    := streamlimit.Position;
+  opt_light          := Trackbar_322.position / 255;
+  deferredcount      := 0;
+  CompleteSelection(lb_selection.Items);   // al deshacer puede volver a haber un prefab a medias
+  selection_now.Assign(lb_selection.Items);
+  if (is_picking = False) and (wnd_objfinder <> nil) then
+    wnd_objfinder.UpdatePreview;
 
   glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT);  // Clear The Screen And The Depth Buffer
   glLoadIdentity;                                       // Reset The View
@@ -2365,6 +2413,15 @@ begin
   MatDiffuse[2]:= Trackbar_322.position * 1 / 255;
 }
     glLightfv(GL_LIGHT0, GL_AMBIENT, @light_ambient);
+    // solo ambiental: con luz difusa el brillo cambiaba al inclinar la camara
+    glLightfv(GL_LIGHT0, GL_DIFFUSE, @light_none);
+    glLightfv(GL_LIGHT0, GL_SPECULAR, @light_none);
+    // para los modelos sin luz propia; la enciende RenderWareDFF
+    for i := 0 to 2 do
+      light_ambient[i] := light_ambient[i] * 0.55;
+    glLightfv(GL_LIGHT1, GL_AMBIENT, @light_ambient);
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, @light_none);
+    glLightfv(GL_LIGHT1, GL_SPECULAR, @light_none);
     glLightfv(GL_LIGHT0, GL_POSITION, @light_position);
 
     glMaterialfv(GL_FRONT_AND_BACK, GL_DIFFUSE, @MatDiffuse);
@@ -2387,13 +2444,18 @@ begin
   fpsframes := fpsframes + 1;
 
 
-  if ((keys[vk_shift] > 13) or (keys[VK_RBUTTON] > 13)) and (gcp = True) then
-    Camera.MoveCameraByMouse;
-
   // Give OpenGL our camera position, then camera view, then camera up vector
   gluLookAt(Camera.Position[0], Camera.Position[1], Camera.Position[2],
     Camera.View[0], Camera.View[1], Camera.View[2],
     Camera.UpVector[0], Camera.UpVector[1], Camera.UpVector[2]);
+
+  gamelight  := PrepareGameLight(working_gta_dir);
+  darkcolors := nightmode;
+  if gamelight then
+  begin
+    BeginGameLight(Camera.Position[2]);
+    darkcolors := GameNight;
+  end;
 
   CenX := Camera.Position[0];
   CenY := Camera.Position[1];
@@ -2457,8 +2519,23 @@ begin
   glenable(GL_CULL_FACE);
   Frustum.Calculate;
 
-  if is_picking = True then
+  if IdView.Active then
+  begin
+    IdView.BeginScene;
+    if IdView.Single_ then
+    begin
+      IdView.Narrow(True);   // solo se dibuja lo que puede estar en ese pixel
+      Frustum.Calculate;
+      IdView.Narrow(False);
+    end;
+  end
+  else if is_picking = True then
+  begin
     startpicking;
+    // la vista de elegir es de 1 pixel: asi solo se examina lo que hay debajo
+    glMatrixMode(GL_MODELVIEW);
+    Frustum.Calculate;
+  end;
 
 
 
@@ -2661,10 +2738,14 @@ end; // not picking: water.
 			begin
 				visibility := False;
 
+				// casi todo el mapa cae aqui: se descarta sin calcular la distancia exacta
+				if (abs(Camera.Position[0] - Location[0]) > opt_drawdistance) or (abs(Camera.Position[1] - Location[1]) > opt_drawdistance) then
+					continue;
+
 				temp     := geometry.VectorSubtract(Camera.Position, city.IPL[L].InstObjects[i].Location);
 				distance := geometry.VectorLength(temp);
 
-        if distance > drawdistance.Position then
+        if distance > opt_drawdistance then
           continue; // too far
 
         if LoadedModelIndex <> -1 then
@@ -2694,11 +2775,16 @@ end; // not picking: water.
           if (Frustum.IsPointWithin(Location)) = True then
             visibility := True;
 
-        if (city.idemapping[city.IPL[L].InstObjects[i].id] <> nil) then
+        if added then
+          measurebounds(L, i);
+
+        if id = SKIN_ID then
+          visibility := Frustum.IsSphereWithin(Location, SKIN_RADIUS)   // no tiene colision que lo diga
+        else if (city.idemapping[city.IPL[L].InstObjects[i].id] <> nil) then
         begin
           visibility := Frustum.IsSphereWithin(Location, (city.idemapping[city.IPL[L].InstObjects[i].id] as TIDEinforecord).collbounds.radius +
 
-            vectorgeometry.VectorLength((city.idemapping[city.IPL[L].InstObjects[i].id] as TIDEinforecord).collbounds.center)
+            geometry.VectorLength((city.idemapping[city.IPL[L].InstObjects[i].id] as TIDEinforecord).collbounds.center)
 
             );
         end;
@@ -2707,11 +2793,11 @@ end; // not picking: water.
 
         if visibility = True then
         begin
-          if cb_showlod.Checked = True then
+          if opt_showlod = True then
           begin
 
             distance := -1;
-            drawthisobject(L, i, distance, nightmode, 0);
+            drawthisobject(L, i, distance, darkcolors, 0);
 
           end
           else
@@ -2723,7 +2809,7 @@ end; // not picking: water.
             if (city.IPL[L].InstObjects[I].haslod = False) {or (city.IPL[L].InstObjects[I].lod = -1)} then
             begin
 
-              if cb_showlod.Checked = False then
+              if opt_showlod = False then
               begin
                 realvis := lookuplods(L, i, distance, 0, lodinfo);
 
@@ -2742,7 +2828,7 @@ end; // not picking: water.
                 city.IPL[L].InstObjects[I].visibility := True; // lod is visible.
               end;
 
-              drawthisobject(L, realvis, distance, nightmode, 0);
+              drawthisobject(L, realvis, distance, darkcolors, 0);
             end;
 
           end; // checker: has any lods
@@ -2751,40 +2837,90 @@ end; // not picking: water.
       end;
     end;
 
-    // secondary/alpha render pass
-    if cb_realrendering.Checked = True then
-    begin
-      for i := 0 to high(city.IPL[L].instobjects) do
-      begin
-
-        with city.IPL[L].InstObjects[i] do
-        begin
-          if visibility = True then
-          begin
-
-            temp     := geometry.VectorSubtract(Camera.Position, city.IPL[L].InstObjects[i].Location);
-            distance := geometry.VectorLength(temp);
-
-            drawthisobject(L, i, distance, nightmode, 1);
-          end;
-        end;
-      end;
-    end;
-
   end;
 
+  drawdeferred;
+  AlphaAbove(0);
 
   DebugShowCollision_POLY();
 
   glenable(GL_CULL_FACE);
   glPopAttrib;
 
-  if is_picking = True then
-    endpicking;
+  if gamelight then
+    if is_picking or IdView.Active then
+      GameLit := False
+    else
+    begin
+      if wnd_objfinder <> nil then
+        wnd_objfinder.DrawPreview;
+      EndGameLight(GlPanel.Width, GlPanel.Height);
+    end;
+
+  if is_picking then
+    Effects.DrawPick(skipped);
+  if IdView.Active then
+    IdView.EndScene
+  else if is_picking = True then
+    endpicking
+  else
+  begin
+    RawPlacer.Draw;   // antes que nada que tape el suelo
+    if cleanview = False then
+    begin
+      DrawGroupTints;
+      DrawHitboxes(hoveripl, hoveritem, GlPanel.Width, GlPanel.Height);
+    end;
+    if (gamelight = False) and (wnd_objfinder <> nil) then
+      wnd_objfinder.DrawPreview;
+    if opt_effects then
+      Effects.Draw;
+    if cleanview = False then
+      DrawTags(GlPanel.Width, GlPanel.Height);
+    if axisready then
+    begin
+      if Gizmo.Dragging then
+        Snapper.Draw;
+      Gizmo.Draw;
+      if Gizmo.Dragging then
+      begin
+        Gizmo.CaptionAt(i, l);
+        DrawLabel(i, l, GlPanel.Width, GlPanel.Height, Gizmo.Caption(axispos, axisrot[0], axisrot[1], axisrot[2]));
+      end;
+    end;
+    if inmenu or starting or cleanview then
+    begin
+      HideHints;
+      HideGroupChain;
+    end
+    else
+    begin
+      drawaxishelp;
+      DrawGroupChain(GlPanel.Width, GlPanel.Height);
+    end;
+    DrawCorner(GlPanel.Width, GlPanel.Height, fpstext, Session.Countdown);
+    if inmenu then
+    begin
+      DrawDim(GlPanel.Width, GlPanel.Height);
+      DrawMenuLogo(GlPanel.Width, GlPanel.Height, wnd_main.RightEdge, wnd_main.BottomEdge);
+    end;
+    DrawToast(GlPanel.Width, GlPanel.Height, inmenu);
+    hovername := GroupName(grouphover, hovercolor);
+    if (PlacedName(prefabhover) <> '') and (hovername <> '') then
+      hovername := PlacedName(prefabhover) + '  '#$C2#$B7'  ' + hovername
+    else if PlacedName(prefabhover) <> '' then
+    begin
+      hovername  := PlacedName(prefabhover) + ' (prefab)';
+      hovercolor := $F2F2F2;
+    end;
+    if cleanview = False then
+      DrawNote(GlPanel.Width, GlPanel.Height, notehover, propshover, hovername, hovercolor);
+  end;
 
 end;
 
-procedure TGtaEditor.btn_loadClick(Sender: TObject);
+// Carga el juego: sus modelos, texturas y objetos originales.
+procedure TGtaEditor.loadworld;
 var
   i, j:     integer;
   iide, ii: longword;
@@ -2838,6 +2974,13 @@ var
   end;
 
 begin
+  if wnd_start <> nil then
+  begin
+    wantcolls := wnd_start.Colls;
+    wnd_start.HidePanel;
+  end;
+  wnd_main.HidePanel;
+  loadcard.ShowOver(GlPanel);
 
   if fileexists(working_gta_dir + '\data\gta.dat') = False then
   begin
@@ -2863,9 +3006,9 @@ begin
 
     if fileexists(working_gta_dir + '\data\gta.dat') = False then
     begin
-      labelinstructions2.Show;
-			btn_load.hide;
-			btn_loadwithcols.hide;
+      loadcard.Hide;
+      gamemissing := True;
+      ShowMessage('You have to manually copy the program files to the directory where you installed your gta-sa.');
       exit;
     end;
   end;
@@ -2878,11 +3021,10 @@ begin
   end
   else
   begin
+    loadcard.Hide;
     ShowMessage('You cannot use the editor while game is running - close gta-sa, and try again.');
     exit;
   end;
-
-  pnlhelp.Visible := False;
 
   DefaultDatDataList := TStringList.Create;
   DefaultDatDataList.loadfromfile(working_gta_dir + '\data\default.dat');
@@ -2901,13 +3043,11 @@ begin
     working_gta_dir + '\samp\samp.img',
 		working_gta_dir + '\samp\SAMPCOL.img',
 		working_gta_dir + '\samp\custom.img',
-		working_gta_dir + '\models\cutscene.img',
+		working_gta_dir + '\models\cutscene.img'
   );
 
   city.loadwater(working_gta_dir + '\data\water.dat');
   city.loadcolors(working_gta_dir + '\data\carcols.dat');
-  wnd_carcolorpicker.DrawGrid1.Refresh();
-  wnd_carcolorpicker.DrawGrid2.Refresh();
 
 {
   w:= City.imglist[0].IndexOf(lowercase('farmstuff.txd'));
@@ -2939,7 +3079,7 @@ begin
   city.loadfile('IDE', working_gta_dir + '\data\maps\veh_mods\veh_mods.ide', False);
   city.loadfile('IDE', working_gta_dir + '\data\maps\txd.ide', False);
 
-  ProgressBar1.max := GtaDatDataList.Count;
+  loadcard.Max := GtaDatDataList.Count;
 
   for i := 0 to DefaultDatDataList.Count - 1 do
   begin
@@ -2947,12 +3087,12 @@ begin
 
     if trim(textparser.indexed(0)) <> '' then
     begin
-      statuslabel.Caption := 'Section: ' + textparser.indexed(0) + ' File: ' + textparser.indexed(1);
+      loadcard.Detail := 'Section: ' + textparser.indexed(0) + ' File: ' + textparser.indexed(1);
 			application.ProcessMessages;
       city.loadfile(textparser.indexed(0), working_gta_dir + '\' + textparser.indexed(1), False);
     end;
 
-    ProgressBar1.position := i;
+    loadcard.Position := i;
   end;
 
   for i := 0 to GtaDatDataList.Count - 1 do
@@ -2961,12 +3101,12 @@ begin
 
     if trim(textparser.indexed(0)) <> '' then
     begin
-      statuslabel.Caption := 'Section: ' + textparser.indexed(0) + ' File: ' + textparser.indexed(1);
+      loadcard.Detail := 'Section: ' + textparser.indexed(0) + ' File: ' + textparser.indexed(1);
 			application.ProcessMessages;
       city.loadfile(textparser.indexed(0), working_gta_dir + '\' + textparser.indexed(1), False);
     end;
 
-    ProgressBar1.position := i;
+    loadcard.Position := i;
   end;
 
   for j := high(City.imglist) downto 0 do
@@ -2974,7 +3114,7 @@ begin
     if (City.imgfile[j] = '') then
       continue;
 
-    statuslabel.Caption := 'Loading IPL info from: ' + extractfilename(City.imgfile[j]);
+    loadcard.Detail := 'Loading IPL info from: ' + extractfilename(City.imgfile[j]);
     application.ProcessMessages;
 
     switch2img(j);
@@ -2990,8 +3130,8 @@ begin
       if pos('.ipl', City.imglist[j][i]) <> 0 then
       if imgipls.Lines.IndexOf(City.imglist[j][i]) = -1 then
       begin
-        statuslabel.Caption := 'Loading IPL info from: ' + extractfilename(City.imgfile[j]) + ', parsing IPL: ' + City.imglist[j].Strings[i];
-        logger.Lines.add(statuslabel.Caption);
+        loadcard.Detail := 'Loading IPL info from: ' + extractfilename(City.imgfile[j]) + ', parsing IPL: ' + City.imglist[j].Strings[i];
+        logger.Lines.Add(loadcard.Detail);
         application.ProcessMessages;
         
         tmpname := GetTempDir + '\' + City.imglist[j][i];
@@ -3005,7 +3145,7 @@ begin
   IMGLoadImg(PChar(city.imgfile[0]));
   lastimg := 0;
 
-  statuslabel.Caption := 'Processing LOD hierarchy';
+  loadcard.Detail := 'Processing LOD hierarchy';
   application.ProcessMessages;
 
   for i := 0 to high(city.ipl) do
@@ -3016,7 +3156,7 @@ begin
 
   // create a ide index to more easily manage the ide to coll & other references
 
-  statuslabel.Caption := 'Building IDE index...';
+  loadcard.Detail := 'Building IDE index...';
   application.ProcessMessages;
 
   for iide := 0 to high(city.IDE) do
@@ -3032,7 +3172,7 @@ begin
     if (City.imgfile[j] = '') then
       continue;
 
-    statuslabel.Caption := 'Loading COLL info from: ' + extractfilename(City.imgfile[j]);
+    loadcard.Detail := 'Loading COLL info from: ' + extractfilename(City.imgfile[j]);
     application.ProcessMessages;
 
 		switch2img(j);
@@ -3043,18 +3183,18 @@ begin
       continue;
     end;
 
-    ProgressBar1.max := City.imglist[j].Count - 1;
+    loadcard.Max := City.imglist[j].Count - 1;
 
     for i := 0 to City.imglist[j].Count - 1 do
     begin
 
       if i mod 50 = 0 then
-        ProgressBar1.Position := i;
+        loadcard.Position := i;
 
       if lowercase(extractfileext(City.imglist[j].Strings[i])) = '.col' then
       begin
-        statuslabel.Caption := 'Loading COLL info from: ' + extractfilename(City.imgfile[j]) + ', parsing collection: ' + City.imglist[j].Strings[i];
-        logger.Lines.add(statuslabel.Caption);
+        loadcard.Detail := 'Loading COLL info from: ' + extractfilename(City.imgfile[j]) + ', parsing collection: ' + City.imglist[j].Strings[i];
+        logger.Lines.Add(loadcard.Detail);
         application.ProcessMessages;
         city.loadcolldata(i, j);
       end;
@@ -3084,39 +3224,23 @@ begin
   particletxd   := IsTextureLoaded('particle');
   backgroundtxd := IsTextureLoaded('background');
 
-  ProgressBar1.position := 0;
-  statuslabel.Caption   := 'Loaded.';
-	btn_load.hide;
-	btn_loadwithcols.hide;
+  loadcard.Position := 0;
+  loadcard.Detail   := 'Loaded.';
 
   GtaDatDataList.Clear;
   DefaultDatDataList.Clear;
 
-  statuslabel.left := ProgressBar1.left;
-  ProgressBar1.Visible := False;
+  loadcard.Hide;
   maploaded := True;
 
-  btn_inp.Enabled     := True;
-  brn_importpaste.Enabled := True;
-	btn_clear.Enabled   := True;
-	btn_undo.Enabled   := True;
-  btn_testmap.Enabled := True;
   btn_impipl.Enabled  := True;
-  btn_addtoprefabs.Enabled := True;
-  btn_addcameraview.Enabled := True;
-	btn_addnewobj.Enabled := True;
-	btn_wantcols.Enabled := false;
 
-	if btn_wantcols.Checked = false then begin
+	if wantcolls = false then begin
 		cb_wire.Checked:= false;
 		cb_showcoll.Checked:= false;
 		cb_wire.enabled:= false;
 		cb_showcoll.enabled:= false;
-		btn_wantcols.caption:= 'enable colls before loading the map';
 	end;
-
-  cloneobj.Enabled := True;
-  delobj.Enabled   := True;
 
   city.loaded := True;
 
@@ -3124,12 +3248,6 @@ begin
 
 end;
 
-procedure TGtaEditor.Image5MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
-begin
-  // go into resizing mode
-  ReleaseCapture; // important!
-  SendMessage(Handle, WM_NCLBUTTONDOWN, HTBOTTOMRIGHT, 0);
-end;
 
 procedure TGtaEditor.FormCreate(Sender: TObject);
 var
@@ -3137,8 +3255,17 @@ var
 	pf:  integer;
 	buffer: pchar;
 begin
+  redostates := TStringList.Create;
+  redosteps  := TStringList.Create;
+  createmenus;
 
-  working_gta_dir := extractfiledir(application.exename);
+  // La carpeta del juego puede indicarse como primer parametro; si no, es la del editor.
+  if DirectoryExists(ParamStr(1)) then
+    working_gta_dir := ExcludeTrailingPathDelimiter(ParamStr(1))
+  else
+    working_gta_dir := extractfiledir(application.exename);
+
+  recents := TStringList.Create;
 
   nworld := NewtonCreate;
   NewtonSetWorldSize(nworld, @nw[0], @se[0]);
@@ -3150,11 +3277,14 @@ begin
   dc := GetDC(GlPanel.Handle);
 
   // PixelFormat
+  FillChar(pfd, SizeOf(pfd), 0);
   pfd.nSize      := sizeof(pfd);
   pfd.nVersion   := 1;
   pfd.dwFlags    := PFD_DRAW_TO_WINDOW or PFD_SUPPORT_OPENGL or PFD_DOUBLEBUFFER or 0;
   pfd.iPixelType := PFD_TYPE_RGBA;      // PFD_TYPE_RGBA or PFD_TYPEINDEX
   pfd.cColorBits := 32;
+  pfd.cDepthBits := 24;
+  pfd.cStencilBits := 8;   // para u_hitbox
 
   pf := ChoosePixelFormat(dc, @pfd);   // Returns format that most closely matches above pixel format
   SetPixelFormat(dc, pf, @pfd);
@@ -3179,16 +3309,33 @@ begin
 	// Initialist GL environment variables
   glInit;
   GlPanelResize(Sender);    // sets up the perspective
-  AppStart := GetTickCount();
 
   opengl12.ReadExtensions;
 	opengl12.ReadWGLExtensions;
+
+  cameraicon := TOverlayIcon.Create(Self, ikCamera);
+  cameraicon.OnClick := cameraiconClick;
+  cameraicon.Place(GlPanel, 0);
+  cameraicon.Visible := False;
+  axisicon := TOverlayIcon.Create(Self, ikAxis);
+  axisicon.OnClick := axisiconClick;   // Twnd_objtools lo coloca, y los dos textos
+  caricon := TOverlayIcon.Create(Self, ikCar);
+  caricon.Visible := False;
+  caricon.OnClick := cariconClick;
+  caricon.Place(GlPanel, 1);
+  placemenubutton;
+  coordstext := TOverlayText.Create(Self);
+  coordstext.OnMouseUp := coordsMouseUp;
+  rotationtext := TOverlayText.Create(Self);
+  rotationtext.OnMouseUp := coordsMouseUp;
 
   // when the app has spare time, render the GL scene
   Application.OnIdle := Idle;
 
   GtaObject := Tmediastoreparent.Create(application);
   loadnext  := TStringList.Create;
+  selection_now := TStringList.Create;
+  selection_now.Sorted := True;   // se busca en ella por cada objeto dibujado
 
   Cameraclass.thispanel := GlPanel.handle;
 end;
@@ -3202,6 +3349,17 @@ end;
 
 procedure TGtaEditor.GlPanelResize(Sender: TObject);
 begin
+  if caricon <> nil then
+  begin
+    cameraicon.Place(GlPanel, 0);
+    caricon.Place(GlPanel, 1);
+    placemenubutton;
+  end;
+  if wnd_start <> nil then
+    wnd_start.Center;
+  if wnd_main <> nil then
+    wnd_main.Arrange;
+
   glViewport(0, 0, GlPanel.Width, GlPanel.Height);    // Set the viewport for the OpenGL window
   glMatrixMode(GL_PROJECTION);        // Change Matrix Mode to Projection
   glLoadIdentity();                   // Reset View
@@ -3221,13 +3379,21 @@ begin
   if maploaded = False then
     exit;
 
-  statuslabel.Caption := format('%d FPS', [fpsclock]);
+  Session.Tick;
+  if loadnext.Count > 0 then
+    fpstext := format('%d FPS - loading %d', [fpsclock, loadnext.Count])
+  else
+    fpstext := format('%d FPS', [fpsclock]);
   fpsclock := 0;
 end;
 
-procedure TGtaEditor.StreamView;
+{ Carga los modelos pendientes, del mas antiguo al mas reciente. Con budget > 0
+  se detiene al pasar esos milisegundos y deja el resto para la proxima vez. }
+procedure TGtaEditor.StreamView(budget: integer = 0);
 var
-  i:      integer;
+  started: longword;
+  modelid: integer;
+  texname: string;
   fobj:   Pobjs;
   newobj: TDFFUnit;
   newcoll: TColObject;
@@ -3247,19 +3413,20 @@ begin
   //  if (loadnext.Count > 0) then
   //    outputdebugstring( loadnext.GetText);
 
-  for i := loadnext.Count - 1 downto 0 do
+  started := GetTickCount;
+
+  while loadnext.Count > 0 do
   begin
 
-    try
+    if (budget > 0) and (GetTickCount - started >= longword(budget)) then
+      break;
 
-      if loadnext.Count >= i then // if there's item availible at all.
-        fobj := findIDE(StrToInt(loadnext[i]), True)
-      else
-        continue;
-
-    except
+    modelid := StrToIntDef(loadnext[0], -1);
+    loadnext.Delete(0);
+    if modelid < 0 then
       continue;
-    end;
+
+    fobj := findIDE(modelid, True);
     if fobj = nil then
       continue;
 
@@ -3274,10 +3441,23 @@ begin
     //      if Pos('fence', lowercase(fobj.ModelName)) > 0 then logger.lines.add(fobj.ModelName);
     //      if fobj.ID >= 1411 then if fobj.id <= 1413 then logger.lines.add(fobj.ModelName + ' - ' + fobj.TextureName);
 
-    statuslabel.Caption := fobj.ModelName + '.dff';
-    application.ProcessMessages;
-
-    if (fobj.Modelidx <> -1) and (fobj.modelinimg <> -1) then
+    texname := fobj.TextureName;
+    if modelid = SKIN_ID then
+    begin
+      texname := SKIN_NAME;
+      newobj.copyflags := 0;
+      newobj.colllist  := -1;
+      newobj.model.filenint := SKIN_NAME;
+      try
+        filebuff := SkinModel(working_gta_dir);
+        newobj.model.LoadFromStream(filebuff);
+        filebuff.Free;
+      except
+        on e: Exception do
+          logger.Lines.Add('Raw positions: ' + e.Message);
+      end;
+    end
+    else if (fobj.Modelidx <> -1) and (fobj.modelinimg <> -1) then
     begin
 
 			try
@@ -3299,7 +3479,7 @@ begin
 
         filebuff.Free;
 
-        if btn_wantcols.Checked = True then
+        if wantcolls then
         begin
 
 			collindex:= loadcoll(fobj);
@@ -3327,19 +3507,33 @@ begin
     // load texture
     if box_tex.Checked = True then
     begin
-      newobj.txdref := IsTextureLoaded(fobj.TextureName); // try to find existing texture
+      newobj.txdref := IsTextureLoaded(texname); // try to find existing texture
 
       if (newobj.txdref = -1) then
       begin // load new texture
 
-        if (fobj.Textureidx <> -1) then
+        if modelid = SKIN_ID then
+        begin
+          try
+            texbuff := SkinTextures(working_gta_dir);
+            newtex  := Ttxdunit.Create(GtaObject);
+            newtex.refcount := 1;
+            newtex.texture  := Ttxdloader.Create;
+            newtex.texture.loadfromstream(texbuff, texname + '.txd');
+            texbuff.Free;
+            newtex.filename := texname;
+            newobj.txdref   := newtex.ComponentIndex;
+          except
+            on e: Exception do
+              logger.Lines.Add('Raw positions: ' + e.Message);
+          end;
+        end
+        else if (fobj.Textureidx <> -1) then
         begin
 
           newtex := Ttxdunit.Create(GtaObject);
+          newtex.refcount := 1;
           newtex.texture := Ttxdloader.Create;
-
-          statuslabel.Caption := fobj.TextureName + '.txd';
-          application.ProcessMessages;
 
 					switch2img(fobj.txdinimg);
 
@@ -3361,7 +3555,6 @@ begin
           texbuff.Free;
 
           newtex.filename := fobj.TextureName;
-          newtex.refcount := newtex.refcount + 1;
           newobj.txdref   := newtex.ComponentIndex;
 
         end;
@@ -3374,21 +3567,128 @@ begin
       end;
     end; // texture loader
 
-    //    loadnext.Delete(i);
+  end; // instreaming
 
-  end; // for instreaming...
+end;
 
-  loadnext.Clear;
+// Los atajos no se usan con el menu abierto ni mientras se escribe en una casilla o se arrastra.
+function TGtaEditor.shortcutsallowed(typing: boolean): boolean;
+begin
+  Result := maploaded and (inmenu = False) and (starting = False) and (pnl_addide.Visible = False) and (Gizmo.Dragging = False) and
+    (typing or not ((ActiveControl is TCustomEdit) or (ActiveControl is TCustomComboBox)));
+end;
 
+// Deja de mirar con el raton, que vuelve a donde estaba.
+procedure TGtaEditor.endlook;
+begin
+  SetCursorPos(oldcp.X, oldcp.Y);
+  gcp := False;
+  GlPanel.Cursor := crDefault;
+end;
+
+// Que hizo un paso de la lista de deshacer: el motivo es el ultimo campo.
+function undoname(const line: string): string;
+begin
+  Result := copy(line, LastDelimiter(',', line) + 1, 100);
+  if Result = 'added object' then
+    Result := 'object added'
+  else if Result = 'deleted object' then
+    Result := 'object deleted'
+  else
+    Result := 'object edited';
 end;
 
 procedure TGtaEditor.FormKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
 var
+  look, withalt: boolean;
   rect: Trect;
   pt:   Tpoint;
+  clip: TCopiedObjects;
+  text: string;
+  i: integer;
+  hk: THotkey;
 begin
+  escused := False;
+  if Intro.Running then
+  begin
+    skipintro;
+    key := 0;
+    exit;
+  end;
+  // la persona esta eligiendo una tecla
+  if wnd_controls.Capture(key, Shift) then
+  begin
+    escused := key = VK_ESCAPE;
+    key := 0;
+    exit;
+  end;
+  hk := HotkeyOf(key, Shift);
+  if RawPlacer.Active and not (ActiveControl is TCustomEdit) then
+    case key of
+      VK_ESCAPE:
+      begin
+        RawPlacer.Cancel;
+        escused := True;
+        key := 0;
+        exit;
+      end;
+      else if HotkeyLoose(key, Shift) in [hkTurnLeft, hkTurnRight] then
+      begin
+        if HotkeyLoose(key, Shift) = hkTurnLeft then
+          RawPlacer.Turn(15)
+        else
+          RawPlacer.Turn(-15);
+        key := 0;
+        exit;
+      end;
+    end;
 
-  if (key = vk_shift) or (key = VK_RBUTTON) then
+  if (key = VK_ESCAPE) and inmenu and (Gizmo.Dragging = False) then
+  begin
+    wnd_main.Back;
+    escused := True;
+    key := 0;
+    exit;
+  end;
+  for i := ControlCount - 1 downto 0 do
+    if (Controls[i] is TOverlayPanel) and Controls[i].Visible then
+    begin
+      if (key = VK_ESCAPE) and (Gizmo.Dragging = False) and (Controls[i] <> wnd_start) and
+        (TOverlayPanel(Controls[i]).Attached = False) then
+      begin
+        TOverlayPanel(Controls[i]).HidePanel; // de uno en uno, el de encima primero
+        escused := True;
+        key := 0;
+        exit;
+      end;
+      if TOverlayPanel(Controls[i]).HasFocus and TOverlayPanel(Controls[i]).KeyPress_(key) then
+      begin
+        key := 0;
+        exit;
+      end;
+    end;
+
+  // nada que cerrar ni que quitar de la seleccion
+  if (key = VK_ESCAPE) and (lb_selection.Items.Count = 0) and (gcp = False) and (Gizmo.Dragging = False) and
+    (pnl_addide.Visible = False) and (starting = False) then
+  begin
+    escused := True;
+    key := 0;
+    btn_menuClick(nil);
+    exit;
+  end;
+
+  // con un eje agarrado no se mira con la camara
+  look := (key <> 0) and (key = HotkeyCode(hkLook));
+  if ((key = VK_RBUTTON) or look) and Gizmo.Dragging then
+  begin
+    key := 0;
+    exit;
+  end;
+
+  // ALT GR llega como CTRL + ALT: no cuenta
+  if (key = VK_RBUTTON) or
+    (look and (gcp or shortcutsallowed) and not (ssCtrl in Shift)) then
   begin
     GetWindowRect(GlPanel.handle, rect);
     pt.x := rect.Left + ((rect.right - rect.left) div 2);
@@ -3403,74 +3703,167 @@ begin
 
       gcp := True;
       GlPanel.Cursor := crNone;
+      // solo al empezar: al repetirse la tecla se perdia parte del giro
+      SetCursorPos(pt.x, pt.y);
     end;
 
-    SetCursorPos(pt.x, pt.y);
     key := 0;
   end;
 
-  if (key = VK_INSERT) then
+  // Alt sirve para mirar y tambien puede ser parte de una combinacion elegida (Alt+S).
+  withalt := gcp and (ssAlt in Shift) and (GetKeyState(VK_RBUTTON) >= 0) and (hk <> hkNone);
+  // Mirando con la camara, las teclas de volar no hacen otra cosa: Ctrl+S es ir atras deprisa.
+  if gcp and FlyKey(key) and (withalt = False) then
+    hk := hkNone;
+  // estas valen tambien con Shift, Alt o Ctrl de mas, como al mirar o volar; al escribir, no:
+  // Shift+Insert pega
+  if (hk = hkNone) and ((gcp and FlyKey(key)) = False) and not (ActiveControl is TCustomEdit) and
+    (HotkeyLoose(key, Shift) in [hkInsert, hkClone, hkCloneMove, hkMode1..hkMode5]) then
+    hk := HotkeyLoose(key, Shift);
+
+  // las del menu, que valen tambien dentro de el y antes de cargar el juego
+  if (hk in [hkMapOptions, hkEditorOptions, hkExport, hkSave]) and ((gcp = False) or withalt) and (Gizmo.Dragging = False) and
+    (pnl_addide.Visible = False) and (worldloading = False) and
+    not ((ActiveControl is TCustomEdit) or (ActiveControl is TCustomComboBox)) then
   begin
-    GlPanelMouseDown(GlPanel, mbleft, Shift, tx, ty);
-    btn_addnewobjClick(btn_addnewobj);
-  end;
-
-  if (key = VK_DELETE) and (gtaeditor.ActiveControl = GlPanel) then
-    Deleteobject1Click(delobj);
-
-  if key = VK_F2 then
-  begin
-
-		CloneSelection(keys[vk_control] <= 13);
-
-		if keys[vk_control] > 13 then
-			Deleteobject1Click(delobj);
-
-  end;
-
-  if GtaEditor.ActiveControl <> nil then
-  begin
-
-    if (GtaEditor.ActiveControl.ClassType <> Tlistbox) and
-      (GtaEditor.ActiveControl.ClassType <> Tdnk_edit) and
-      (GtaEditor.ActiveControl.ClassType <> Tedit) then
+    if starting then
     begin
-
-      if key = 49 then
-      begin
-        lb_mmode.ItemIndex  := 0;
-        cb_autopick.Checked := False;
-        TabSheet1.Show;
-      end;
-      if key = 50 then
-      begin
-        lb_mmode.ItemIndex  := 1;
-        cb_autopick.Checked := False;
-        TabSheet1.Show;
-      end;
-      if key = 51 then
-      begin
-        lb_mmode.ItemIndex  := 2;
-        cb_autopick.Checked := False;
-        TabSheet1.Show;
-      end;
-      if key = 52 then
-      begin
-        lb_mmode.ItemIndex  := 3;
-        cb_autopick.Checked := False;
-        TabSheet1.Show;
-      end;
-
-      if key = 53 then
-      begin
-        lb_mmode.ItemIndex  := 0;
-        cb_autopick.Checked := True;
-        TabSheet1.Show;
-      end;
-
+      if hk = hkEditorOptions then
+        startoptions;
+      key := 0;
+      exit;
     end;
+    if gcp then
+      endlook;
+    case hk of
+      hkMapOptions:    btn_mapoptionsClick(nil);
+      hkEditorOptions: btn_editoroptionsClick(nil);
+      hkExport:
+        if (wnd_export <> nil) and wnd_export.Visible then
+          wnd_export.HidePanel
+        else if (wnd_mapinfo <> nil) and wnd_mapinfo.Visible and wnd_mapinfo.FExporting then
+          wnd_mapinfo.HidePanel
+        else if hasopenmap then
+          mi_exportmapClick(nil)
+        else
+          ShowToast('There is no map to export');
+      hkSave:
+        if hasopenmap then
+          mi_savemapClick(nil);
+    end;
+    key := 0;
+    exit;
   end;
 
+  // al escribir en un campo, clonar y anadir valen si su tecla no escribe nada
+  if shortcutsallowed((hk in [hkInsert, hkClone, hkCloneMove]) and (key in [VK_INSERT, VK_F1..VK_F24])) then
+  begin
+    case hk of
+      hkInsert:
+      begin
+        GlPanelMouseDown(nil, mbleft, Shift, tx, ty);
+        btn_addnewobjClick(nil);
+      end;
+      hkCopy:
+      begin
+        clip := copyselection;
+        if Length(clip) > 0 then
+        begin
+          copied := clip;
+          ShowToast('Copied ' + selectionname(Length(copied), copied[0].id));
+        end;
+      end;
+      hkPaste:
+      begin
+        if (pasteheld = False) and (Length(copied) > 0) then
+        begin
+          pasteobjects(copied, True);
+          ShowToast('Pasted ' + selectionname(Length(copied), copied[0].id));
+        end;
+        pasteheld := True;
+      end;
+      hkUndo:
+        if undostack.Items.Count = 0 then
+          ShowToast('Nothing to undo')
+        else
+        begin
+          text := undoname(undostack.Items[undostack.Items.Count - 1]);
+          undolast;
+          ShowToast('Undone: ' + text);
+        end;
+      hkRedo:
+        if redosteps.Count = 0 then
+          ShowToast('Nothing to redo')
+        else
+        begin
+          text := undoname(redosteps[redosteps.Count - 1]);
+          redolast;
+          ShowToast('Redone: ' + text);
+        end;
+      hkDelete:
+      begin
+        text := deleteselection;
+        if text <> '' then
+          ShowToast('Deleted ' + text);
+      end;
+      hkClone:     CloneSelection(True);
+      hkCloneMove:
+      begin
+        CloneSelection(False);
+        deleteselection;
+      end;
+      hkCamera:   cameraiconClick(nil);
+      hkObjects:  openobjfinder;
+      hkTextures: opentexfinder;
+      hkWorldMap: openworldmap;
+      hkTurnLeft, hkTurnRight:
+      begin
+        if (turnheld = False) and (lb_selection.Items.Count > 0) then
+          if hk = hkTurnLeft then
+            turnselection(90)
+          else
+            turnselection(-90);
+        turnheld := True;
+      end;
+      hkMode1..hkMode5:
+        if (ActiveControl is TListBox) = False then
+          setmousemode(Ord(hk) - Ord(hkMode1));
+    end;
+    // las de mover, solo con Alt: Windows buscaria un menu con esa letra y sonaria un aviso
+    if (hk <> hkNone) and (not (hk in NUDGE_KEYS) or (ssAlt in Shift)) then
+      key := 0;
+  end;
+
+  // con ALT, Windows buscaria un menu con esa letra y sonaria un aviso
+  if gcp and (ssAlt in Shift) and (key <> VK_F4) and (key <> VK_TAB) then
+    key := 0;
+
+end;
+
+// Si el objeto es de un grupo o de un prefab, suma el grupo o el prefab entero a la
+// seleccion, o lo quita.
+function TGtaEditor.pickgroup(picked: gluint): boolean;
+begin
+  Result := objectexists(loword(picked), hiword(picked));
+  if Result = False then
+    exit;
+  with city.IPL[loword(picked)].InstObjects[hiword(picked)] do
+    if LiveGroup(group) then
+      ToggleGroup(group)
+    else if PlacedName(prefab) <> '' then
+      TogglePrefab(prefab)
+    else
+      Result := False;
+end;
+
+// Si es el objeto activo, u otra pieza del mismo prefab.
+function TGtaEditor.samepick(picked: gluint): boolean;
+begin
+  Result := picked = MakeLong(selipl, selitem);
+  if (Result = False) and (PieceSelected = False) and objectexists(loword(picked), hiword(picked)) and
+    objectexists(selipl, selitem) then
+    with city.IPL[loword(picked)].InstObjects[hiword(picked)] do
+      Result := (prefab > 0) and (prefab = city.IPL[selipl].InstObjects[selitem].prefab);
 end;
 
 procedure TGtaEditor.GlPanelMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
@@ -3481,7 +3874,26 @@ var
   v:    TVector;
 	pickres: Tvector;
 	stupidtext: string;
+  moving: array of TMapItem;
+  again, single, double_: boolean;
+  picked: gluint;
 begin
+  if Intro.Running then
+  begin
+    skipintro;
+    exit;
+  end;
+  // los botones laterales del raton no hacen nada en la vista
+  if button in [mbExtra1, mbExtra2] then
+    exit;
+  clickrepeat := ckNone;
+
+  if (Sender <> nil) and (inmenu or starting) then
+    exit;   // del menu solo se sale con Esc o con su boton
+
+  // al volver a la vista, las teclas dejan de escribir en el buscador
+  if (Sender <> nil) and (ActiveControl is TCustomEdit) then
+    ActiveControl := GlPanel;
 
 	makeundogroup();
 
@@ -3494,6 +3906,12 @@ begin
     exit;
   end;
 
+  if (Sender <> nil) and (button = mbRight) and (gcp = False) and (Gizmo.Dragging = False) and (GroupAt(X, Y) > 0) then
+  begin
+    GoToGroup(GroupAt(X, Y));
+    exit;
+  end;
+
   if button = mbRight then
   begin
     nkey := VK_RBUTTON;
@@ -3502,7 +3920,116 @@ begin
     exit;
   end;
 
-  mousecontrol := True;
+  // cuadro de controles: el clic no pasa a los objetos que tapa
+  if (Sender <> nil) and (HintAt(X, Y) >= 0) then
+  begin
+    if (button = mbLeft) and (optionrow >= 0) then
+    begin
+      if HintAt(X, Y) = optionrow then
+        Snapper.Mine := not Snapper.Mine;
+      if HintAt(X, Y) = optionrow + 1 then
+        Snapper.Map := not Snapper.Map;
+    end;
+    exit;
+  end;
+
+  // los aros de los grupos
+  if (Sender <> nil) and (GroupAt(X, Y) > 0) then
+  begin
+    if button = mbLeft then
+      if ssCtrl in Shift then
+        ToggleGroup(GroupAt(X, Y))
+      else
+      begin
+        SelectGroup(GroupAt(X, Y), False);
+        if (wnd_group <> nil) and wnd_group.Visible then
+          wnd_group.Open(GroupAt(X, Y));   // pasa a editar ese
+      end;
+    exit;
+  end;
+
+  if (Sender <> nil) and (button = mbLeft) and RawPlacer.Active then
+  begin
+    RawPlacer.Drop(ssCtrl in Shift);
+    exit;
+  end;
+
+  // Shift + doble clic. No vale GlPanelDblClick: si se acaba de hacer clic para
+  // elegir el objeto, los dos siguientes ya cuentan como triple clic.
+  if (Sender <> nil) and (button = mbLeft) and (gcp = False) and (Shift * [ssShift, ssCtrl] = [ssShift]) then
+  begin
+    again := (clickmoved = False) and (GetTickCount64 - shifttime <= GetDoubleClickTime) and
+      (Abs(X - shiftpos.x) <= 4) and (Abs(Y - shiftpos.y) <= 4);
+    shiftpos  := Point(X, Y);
+    shifttime := GetTickCount64;
+    if again then
+    begin
+      shifttime := 0;
+      selectsametype(X, Y);
+      exit;   // que al mover el raton antes de soltar no se elija nada mas
+    end;
+  end;
+
+  // Un clic suelto sobre el unico objeto elegido pasa a lo de detras, pero al soltar:
+  // antes no se sabe si lo va a arrastrar. El segundo de un doble clic no cuenta.
+  single  := (Sender <> nil) and (button = mbLeft) and (gcp = False) and (Shift * [ssCtrl, ssShift] = []) and
+    ((lb_selection.Items.Count = 1) or (PrefabSelected > 0)) and objectexists(selipl, selitem);
+  double_ := (GetTickCount64 - clicktime <= GetDoubleClickTime) and (Abs(X - clickpos.x) <= CLICK_SLACK) and
+    (Abs(Y - clickpos.y) <= CLICK_SLACK);
+  if button = mbLeft then
+  begin
+    clickpos  := Point(X, Y);
+    clicktime := GetTickCount64;
+  end;
+
+  // Con los ejes visibles solo ellos mueven el objeto; un clic fuera elige otro.
+  // Sender es nil cuando el clic lo simula la tecla INSERT.
+  if (Sender <> nil) and axisready then
+  begin
+    if (button = mbLeft) and (gcp = False) then
+      if Gizmo.BeginDrag(X, Y, axisrot[0], axisrot[1], axisrot[2]) then
+      begin
+        axisstart := axispos;
+        axissaved := False;
+        SetLength(moving, Length(axisobjs));
+        for i := 0 to High(axisobjs) do
+          moving[i] := axisobjs[i].item;
+        Snapper.Start(moving, axispos);
+        if single and not double_ then
+          clickrepeat := ckHandle;
+        if ssCtrl in Shift then
+          clickrepeat := ckGroup;   // el eje tapa el objeto, que puede ser de un grupo
+        exit;
+      end;
+    mousecontrol := False;
+  end
+  else
+    // tampoco el objeto que se elige con este mismo clic
+    mousecontrol := (Sender = nil) or (showaxis = False);
+
+  if (Sender <> nil) and (button = mbLeft) and (gcp = False) then
+  begin
+    leftheld := True;
+    if Shift * [ssShift, ssCtrl] = [ssShift, ssCtrl] then
+    begin
+      picked := pickobject(X, Y);
+      if objectexists(loword(picked), hiword(picked)) and
+        (PlacedName(city.IPL[loword(picked)].InstObjects[hiword(picked)].prefab) <> '') then
+      begin
+        mousecontrol := False;
+        SelectPiece(loword(picked), hiword(picked));
+        exit;
+      end;
+    end;
+    if ssShift in Shift then
+    begin
+      mousecontrol := False;
+      sweepbegin(X, Y);
+      exit;
+    end;
+  end;
+  MouseXVal    := X;
+  MouseYVal    := Y;
 
   mouse3d := GetOpenGLPos(X, Y);
 
@@ -3510,8 +4037,6 @@ begin
 	begin
 
     MouseButton := 1;
-    MouseXVal   := X;
-    MouseYVal   := Y;
 
 		ObjV[0] := city.IPL[selipl].InstObjects[selitem].Location[0];
     ObjV[1] := city.IPL[selipl].InstObjects[selitem].Location[1];
@@ -3543,33 +4068,24 @@ StartV[2]
 
   end;
 
-  label_exstatus.Caption := format('(%0.4f %0.4f %0.4f)', [mouse3d[0], mouse3d[1], mouse3d[2]]);
-
-  cx := x;
-  cy := y;
-
-  is_picking := True;
-  gldraw;
-  is_picking := False;
-
-  if Selection = 0 then
-  begin
-    exit;
-  end
+  if single and cyclinghere(X, Y) then
+    picked := MakeLong(selipl, selitem)   // sigue el de detras, aunque tape otro
   else
+    picked := pickobject(X, Y);
+  if picked = 0 then
+    exit;
+  if single and not double_ and samepick(picked) then
+    clickrepeat := ckObject;
+
+  // Ctrl sobre un objeto agrupado o de un prefab: entero
+  if (Sender <> nil) and (ssCtrl in Shift) and pickgroup(picked) then
   begin
-{
-		if (selipl > 0) and (selitem > 0) then begin
-      lastMouseWorldPos:= MouseWorldPos(x,y);
+    mousecontrol := False;
+    exit;
+  end;
 
-        label_exstatus.Caption := format('(%f %f %f)', [lastMouseWorldPos[0], lastMouseWorldPos[1], lastMouseWorldPos[2]]);
-
-    end;
-}
-	end;
-
-  selipl  := loword(Selection);
-	selitem := hiword(Selection);
+  selipl  := loword(picked);
+	selitem := hiword(picked);
 
 		if not (ssCtrl in Shift) then
 			lb_selection.items.clear;
@@ -3579,10 +4095,21 @@ StartV[2]
 		if lb_selection.Items.indexof(stupidtext) = -1 then
 			lb_selection.items.add(stupidtext)
 		else
+		begin
+			// se ha quitado de la seleccion: el activo pasa a ser otro de ella
 			lb_selection.items.Delete(lb_selection.Items.indexof(stupidtext));
+			selipl  := 0;
+			selitem := 0;
+			if lb_selection.items.count > 0 then
+			begin
+				textparser.setworkspace(lb_selection.Items[lb_selection.items.count - 1]);
+				selipl  := textparser.intindex(0);
+				selitem := textparser.intindex(1);
+			end;
+		end;
 
-
-  refreshselectedobjectineditors();
+  if lb_selection.items.count > 0 then
+    refreshselectedobjectineditors();
 
 end;
 
@@ -3594,55 +4121,9 @@ begin
   UnloadUnneededModels(False);
 end;
 
-procedure TGtaEditor.oldListView1DblClick(Sender: TObject);
-var
-  split2: integer;
-begin
-
-  if cameraviews.ItemIndex = -1 then
-	exit;
-
-  split2 := pos('%', cameraviews.Items[cameraviews.ItemIndex]);
-
-  textparser.setworkspace(copy(cameraviews.Items[cameraviews.ItemIndex], split2 + 1, 500));
-
-  Camera.Position[0] := textparser.fltindex(0);
-  Camera.Position[1] := textparser.fltindex(1);
-  Camera.Position[2] := textparser.fltindex(2);
-
-  Camera.View[0] := textparser.fltindex(3);
-  Camera.View[1] := textparser.fltindex(4);
-  Camera.View[2] := textparser.fltindex(5);
-
-  Camera.UpVector[0] := textparser.fltindex(6);
-  Camera.UpVector[1] := textparser.fltindex(7);
-  Camera.UpVector[2] := textparser.fltindex(8);
-
-end;
-
-procedure TGtaEditor.btn_addcameraviewClick(Sender: TObject);
-begin
-
-  cameraviews.items.add(
-    format('Unnamed View%%%f %f %f %f %f %f %f %f %f ', [
-    Camera.Position[0],
-    Camera.Position[1],
-    Camera.Position[2],
-
-    Camera.View[0],
-    Camera.View[1],
-    Camera.View[2],
-
-    Camera.UpVector[0],
-    Camera.UpVector[1],
-    Camera.UpVector[2]]));
-
-	saveeditorinfo();
-
-end;
-
 procedure TGtaEditor.FormShow(Sender: TObject);
 var
+  old: TStringList;
 	i: integer;
 	TempDC: HDC;
 	boxmin, boxmax: Tvector;
@@ -3653,22 +4134,55 @@ begin
 	Reg.RootKey := HKEY_CURRENT_USER;
 	Reg.OpenKey(editor_regkey, False);
 	if Reg.ValueExists('autokeys') then
-		cb_autopick.checked:= Reg.readbool('autokeys');
+		mouseauto:= Reg.readbool('autokeys');
 
-	if Reg.ValueExists('nudge_power') then
-		nudge_power.position:= Reg.readinteger('nudge_power');
+	Snapper.Mine := not Reg.ValueExists('snap_created') or Reg.readbool('snap_created');
+	Snapper.Map  := not Reg.ValueExists('snap_map') or Reg.readbool('snap_map');
 
-	if Reg.ValueExists('nudge_power_rotation') then
-		nudgepowerrot.position:= Reg.readinteger('nudge_power_rotation');
-
-	if Reg.ValueExists('list_columns') then begin
-		PFListFiltered.columns:= Reg.readinteger('list_columns');
-		TabSheet2Resize(TabSheet2);
+	if Reg.ValueExists('show_axis') then
+		cb_axis.checked:= Reg.readbool('show_axis');
+	if Reg.ValueExists('axis_follow') then
+		cb_axisfollow.checked:= Reg.readbool('axis_follow');
+	axischanged;
+	if Reg.ValueExists('show_effects') then
+		cb_effects.checked:= Reg.readbool('show_effects');
+	if Reg.ValueExists('show_notes') then
+		opt_tagnotes := Reg.readbool('show_notes');
+	if Reg.ValueExists('show_static') then
+		opt_tagstatic := Reg.readbool('show_static');
+	if Reg.ValueExists('game_light') then
+	begin
+		opt_gamelight   := Reg.readbool('game_light');
+		opt_prelightfix := Reg.readbool('prelight_fix');
+		opt_weather     := Max(0, Reg.readinteger('game_weather'));
+		opt_hour        := EnsureRange(Reg.readinteger('game_hour'), 0, 23);
 	end;
+	if Reg.ValueExists('show_groups') then
+		opt_showgroups := Reg.readbool('show_groups');
+	if Reg.ValueExists('group_names') then
+		opt_groupnames := TGroupNames(EnsureRange(Reg.readinteger('group_names'), 0, Ord(High(TGroupNames))));
+	if Reg.ValueExists('show_hitbox') then
+		opt_hitbox := THitboxMode(EnsureRange(Reg.readinteger('show_hitbox'), 0, Ord(High(THitboxMode))));
+	if Reg.ValueExists('raw_vehicle') then
+		RawPlacer.Vehicle := EnsureRange(Reg.readinteger('raw_vehicle'), 400, 611);
+	if Reg.ValueExists('autosave_minutes') then
+		autosave_minutes := Max(0, Reg.readinteger('autosave_minutes'));
+	if Reg.ValueExists('show_objanim') then
+		cb_objanim.checked:= Reg.readbool('show_objanim');
+
+	formoptions(Reg, False);
+
+	if Reg.ValueExists('nudge_step') then
+		nudgemp := StrToFloatDef(Reg.readstring('nudge_step'), nudgemp)
+	else if Reg.ValueExists('nudge_power') then
+		nudgemp := Reg.readinteger('nudge_power') / 1000; // de versiones anteriores
+	if Reg.ValueExists('nudge_step_rotation') then
+		nudgerotmp := StrToFloatDef(Reg.readstring('nudge_step_rotation'), nudgerotmp);
 
 	Reg.CloseKey;
 
   DoubleBuffered := True;
+  DarkTitle(Self);
 
 	TempDC:= GetDC(GetDesktopWindow());
 	i:= GetDeviceCaps(TempDC, BITSPIXEL);
@@ -3680,8 +4194,6 @@ begin
 
   SetProcessAffinityMask(GetCurrentProcess(), 1); // use just the first core (workaround for amd desynced timers in different cores issue).
 
-  wnd_advinfo.Top:= 335;
-
 {
   nworld:= NewtonCreate(nil, nil);
 
@@ -3692,208 +4204,1333 @@ begin
 
   // convert old formats.
 
-  if fileexists(ChangeFileExt(application.exename, '_views')) = True then
-  begin
-    cameraviews.items.BeginUpdate();
-    cameraviews.items.loadfromfile(ChangeFileExt(application.exename, '_views'));
-
-    for i := cameraviews.items.Count - 1 downto 1 do
-    begin
-      if i mod 2 <> 1 then
-        continue;
-      cameraviews.items[i - 1] := cameraviews.items[i - 1] + '%' + cameraviews.items[i];
-      cameraviews.Items.Delete(i);
-    end;
-
-    cameraviews.items.savetofile(ChangeFileExt(application.exename, '_cameras'));
-    deletefile(ChangeFileExt(application.exename, '_views'));
-    cameraviews.items.Clear;
-    cameraviews.items.endUpdate();
-  end;
-
   if fileexists(ChangeFileExt(application.exename, '_prefabs')) = True then
   begin
-    cameraviews.items.BeginUpdate();
-    cameraviews.items.loadfromfile(ChangeFileExt(application.exename, '_prefabs'));
+    old := TStringList.Create;
+    old.loadfromfile(ChangeFileExt(application.exename, '_prefabs'));
 
-    for i := cameraviews.items.Count - 1 downto 1 do
+    for i := old.Count - 1 downto 1 do
     begin
       if i mod 2 <> 1 then
         continue;
-      cameraviews.items[i - 1] := cameraviews.items[i - 1] + '%' + cameraviews.items[i];
-      cameraviews.Items.Delete(i);
+      old[i - 1] := old[i - 1] + '%' + old[i];
+      old.Delete(i);
     end;
 
-    cameraviews.items.savetofile(ChangeFileExt(application.exename, '_objects'));
+    old.savetofile(ChangeFileExt(application.exename, '_objects'));
     deletefile(ChangeFileExt(application.exename, '_prefabs'));
-    cameraviews.items.Clear;
-    cameraviews.items.endUpdate();
-  end;
-
-  // load new cameras & prefab lists.
-
-  if fileexists(ChangeFileExt(application.exename, '_cameras')) = True then
-  begin
-    cameraviews.items.loadfromfile(ChangeFileExt(application.exename, '_cameras'));
+    old.Free;
   end;
 
   if fileexists(ChangeFileExt(application.exename, '_objects')) = True then
   begin
-    newprefabs.Items.loadfromfile(ChangeFileExt(application.exename, '_objects'));
+    // un ID por linea; en la antigua lista de objetos era 'nombre%ID'
+    recents.loadfromfile(ChangeFileExt(application.exename, '_objects'));
+    for i := recents.Count - 1 downto 0 do
+    begin
+      recents[i] := copy(recents[i], LastDelimiter('%', recents[i]) + 1, 20);
+      if StrToIntDef(recents[i], -1) < 0 then
+        recents.Delete(i);
+    end;
   end;
 
-  ObjFilterChange(ObjFilter);
+  if startshown = False then
+    Application.QueueAsyncCall(startup, 0);
+  startshown := True;
 
 end;
 
-procedure TGtaEditor.btn_delcameraviewClick(Sender: TObject);
-begin
-  if cameraviews.ItemIndex = -1 then
-    exit;
-
-  cameraviews.items.Delete(cameraviews.ItemIndex);
-  saveeditorinfo();
-end;
-
-procedure TGtaEditor.btn_addtoprefabsClick(Sender: TObject);
-begin
-
-  if sel_ide = 0 then
-    addidetext.Text := '500'
-  else
-    addidetext.Text := IntToStr(sel_ide);
-  addidedesc.Text := mdl_name.Text;
-
-  pnl_addide.Show;
-  GlPanel.Align  := alNone;
-  GlPanel.Width  := 512;
-  GlPanel.Height := 512;
-  renderpredabbtnClick(renderpredabbtn);
-
-end;
-
-procedure TGtaEditor.btn_deleteprefabClick(Sender: TObject);
-begin
-  if pflistfiltered.ItemIndex = -1 then
-    exit;
-
-  newprefabs.items.Delete(StrToInt(pflistfiltered.items[pflistfiltered.ItemIndex]));
-
-  ObjFilterChange(ObjFilter);
-  saveeditorinfo();
-end;
-
-procedure TGtaEditor.PopupMenu1Popup(Sender: TObject);
-begin
-  wnd_advinfo.hide;
-end;
-
-procedure TGtaEditor.inp_coordseditChange(Sender: TObject);
-var
-  sinx, siny, sinz, cosx, cosy, cosz: single;
-var
-  tma, tmn: TMatrix3f;
-  x, y:     integer;
-begin
-  try
-    textparser.setworkspace(inp_coordsedit.Text);
-
-    if codeupdating = True then
-      exit;
-
-	if city.IPL[selipl].InstObjects[selitem].added = False then
-      exit;
-
-		makeundogroup();
-		makeundo(selipl, selitem, 1, 'edited parameters');
-
-	if city.IPL[selipl].InstObjects[selitem].id <> strtointdef(inp_ide.Text, 0) then
-  begin
-    if (strtointdef(inp_ide.Text, 0) >= 0) and (strtointdef(inp_ide.Text, 0) < 20000) then
-    begin
-	    city.IPL[selipl].InstObjects[selitem].id := strtointdef(inp_ide.Text, 0);
-	    city.IPL[selipl].InstObjects[selitem].LoadedModelIndex := -1;
-    end;
-	end;
-
-    city.IPL[selipl].InstObjects[selitem].draw_distance:= StrToFloatDef(fobj_frawdistance.Text, 500.0);
-
-	  city.IPL[selipl].InstObjects[selitem].Location[0] := textparser.fltindex(0);
-	  city.IPL[selipl].InstObjects[selitem].Location[1] := textparser.fltindex(1);
-    city.IPL[selipl].InstObjects[selitem].Location[2] := textparser.fltindex(2);
-
-    textparser.setworkspace(inp_rotations.Text);
-
-    city.IPL[selipl].InstObjects[selitem].SetGTARotation(textparser.fltindex(0), textparser.fltindex(1), textparser.fltindex(2));
-
-    if wnd_carcolorpicker.CheckBox1.Checked = True then
-    begin
-      city.IPL[selipl].InstObjects[selitem].carcolor1 := -1;
-    end
-    else
-    begin
-      city.IPL[selipl].InstObjects[selitem].carcolor1 := wnd_carcolorpicker.DrawGrid1.Row * wnd_carcolorpicker.DrawGrid1.ColCount + wnd_carcolorpicker.DrawGrid1.Col;
-    end;
-
-    if wnd_carcolorpicker.CheckBox2.Checked = True then
-    begin
-			city.IPL[selipl].InstObjects[selitem].carcolor2 := -1;
-    end
-    else
-    begin
-      city.IPL[selipl].InstObjects[selitem].carcolor2 := wnd_carcolorpicker.DrawGrid2.Row * wnd_carcolorpicker.DrawGrid2.ColCount + wnd_carcolorpicker.DrawGrid2.Col;
-    end;
-
-    codeupdating := True;
-    TrackBar1.Position := geometry.round(textparser.fltindex(0));
-    TrackBar2.Position := geometry.round(textparser.fltindex(1));
-    TrackBar3.Position := geometry.round(textparser.fltindex(2));
-  except
-  end;
-  codeupdating := False;
-
-end;
-
-procedure TGtaEditor.TrackBar1Change(Sender: TObject);
-begin
-  if codeupdating = True then
-    exit;
-
-  codeupdating := True;
-
-  inp_rotations.Text := Format('%1.4f, %1.4f, %1.4f', [TrackBar1.Position + 0.00, TrackBar2.Position + 0.00, TrackBar3.Position + 0.00]);
-
-  updatenudgeedtors();
-
-  codeupdating := False;
-
-  inp_coordseditChange(inp_coordsedit);
-end;
 
 procedure TGtaEditor.GlPanelDblClick(Sender: TObject);
+var
+  pt: TPoint;
 begin
-  wnd_advinfo.Show;
+  if inmenu or starting then
+    exit;
+  GetCursorPos(pt);
+  pt := GlPanel.ScreenToClient(pt);
+  if GroupAt(pt.x, pt.y) > 0 then
+  begin
+    if wnd_group = nil then
+      wnd_group := Twnd_group.Create(Self);
+    wnd_group.Open(GroupAt(pt.x, pt.y));
+    exit;
+  end;
+  // El primer clic hace aparecer los ejes bajo el puntero: pulsarlos tambien vale,
+  // salvo que se este moviendo el objeto a tirones cortos.
+  if clickmoved or (HintAt(pt.x, pt.y) >= 0) then
+    exit;
+  if objectexists(selipl, selitem) = False then
+    exit;
+  if GetKeyState(VK_SHIFT) < 0 then   // es de selectsametype
+    exit;
+  // el primero de los dos clics habia pasado a lo de detras: se queria el de antes
+  if (cyclefrom <> 0) and (GetTickCount64 - cycletime <= GetDoubleClickTime) and
+    objectexists(loword(cyclefrom), hiword(cyclefrom)) then
+    selectonly(cyclefrom);
+  cyclefrom := 0;
+  closepanels(wnd_info);
+  wnd_info.Open;
+  refreshselectedobjectineditors;
 end;
 
-procedure TGtaEditor.btn_inpClick(Sender: TObject);
+// ---- Menu ----
+
+procedure TGtaEditor.btn_menuClick(Sender: TObject);
 begin
+  if inmenu then
+    wnd_main.HidePanel
+  else
+  begin
+    closepanels(wnd_main);
+    wnd_main.Open;
+  end;
+end;
+
+procedure TGtaEditor.btn_mapoptionsClick(Sender: TObject);
+begin
+  if inmenu = False then
+    closepanels(wnd_main);
+  wnd_main.ShowSub(0);
+end;
+
+// Al terminar algo que cambia de mapa: se sale del menu para verlo. Si no se ha hecho, se
+// queda en el, o vuelve si se cerro para cargar el juego.
+procedure TGtaEditor.leavemenu(done: boolean);
+begin
+  if done then
+    wnd_main.HidePanel
+  else if (inmenu = False) and (gamemissing = False) then
+    wnd_main.Open;
+end;
+
+// Con el menu abierto, o uno de sus paneles, la vista queda oscurecida y sin usar.
+function TGtaEditor.inmenu: boolean;
+begin
+  Result := wnd_main.Visible;
+end;
+
+procedure TGtaEditor.placemenubutton;
+var
+  corner: TPoint;
+begin
+  corner := ScreenToClient(GlPanel.ClientToScreen(Point(0, 0)));
+  btn_menu.SetBounds(corner.x + OVERLAY_GAP, corner.y + OVERLAY_GAP, 74, MENU_H);
+end;
+
+function TGtaEditor.canchangemap: boolean;
+begin
+  Result := not worldloading;
+end;
+
+function TGtaEditor.hasopenmap: boolean;
+begin
+  Result := maploaded and mapopen;
+end;
+
+// El menu y los paneles que existen desde el principio.
+procedure TGtaEditor.createmenus;
+begin
+  Panel5.Visible := False;   // la barra de arriba; solo guarda botones que ya no se usan
+  btn_menu := TDarkButton.Make(Self, #$E2#$89#$A1 + '  Menu', 0, 0, 74, MENU_H, btn_menuClick);   // tres rayas
+  btn_menu.TabStop := False;
+  btn_menu.Visible := False;
+
+  LoadHotkeys;
+  wnd_main := Twnd_main.Create(Self);   // en el orden de Twnd_main.ShowSub
+  wnd_main.AddItem('Map Options', hkMapOptions, btn_mapoptionsClick, nil);
+  wnd_main.AddItem('Editor Options', hkEditorOptions, btn_editoroptionsClick, nil);
+  wnd_main.AddItem('Controls', hkNone, btn_sosClick, nil);
+
+  wnd_menu := Twnd_menu.Create(Self);
+  wnd_menu.AddItem('Create Map...', hkNone, mi_createmapClick, canchangemap);
+  wnd_menu.AddItem('Load Map...', hkNone, mi_loadmapClick, canchangemap);
+  wnd_menu.AddItem('Save Map', hkSave, mi_savemapClick, hasopenmap);
+  wnd_menu.AddItem('Import Map...', hkNone, mi_importmapClick, canchangemap);
+  wnd_menu.AddItem('Import Paste', hkNone, mi_importpasteClick, canchangemap);
+  wnd_menu.AddItem('Export Map...', hkExport, mi_exportmapClick, hasopenmap);
+  wnd_menu.AddItem('Delete Map', hkNone, mi_deletemapClick, hasopenmap);
+  wnd_menu.AddLine;
+  wnd_menu.AddItem('Map Settings...', hkNone, mi_mapsettingsClick, hasopenmap);
+  wnd_menu.AddItem('Show Code', hkNone, mi_showcodeClick, hasopenmap);
+
+  wnd_controls := Twnd_controls.Create(Self);
+  wnd_log      := Twnd_log.Create(Self);
+  logger       := wnd_log.Memo;
+  wnd_showcode := Twnd_showcode.Create(Self);
+  wnd_info     := Twnd_info.Create(Self);
+  texturegallery := wnd_info.Gallery;
+  loadcard     := TLoadingCard.Create(Self);
+
+  Application.HintColor := OVERLAY_FIELD;
+  Screen.HintFont.Color := OVERLAY_TEXT;
+end;
+
+procedure TGtaEditor.btn_editoroptionsClick(Sender: TObject);
+begin
+  if inmenu = False then
+    closepanels(wnd_main);
+  wnd_main.ShowSub(1);
+end;
+
+procedure TGtaEditor.cameraiconClick(Sender: TObject);
+begin
+  if wnd_camera = nil then
+    wnd_camera := Twnd_camera.Create(Self);
+  closepanels(wnd_camera);
+  if wnd_camera.Visible then
+    wnd_camera.HidePanel
+  else
+    wnd_camera.Open;
+end;
+
+procedure TGtaEditor.axisiconClick(Sender: TObject);
+begin
+  if wnd_object = nil then
+    wnd_object := Twnd_object.Create(Self);
+  closepanels(wnd_object);
+  if wnd_object.Visible then
+    wnd_object.HidePanel
+  else
+    wnd_object.Open;
+end;
+
+procedure TGtaEditor.cariconClick(Sender: TObject);
+begin
+  if wnd_carcolors = nil then
+    wnd_carcolors := Twnd_carcolors.Create(Self);
+  closepanels(wnd_carcolors);
+  if wnd_carcolors.Visible then
+    wnd_carcolors.HidePanel
+  else
+    wnd_carcolors.Open;
+end;
+
+// El cuadro y el panel del objeto solo estan cuando hay algo seleccionado; el icono y
+// el panel del coche, cuando es un vehiculo.
+procedure TGtaEditor.updateicons;
+var
+  selected, anything: boolean;
+begin
+  selected := (lb_selection.Items.Count > 0) and objectexists(selipl, selitem);
+  if (wnd_object <> nil) and wnd_object.Visible then
+    if selected then
+      wnd_object.Sync
+    else
+      wnd_object.HidePanel;
+
+  anything := selected;
+  selected := selected and vehicleselected and (inmenu = False);
+  showcorners;
+  if caricon.Visible <> selected then
+    caricon.Visible := selected;
+  if (wnd_carcolors <> nil) and wnd_carcolors.Visible then
+    if selected then
+      wnd_carcolors.Sync
+    else
+      wnd_carcolors.HidePanel;
+
+  wnd_main.Sync;
+  if wnd_materials <> nil then
+    wnd_materials.Sync;
+  if wnd_objtools = nil then
+    wnd_objtools := Twnd_objtools.Create(Self);
+  wnd_objtools.Sync(anything and (inmenu = False));
+  if (wnd_objnote <> nil) and wnd_objnote.Visible then
+    if anything then
+      wnd_objnote.Sync
+    else
+      wnd_objnote.HidePanel;
+  if (wnd_objprops <> nil) and wnd_objprops.Visible then
+    if anything then
+      wnd_objprops.Sync
+    else
+      wnd_objprops.HidePanel;
+  if (wnd_newprefab <> nil) and wnd_newprefab.Visible then
+    if anything then
+      wnd_newprefab.Sync
+    else
+      wnd_newprefab.HidePanel;
+  if (wnd_group <> nil) and wnd_group.Visible then
+    wnd_group.Sync;
+end;
+
+procedure TGtaEditor.axischanged;
+begin
+  showaxis := cb_axis.Checked;
+  AxisSpot.Follow := cb_axisfollow.Checked;
+  Gizmo.ShowPivot := AxisSpot.Follow;   // sin deslizarse, los ejes ya estan ahi
+  Gizmo.EndDrag;
+  Gizmo.Hot := ghNone;
+end;
+
+// Teclas 1 a 5: que hace arrastrar un objeto cuando no se ven los ejes.
+procedure TGtaEditor.setmousemode(mode: integer);
+const
+  NAMES: array[0..4] of string = ('move on the ground', 'move up and down', 'turn', 'tilt', 'automatic');
+begin
+  mouseauto := mode = 4;
+  if mouseauto then
+    mousemode := 0
+  else
+    mousemode := mode;
+  if showaxis then
+    ShowToast('Mouse modes need Toggle Axis off')
+  else
+    ShowToast('Mouse mode: ' + NAMES[mode]);
+end;
+
+function TGtaEditor.objectexists(ipl, item: integer): boolean;
+begin
+  Result := (city <> nil) and (ipl > 0) and (ipl <= high(city.IPL)) and (item >= 0) and
+    (item <= high(city.IPL[ipl].InstObjects)) and (city.IPL[ipl].InstObjects[item].deleted = False);
+end;
+
+// Los TXD en los que se buscan las texturas de un modelo. Hay que liberar la lista.
+function TGtaEditor.modeltextures(model: TComponent): TList;
+var
+  i: integer;
+  unit3d: TDFFUnit;
+begin
+  unit3d := model as TDFFUnit;
+  Result := TList.Create;
+  if unit3d.txdref <> -1 then
+    Result.Add((GtaObject.Components[unit3d.txdref] as TTxdUnit).texture);
+  Result.Add((GtaObject.Components[vehicletxd] as TTxdUnit).texture);
+  if city.globaltextures <> nil then
+    for i := 0 to city.globaltextures.Count - 1 do
+      Result.Add(TTxdUnit(city.globaltextures[i]).texture);
+end;
+
+procedure TGtaEditor.changeobjectid(ipl, item, id: integer);
+begin
+  if (city.IPL[ipl].InstObjects[item].added = False) or (city.IPL[ipl].InstObjects[item].id = id) then
+    exit;
+  if (id = SKIN_ID) or (IsRawPos(city.IPL[ipl].InstObjects[item]) and
+    not (city.IPL[ipl].InstObjects[item].rawcar and IsVehicleId(id))) then
+  begin
+    ShowToast('A raw position is not an object');
+    exit;
+  end;
+  if PrefabOf(ipl, item) > 0 then
+  begin
+    ShowToast('Unpack the prefab to change its objects');
+    exit;
+  end;
+  makeundogroup;
+  makeundo(ipl, item, 1, 'edited');
+  city.IPL[ipl].InstObjects[item].id := id;
+  city.IPL[ipl].InstObjects[item].LoadedModelIndex := -1; // se carga solo
+  makeundogroup;
+  if (ipl = selipl) and (item = selitem) then
+    refreshselectedobjectineditors;
+end;
+
+// Cambia todo lo seleccionado por otro objeto, en el mismo sitio y con el mismo giro.
+// Los creados conservan sus texturas. Los del mapa no admiten otro modelo: se borran
+// y se crea uno en su lugar.
+procedure TGtaEditor.swapselection(id: integer);
+var
+  i, ipl, item, first, count: integer;
+  mine, fromgame: TStringList;
+  objects: TCopiedObjects;
+begin
+  if PrefabPicked then
+  begin
+    ShowToast('Unpack the prefab to swap its objects');
+    exit;
+  end;
+  count    := 0;
+  mine     := TStringList.Create;
+  fromgame := TStringList.Create;
+  makeundogroup;
+  undohold := True;
+  try
+    for i := 0 to lb_selection.Items.Count - 1 do
+    begin
+      textparser.setworkspace(lb_selection.Items[i]);
+      ipl  := textparser.intindex(0);
+      item := textparser.intindex(1);
+      if objectexists(ipl, item) = False then
+        continue;
+      // una posicion guardada de vehiculo solo se cambia por otro vehiculo
+      if IsRawPos(city.IPL[ipl].InstObjects[item]) and
+        not (city.IPL[ipl].InstObjects[item].rawcar and IsVehicleId(id)) then
+        continue;
+      if city.IPL[ipl].InstObjects[item].id = id then
+      begin
+        mine.Add(lb_selection.Items[i]);   // ya lo es: solo sigue seleccionado
+        continue;
+      end;
+      Inc(count);
+      if city.IPL[ipl].InstObjects[item].added = False then
+      begin
+        fromgame.Add(lb_selection.Items[i]);
+        continue;
+      end;
+      makeundo(ipl, item, 1, 'edited');
+      city.IPL[ipl].InstObjects[item].id := id;
+      city.IPL[ipl].InstObjects[item].LoadedModelIndex := -1; // se carga solo
+      mine.Add(lb_selection.Items[i]);
+    end;
+
+    if count = 0 then
+    begin
+      if mine.Count > 0 then
+        ShowToast('It is already that object')
+      else
+        ShowToast('Select the objects to swap first');
+      exit;
+    end;
+
+    if fromgame.Count > 0 then
+    begin
+      lb_selection.Items.Assign(fromgame);
+      objects := copyselection;
+      for i := 0 to High(objects) do
+      begin
+        objects[i].id    := id;
+        objects[i].model := -1;
+      end;
+      deleteselection;
+      ipl   := high(city.IPL);
+      first := Length(city.IPL[ipl].InstObjects);
+      pasteobjects(objects, False);
+      for i := first to High(city.IPL[ipl].InstObjects) do
+        mine.Add(format('%d %d', [ipl, i]));
+    end;
+
+    lb_selection.Items.Assign(mine);
+    textparser.setworkspace(mine[mine.Count - 1]);
+    selipl  := textparser.intindex(0);
+    selitem := textparser.intindex(1);
+  finally
+    undohold := False;
+    makeundogroup;
+    fromgame.Free;
+    mine.Free;
+  end;
+
+  mapedited;
+  addrecent(id);
+  saveeditorinfo;
+  refreshselectedobjectineditors;
+  if count = 1 then
+    ShowToast('Swapped for ' + selectionname(1, id))
+  else
+    ShowToast(format('Swapped %d objects for %s', [count, selectionname(1, id)]));
+end;
+
+// Mueve (unidades) y gira sobre si mismos (grados) los objetos seleccionados; un prefab, entero.
+procedure TGtaEditor.nudgeselection(dx, dy, dz, turnx, turny, turnz: single);
+var
+  i, ipl, item, last: integer;
+  pose: TPose;
+begin
+  last := 0;
+  makeundogroup;
+  for i := 0 to lb_selection.Items.Count - 1 do
+  begin
+    textparser.setworkspace(lb_selection.Items[i]);
+    ipl  := textparser.intindex(0);
+    item := textparser.intindex(1);
+    if (objectexists(ipl, item) = False) or (city.IPL[ipl].InstObjects[item].added = False) then
+      continue;
+    makeundo(ipl, item, 1, 'edited');
+    with city.IPL[ipl].InstObjects[item] do
+    begin
+      Location[0] := Location[0] + dx;
+      Location[1] := Location[1] + dy;
+      Location[2] := Location[2] + dz;
+      if (PrefabOf(ipl, item) = 0) and ((turnx <> 0) or (turny <> 0) or (turnz <> 0)) then
+        SetGTARotation(clamp360(rux + turnx), clamp360(ruy + turny), clamp360(ruz + turnz));
+    end;
+  end;
+  // despues, cuando ya estan todas sus piezas en su sitio
+  if (turnx <> 0) or (turny <> 0) or (turnz <> 0) then
+    for i := 0 to lb_selection.Items.Count - 1 do
+    begin
+      textparser.setworkspace(lb_selection.Items[i]);
+      ipl  := textparser.intindex(0);
+      item := textparser.intindex(1);
+      if (objectexists(ipl, item) = False) or (PrefabOf(ipl, item) = last) then
+        continue;
+      last := PrefabOf(ipl, item);
+      if last = 0 then
+        continue;
+      pose := GetPose(last);
+      pose.rot[0] := clamp360(pose.rot[0] + turnx);
+      pose.rot[1] := clamp360(pose.rot[1] + turny);
+      pose.rot[2] := clamp360(pose.rot[2] + turnz);
+      SetPose(last, pose);
+    end;
+  makeundogroup;
+  if objectexists(selipl, selitem) then
+    updateeditorfromipl;
+end;
+
+// Gira lo seleccionado en horizontal, en grados; varios objetos, juntos alrededor de su
+// centro, que es el de los ejes.
+procedure TGtaEditor.turnselection(angle: integer);
+var
+  i, n, k, ipl, item: integer;
+  s, c: double;
+  center, rel: array[0..1] of double;
+  turned: array of TINST;
+begin
+  SetLength(turned, lb_selection.Items.Count);
+  n := 0;
+  center[0] := 0;
+  center[1] := 0;
+  makeundogroup;
+  for i := 0 to lb_selection.Items.Count - 1 do
+  begin
+    textparser.setworkspace(lb_selection.Items[i]);
+    ipl  := textparser.intindex(0);
+    item := textparser.intindex(1);
+    if (objectexists(ipl, item) = False) or (city.IPL[ipl].InstObjects[item].added = False) then
+      continue;
+    makeundo(ipl, item, 1, 'edited');
+    turned[n] := city.IPL[ipl].InstObjects[item];
+    for k := 0 to 1 do
+      center[k] := center[k] + turned[n].Location[k];
+    Inc(n);
+  end;
+
+  // exactos en los multiplos de 90: el grupo no se deforma
+  s := Round(Sin(DegToRad(angle)) * 1E9) / 1E9;
+  c := Round(Cos(DegToRad(angle)) * 1E9) / 1E9;
+  for i := 0 to n - 1 do
+    with turned[i] do
+    begin
+      if n > 1 then
+      begin
+        for k := 0 to 1 do
+          rel[k] := Location[k] - center[k] / n;
+        Location[0] := center[0] / n + rel[0] * c - rel[1] * s;
+        Location[1] := center[1] / n + rel[0] * s + rel[1] * c;
+      end;
+      SetGTARotation(rux, ruy, clamp360(ruz + angle));
+    end;
+  makeundogroup;
+  if objectexists(selipl, selitem) then
+    updateeditorfromipl;
+end;
+
+// Pone a 0 los tres angulos de cada objeto seleccionado, sin moverlo de su sitio. Un
+// prefab vuelve entero al giro con que se guardo.
+procedure TGtaEditor.resetrotation;
+var
+  i, ipl, item, mine, count, last: integer;
+  pose: TPose;
+begin
+  last  := 0;
+  mine  := 0;
+  count := 0;
+  makeundogroup;
+  for i := 0 to lb_selection.Items.Count - 1 do
+  begin
+    textparser.setworkspace(lb_selection.Items[i]);
+    ipl  := textparser.intindex(0);
+    item := textparser.intindex(1);
+    if (objectexists(ipl, item) = False) or (city.IPL[ipl].InstObjects[item].added = False) then
+      continue;
+    Inc(mine);
+    if PrefabOf(ipl, item) > 0 then
+    begin
+      if PrefabOf(ipl, item) = last then
+        continue;
+      last := PrefabOf(ipl, item);
+      pose := GetPose(last);
+      if (pose.rot[0] = 0) and (pose.rot[1] = 0) and (pose.rot[2] = 0) then
+        continue;
+      FillChar(pose.rot, SizeOf(pose.rot), 0);
+      SetPose(last, pose);
+      Inc(count);
+      continue;
+    end;
+    with city.IPL[ipl].InstObjects[item] do
+      if (rux <> 0) or (ruy <> 0) or (ruz <> 0) then
+      begin
+        makeundo(ipl, item, 1, 'edited');
+        SetGTARotation(0, 0, 0);
+        Inc(count);
+      end;
+  end;
+  makeundogroup;
+  if mine = 0 then
+    ShowToast('Only objects you placed can be turned')
+  else if count = 0 then
+    ShowToast('The rotation is already 0')
+  else
+    ShowToast('Rotation reset');
+  if objectexists(selipl, selitem) then
+    updateeditorfromipl;
+end;
+
+// Si el objeto activo es un vehiculo colocado en el mapa.
+function TGtaEditor.vehicleselected: boolean;
+begin
+  Result := objectexists(selipl, selitem) and city.IPL[selipl].InstObjects[selitem].added and
+    (city.IPL[selipl].InstObjects[selitem].id >= 400) and (city.IPL[selipl].InstObjects[selitem].id <= 611);
+end;
+
+// Pone un color (which: 1 primario, 2 secundario; -1 al azar) a los vehiculos
+// seleccionados.
+procedure TGtaEditor.setcarcolor(which, color: integer);
+var
+  i, ipl, item: integer;
+begin
+  makeundogroup;
+  for i := 0 to lb_selection.Items.Count - 1 do
+  begin
+    textparser.setworkspace(lb_selection.Items[i]);
+    ipl  := textparser.intindex(0);
+    item := textparser.intindex(1);
+    if objectexists(ipl, item) = False then
+      continue;
+    with city.IPL[ipl].InstObjects[item] do
+    begin
+      if (added = False) or (id < 400) or (id > 611) then
+        continue;
+      if ((which = 1) and (carcolor1 = color)) or ((which = 2) and (carcolor2 = color)) then
+        continue;
+      makeundo(ipl, item, 1, 'edited');
+      if which = 1 then
+        carcolor1 := color
+      else
+        carcolor2 := color;
+    end;
+  end;
+  makeundogroup;
+end;
+
+// Solo se ve un panel a la vez: cierra los demas. El menu se arregla solo con los suyos.
+procedure TGtaEditor.closepanels(keep: TObject);
+var
+  i: integer;
+begin
+  RawPlacer.Cancel;
+  if keep <> wnd_main then
+    wnd_main.HidePanel;   // antes que los suyos, para que los recuerde
+  for i := ControlCount - 1 downto 0 do
+    if (Controls[i] is TOverlayPanel) and (Controls[i] <> keep) and (Controls[i] <> wnd_start) and
+      (Controls[i] <> wnd_objtools) then  // ese se aparta solo
+      TOverlayPanel(Controls[i]).HidePanel;
+end;
+
+
+procedure TGtaEditor.mi_createmapClick(Sender: TObject);
+begin
+  leavemenu(newmap);
+end;
+
+procedure TGtaEditor.mi_loadmapClick(Sender: TObject);
+begin
+  leavemenu(choosemap);
+end;
+
+procedure TGtaEditor.mi_savemapClick(Sender: TObject);
+begin
+  if savemap then
+    ShowToast('Map saved');
+end;
+
+// Sin los datos del mapa, que van en la cabecera, primero los pide.
+procedure TGtaEditor.mi_exportmapClick(Sender: TObject);
+begin
+  if MapInfoEmpty = False then
+  begin
+    openexport;
+    exit;
+  end;
+  opensettings(True);
+  ShowToast('First, the settings of the map');
+end;
+
+procedure TGtaEditor.openexport;
+begin
+  if wnd_export = nil then
+    wnd_export := Twnd_export.Create(Self);
+  if inmenu = False then
+    closepanels(wnd_export);
+  wnd_export.Open;
+end;
+
+procedure TGtaEditor.mi_mapsettingsClick(Sender: TObject);
+begin
+  opensettings(False);
+end;
+
+procedure TGtaEditor.opensettings(exporting: boolean);
+begin
+  if wnd_mapinfo = nil then
+    wnd_mapinfo := Twnd_mapinfo.Create(Self);
+  if inmenu = False then
+    closepanels(wnd_mapinfo);
+  wnd_mapinfo.Open(exporting);
+end;
+
+procedure TGtaEditor.mi_importmapClick(Sender: TObject);
+begin
+  leavemenu(importmapfile);
+end;
+
+// ---- Mapas ----
+// Se guardan en la carpeta Maps del juego. Son lineas de codigo de SA-MP, asi que
+// "Import Map" tambien los lee; las primeras son comentarios con la camara y los
+// datos del mapa (u_mapinfo). Lo que se esta haciendo va aparte: ver u_session.
+
+// Ventana de inicio. Vuelve a salir si se cancela lo elegido.
+// Muestra el panel de inicio.
+procedure TGtaEditor.startup(Data: PtrInt);
+var
+  proceed: string;
+  first: boolean;   // la animacion, solo al abrir el programa
+begin
+  first := wnd_start = nil;
+  if wnd_start = nil then
+  begin
+    wnd_start := Twnd_start.Create(Self);
+    wnd_start.OnChoose := startchosen;
+  end;
+  proceed := lastmap;
+  if Session.Exists then
+    proceed := Session.MapFile;
+  proceed := ChangeFileExt(ExtractFileName(proceed), '');
+  if Session.Exists and (proceed = '') then
+    proceed := 'New map';
+  starting := True;
+  showcorners;
+  wnd_start.Open(proceed, Session.Unsaved, maploaded, first);
+end;
+
+// Una imagen de la animacion del panel de inicio.
+procedure TGtaEditor.playintro;
+var
+  more: boolean;
+begin
+  more := wnd_start.Step;
+  SwapBuffers(DC);
+  if more then
+    Sleep(1)   // sin sincronia vertical ocuparia todo el procesador
+  else
+    wnd_start.EndPlay;
+end;
+
+// La termina ya, si no ha acabado.
+procedure TGtaEditor.skipintro;
+begin
+  if Intro.Running = False then
+    exit;
+  Intro.Skip;
+  playintro;
+end;
+
+procedure TGtaEditor.startchosen(Sender: TObject);
+begin
+  Application.QueueAsyncCall(runstart, 0); // cuando acabe el clic: cargar tarda
+end;
+
+// Lo elegido en el panel de inicio; si no se termina, vuelve a salir.
+procedure TGtaEditor.runstart(Data: PtrInt);
+var
+  done: boolean;
+begin
+  done := False;
+  try
+    case wnd_start.Action of
+      saContinue: done := continuemap;
+      saLoad:     done := choosemap;
+      saNew:      done := newmap;
+      saImport:   done := importmapfile;
+    end;
+  finally
+    if done or gamemissing then
+    begin
+      starting := False;
+      showcorners;
+    end
+    else
+      startup(0);   // tambien si ha fallado: si no, no quedaria nada que pulsar
+  end;
+end;
+
+// "Menu" y el icono de la camara no salen hasta que hay un mapa.
+procedure TGtaEditor.showcorners;
+begin
+  if btn_menu.Visible = starting then
+    btn_menu.Visible := not starting;
+  if cameraicon.Visible = (starting or inmenu) then
+    cameraicon.Visible := not (starting or inmenu);
+end;
+
+// Las opciones del editor antes de cargar nada, por si alguna impide abrir los mapas.
+procedure TGtaEditor.startoptions;
+begin
+  if inmenu then
+  begin
+    wnd_main.HidePanel;
+    exit;
+  end;
+  if (wnd_start = nil) or (wnd_start.Visible = False) then
+    exit;
+  wnd_start.HidePanel;
+  wnd_main.OpenAtStart;
+end;
+
+procedure TGtaEditor.startoptionsdone;
+begin
+  wnd_start.Reopen;
+end;
+
+// Archivo del ultimo mapa, o '' si ya no existe.
+function TGtaEditor.lastmap: string;
+var
+  reg: TRegistry;
+begin
+  Result := '';
+  reg    := TRegistry.Create;
+  try
+    reg.RootKey := HKEY_CURRENT_USER;
+    if reg.OpenKey(editor_regkey, False) and reg.ValueExists('last_map') then
+      Result := reg.ReadString('last_map');
+  finally
+    reg.Free;
+  end;
+  if FileExists(Result) = False then
+    Result := '';
+end;
+
+// Carga el juego si aun no lo esta. False si no se puede.
+function TGtaEditor.ensureworld: boolean;
+begin
+  if (maploaded = False) and (worldloading = False) then
+  begin
+    worldloading := True;
+    try
+      loadworld;
+    finally
+      worldloading := False;
+    end;
+  end;
+  Result := maploaded;
+end;
+
+function TGtaEditor.mapsfolder: string;
+begin
+  Result := working_gta_dir + '\Maps';
+end;
+
+// El mapa abierto, como lineas de codigo. Los edificios borrados van primero:
+// al leerlos, RemoveBuildingForPlayer tambien quitaria objetos ya creados.
+// Ultimo parametro de CreateObject; se omite si es la distancia normal (0).
+function drawdistancetext(distance: single): string;
+begin
+  Result := '';
+  if distance > 0 then
+    Result := format(', %0.2f', [distance]);
+end;
+
+function TGtaEditor.maptext: string;
+var
+  L, i: integer;
+  list, objects, positions: TStringList;
+begin
+  positions := TStringList.Create;
+  list    := TStringList.Create;
+  objects := TStringList.Create;
+  try
+    for L := 0 to high(city.IPL) do
+      for i := 0 to high(city.IPL[L].InstObjects) do
+        with city.IPL[L].InstObjects[i] do
+          if deleted and not added then
+            list.Add(format('RemoveBuildingForPlayer(playerid, %d, %0.4f, %0.4f, %0.4f, 0.25);', [id, Location[0], Location[1], Location[2]]))
+          else if IsRawPos(city.IPL[L].InstObjects[i]) and not deleted then
+            positions.Add(TrimRight(RAW_PREFIX + Trim(RawPosText(city.IPL[L].InstObjects[i], 5) + ' ' + PrefabTag(city.IPL[L].InstObjects[i])) + ' ' + GroupTag(city.IPL[L].InstObjects[i])))
+          else if added and not deleted then
+          begin
+            if (id >= 400) and (id <= 611) then
+              objects.Add(format('CreateVehicle(%d, %0.5f, %0.5f, %0.5f, %0.5f, %d, %d, 100);', [id, Location[0], Location[1], Location[2], ruz, carcolor1, carcolor2]))
+            else
+              objects.Add(format('CreateObject(%d, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f%s);', [id, Location[0], Location[1], Location[2], rux, ruy, ruz, drawdistancetext(draw_distance)]));
+            AddObjectCode(objects, city.IPL[L].InstObjects[i], False, True);
+          end;
+    Result := MapInfoText + GroupLines + positions.Text + list.Text + objects.Text;
+  finally
+    positions.Free;
+    list.Free;
+    objects.Free;
+  end;
+end;
+
+function CameraLine: string;
+begin
+  Result := format('// camera %0.3f %0.3f %0.3f %0.3f %0.3f %0.3f', [Camera.Position[0], Camera.Position[1], Camera.Position[2],
+    Camera.View[0], Camera.View[1], Camera.View[2]]);
+end;
+
+procedure TGtaEditor.readcamera(lines: TStrings);
+var
+  k: integer;
+begin
+  if (lines.Count = 0) or (pos('// camera ', lines[0]) <> 1) then
+    exit;
+  textparser.setworkspace(copy(lines[0], 11, 200));
+  for k := 0 to 2 do
+  begin
+    Camera.Position[k] := textparser.fltindex(k);
+    Camera.View[k]     := textparser.fltindex(k + 3);
+  end;
+end;
+
+procedure TGtaEditor.setcurrentmap(const filename: string);
+begin
+  currentmap := filename;
+  Caption    := APP_NAME;
+  if filename <> '' then
+    Caption := Caption + ' - ' + ChangeFileExt(ExtractFileName(filename), '');
+end;
+
+// Guarda el mapa; pregunta el nombre si aun no tiene. False si no se ha guardado.
+function TGtaEditor.savemap: boolean;
+var
+  dialog: TSaveDialog;
+  list: TStringList;
+  reg: TRegistry;
+  name, text, fault: string;
+begin
+  Result := False;
+  name   := currentmap;
+  if name = '' then
+  begin
+    ForceDirectories(mapsfolder);
+    dialog := TSaveDialog.Create(nil);
+    try
+      dialog.Title      := 'Save Map';
+      dialog.InitialDir := mapsfolder;
+      dialog.Filter     := 'Maps (*.map)|*.map';
+      dialog.DefaultExt := 'map';
+      dialog.Options    := dialog.Options + [ofOverwritePrompt, ofNoChangeDir, ofPathMustExist];
+      if dialog.Execute = False then
+        exit;
+      name := dialog.FileName;
+    finally
+      dialog.Free;
+    end;
+  end;
+
+  text := maptext;
+  list := TStringList.Create;
+  try
+    try
+      ForceDirectories(ExtractFileDir(name));
+      list.Text := CameraLine + LineEnding + text;
+      WriteWhole(name, list);
+    except
+      on e: Exception do
+      begin
+        MessageDlg('The map could not be saved.' + LineEnding + e.Message, mtError, [mbOK], 0);
+        exit;
+      end;
+    end;
+  finally
+    list.Free;
+  end;
+  setcurrentmap(name);
+  savedmap := text;
+  Session.Write(fault);   // y vuelve a empezar la cuenta
+
+  reg := TRegistry.Create;
+  try
+    reg.RootKey := HKEY_CURRENT_USER;
+    if reg.OpenKey(editor_regkey, True) then
+      reg.WriteString('last_map', name);
+  finally
+    reg.Free;
+  end;
+  Result := True;
+end;
+
+// Sigue con el proyecto en marcha, o abre el ultimo mapa si no hay ninguno.
+function TGtaEditor.continuemap: boolean;
+var
+  list: TStringList;
+  name, fault: string;
+  unsaved: boolean;
+begin
+  Result := False;
+  if Session.Exists = False then
+    exit(openmap(lastmap));
+  if ensureworld = False then
+    exit;
+  list := TStringList.Create;
+  try
+    try
+      Session.Load(list, name, unsaved);
+    except
+      on e: Exception do
+      begin
+        MessageDlg('The project could not be opened.' + LineEnding + e.Message, mtError, [mbOK], 0);
+        exit;
+      end;
+    end;
+    clearmap;
+    importlines(list);
+    ReadMapInfo(list);
+    readcamera(list);
+    mapedited;
+    setcurrentmap(name);
+    savedmap := '';
+    if unsaved = False then
+      savedmap := maptext
+    else if (name <> '') and FileExists(name) then
+      try   // para saber si se vuelve a dejar como estaba guardado
+        list.LoadFromFile(name);
+        if (list.Count > 0) and (pos('// camera ', list[0]) = 1) then
+          list.Delete(0);
+        savedmap := list.Text;
+      except
+        on EStreamError do ;
+      end;
+  finally
+    list.Free;
+  end;
+  Session.Discard;
+  Session.Write(fault);
+  ShowToast('Welcome back');
+  Result := True;
+end;
+
+// Importar anade al mapa abierto; si no hay ninguno, empieza uno. False si se cancela.
+function TGtaEditor.readytoimport: boolean;
+begin
+  Result := mapopen;
+  if Result then
+    exit;
+  Result := canleavemap;
+  if Result and mapopen then
+    clearmap;    // se ha abierto el proyecto de antes solo para guardarlo
+end;
+
+// Antes de cambiar de mapa, cuando el proyecto en marcha deja su sitio a otro: ofrece
+// guardar los cambios. False si se cancela.
+function TGtaEditor.canleavemap: boolean;
+var
+  answer: integer;
+  mine: boolean;
+begin
+  Result := True;
+  if (maploaded = False) then
+    exit;
+  mine := mapopen;     // si no, puede haber uno en el disco que no se llego a abrir
+  if mine then
+  begin
+    if maptext = savedmap then
+      exit;
+  end
+  else if (Session.Foreign = False) or (Session.Unsaved = False) then
+    exit;
+
+  answer := MessageDlg('Your project has changes that are not saved in a map.' + LineEnding + 'Do you want to save them?', mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+  if answer = mrYes then
+    Result := (mine or continuemap) and savemap
+  else if answer = mrNo then
+    Session.Discard
+  else
+    Result := False;
+end;
+
+// filename va por valor: puede ser currentmap, que clearmap vacia.
+function TGtaEditor.openmap(filename: string): boolean;
+var
+  list: TStringList;
+  fault: string;
+  reg: TRegistry;
+begin
+  Result := False;
+  if ensureworld = False then
+    exit;
+  if canleavemap = False then
+    exit;
+  list := TStringList.Create;
+  try
+    try
+      list.LoadFromFile(filename);
+    except
+      on e: Exception do
+      begin
+        MessageDlg('The map could not be opened.' + LineEnding + e.Message, mtError, [mbOK], 0);
+        exit;
+      end;
+    end;
+
+    clearmap;
+    importlines(list);
+    ReadMapInfo(list);
+    readcamera(list);
+  finally
+    list.Free;
+  end;
+  mapedited;
+  setcurrentmap(filename);
+  savedmap := maptext;
+  Session.Discard;
+  Session.Write(fault);
+
+  reg := TRegistry.Create;
+  try
+    reg.RootKey := HKEY_CURRENT_USER;
+    if reg.OpenKey(editor_regkey, True) then
+      reg.WriteString('last_map', filename);
+  finally
+    reg.Free;
+  end;
+  ShowToast('Opened ' + ChangeFileExt(ExtractFileName(filename), ''));
+  Result := True;
+end;
+
+function TGtaEditor.choosemap: boolean;
+var
+  dialog: TOpenDialog;
+begin
+  dialog := TOpenDialog.Create(nil);
+  try
+    dialog.Title := 'Load Map';
+    if DirectoryExists(mapsfolder) then
+      dialog.InitialDir := mapsfolder;
+    dialog.Filter  := 'Maps (*.map)|*.map';
+    dialog.Options := dialog.Options + [ofFileMustExist, ofNoChangeDir];
+    Result := dialog.Execute and openmap(dialog.FileName);
+  finally
+    dialog.Free;
+  end;
+end;
+
+function TGtaEditor.newmap: boolean;
+var
+  wnd: Twnd_newmap;
+  k: integer;
+  fault: string;
+begin
+  Result := False;
+  // antes de elegir el nombre: el del proyecto puede no existir aun como archivo
+  if (ensureworld = False) or (canleavemap = False) then
+    exit;
+  wnd := Twnd_newmap.CreateNew(Self);
+  try
+    wnd.Prepare(mapsfolder);
+    if wnd.Execute = False then
+      exit;
+    clearmap;
+    mapedited;
+    setcurrentmap(wnd.FileName);
+    if wnd.Interior then
+    begin
+      Camera.Position[0] := wnd.MapX;
+      Camera.Position[1] := wnd.MapY;
+      Camera.Position[2] := 1000;
+      for k := 0 to 2 do
+        Camera.View[k] := Camera.Position[k] + 10 * Ord(k = 1);
+    end
+    else
+      lookat(wnd.MapX, wnd.MapY, groundheight(wnd.MapX, wnd.MapY), 60);
+  finally
+    wnd.Free;
+  end;
+  savedmap := maptext;
+  Session.Discard;
+  Session.Write(fault);
+  ShowToast('Map created');
+  Result := True;
+end;
+
+function TGtaEditor.importmapfile: boolean;
+var
+  list: TStringList;
+  first, i: integer;
+begin
+  Result := False;
   if OpenDialog1.Execute = False then
-	exit;
+    exit;
+  if ensureworld = False then
+    exit;
+  if readytoimport = False then
+    exit;
+  first := length(city.IPL[high(city.IPL)].InstObjects);
+  list  := TStringList.Create;
+  try
+    try
+      list.LoadFromFile(OpenDialog1.FileName);
+    except
+      on e: Exception do
+      begin
+        MessageDlg('The file could not be opened.' + LineEnding + e.Message, mtError, [mbOK], 0);
+        exit;
+      end;
+    end;
+    i := importlines(list);
+    if MapInfoEmpty then
+      ReadMapInfo(list);
+  finally
+    list.Free;
+  end;
+  if i = 0 then
+  begin
+    MessageDlg('No objects were found to import.', mtInformation, [mbOK], 0);
+    exit;
+  end;
+  ShowToast(format('%d objects imported', [i]));
+  Result := True;
 
-  readwriter.Lines.loadfromfile(OpenDialog1.filename);
-
-  importreadwriter();
-
+  lookatnew(first);
 end;
 
-procedure TGtaEditor.btn_clearClick(Sender: TObject);
+// Lleva la camara a los objetos creados a partir de first. Si estan repartidos en
+// varias zonas, a la que tiene mas, para no acabar en medio de la nada.
+procedure TGtaEditor.lookatnew(first: integer);
+const
+  ZONE = 150;     // radio de una zona
+var
+  i, j, k, n, best, bestcount: integer;
+  center: array[0..2] of double;
+  size: single;
+begin
+  with city.IPL[high(city.IPL)] do
+  begin
+    best      := -1;
+    bestcount := 0;
+    for i := first to high(InstObjects) do
+    begin
+      n := 0;
+      for j := first to high(InstObjects) do
+        if geometry.VectorDistance(InstObjects[i].Location, InstObjects[j].Location) < ZONE then
+          n := n + 1;
+      if n > bestcount then
+      begin
+        best      := i;
+        bestcount := n;
+      end;
+    end;
+    if best < 0 then
+      exit;   // solo borraba objetos del mapa
+
+    for k := 0 to 2 do
+      center[k] := 0;
+    size := 0;
+    for i := first to high(InstObjects) do
+    begin
+      if geometry.VectorDistance(InstObjects[i].Location, InstObjects[best].Location) >= ZONE then
+        continue;
+      for k := 0 to 2 do
+        center[k] := center[k] + InstObjects[i].Location[k] / bestcount;
+      size := size + geometry.VectorDistance(InstObjects[i].Location, InstObjects[best].Location) / bestcount;
+    end;
+  end;
+  // mas lejos cuanto mas ocupa
+  size := size * 1.5;
+  if size < 25 then
+    size := 25;
+  if size > 120 then
+    size := 120;
+  lookat(center[0], center[1], center[2], size);
+end;
+
+// Pone la camara mirando a un punto desde arriba, al sur, a esa distancia.
+procedure TGtaEditor.lookat(x, y, z, distance: single);
+begin
+  Camera.Position[0] := x;
+  Camera.Position[1] := y - distance * 0.8;
+  Camera.Position[2] := z + distance * 0.6;
+  Camera.View[0]     := x;
+  Camera.View[1]     := y - distance * 0.8 + 8;
+  Camera.View[2]     := z + distance * 0.6 - 6;
+end;
+
+// Altura aproximada del terreno: la mediana de los objetos originales mas
+// cercanos. Sin objetos cerca es el mar, a altura 0.
+function TGtaEditor.groundheight(x, y: single): single;
+const
+  NEAREST = 9;
+var
+  L, i, n, k: integer;
+  d, t: single;
+  dist, height: array[0..NEAREST] of single;
+begin
+  n := 0;
+  for L := 0 to high(city.IPL) do
+    for i := 0 to high(city.IPL[L].InstObjects) do
+      with city.IPL[L].InstObjects[i] do
+      begin
+        if added or lodobject or (int_id <> 0) or (Location[2] > 600) then
+          continue;
+        d := sqr(Location[0] - x) + sqr(Location[1] - y);
+        if (d > 200 * 200) or ((n = NEAREST) and (d >= dist[n - 1])) then
+          continue;
+        k := n;
+        while (k > 0) and (dist[k - 1] > d) do
+        begin
+          dist[k]   := dist[k - 1];
+          height[k] := height[k - 1];
+          k := k - 1;
+        end;
+        dist[k]   := d;
+        height[k] := Location[2];
+        if n < NEAREST then
+          n := n + 1;
+      end;
+
+  Result := 0;
+  if n = 0 then
+    exit;
+  for i := 1 to n - 1 do
+    for k := i downto 1 do
+      if height[k] < height[k - 1] then
+      begin
+        t             := height[k];
+        height[k]     := height[k - 1];
+        height[k - 1] := t;
+      end;
+  Result := height[n div 2];
+end;
+
+procedure TGtaEditor.mi_deletemapClick(Sender: TObject);
+begin
+  if MessageDlg('Delete the current map? This cannot be undone.' + LineEnding + 'If it was saved, its file is kept.', mtConfirmation, [mbYes, mbNo], 0, mbNo) <> mrYes then
+    exit;
+  clearmap;
+  Session.Delete;
+  // eran de ese mapa
+  if wnd_mapinfo <> nil then
+    wnd_mapinfo.HidePanel;
+  if wnd_export <> nil then
+    wnd_export.HidePanel;
+  wnd_showcode.HidePanel;
+  ShowToast('Map deleted');
+end;
+
+// Quita todos los objetos creados y recupera los originales borrados.
+procedure TGtaEditor.clearmap;
 var
   i, l: integer;
 begin
-
-  if MessageDlg('Do you really want your work so far cleared?', mtConfirmation, [mbYes, mbNo], 0) = mrno then exit;
-
+  mapopen := False;
+  RawPlacer.Cancel;
+  ClearMapInfo;
+  ClearGroups;
+  ClearPlaced;
+  for i := 0 to High(copied) do
+    copied[i].group := 0;   // era de los de este mapa
+  setcurrentmap('');
+  savedmap := '';
+  leftheld := False;
+  sweeping := False;
+  selipl  := 0;
+  selitem := 0;
+  lb_selection.items.clear;
   undostack.clear;
+  redostates.Clear;
+  redosteps.Clear;
 
   for L := 0 to high(city.IPL) do
   begin
@@ -3920,31 +5557,24 @@ begin
 
 end;
 
-procedure TGtaEditor.btn_aboutClick(Sender: TObject);
-begin
-  wnd_about.showmodal;
-end;
-
 procedure TGtaEditor.FormCloseQuery(Sender: TObject; var CanClose: boolean);
 var
-  processHandle: longword;
-  i: integer;
+  fault: string;
 begin
-
-  saveeditorinfo();
-
-  processHandle := OpenProcess(PROCESS_TERMINATE or PROCESS_QUERY_INFORMATION, False, processHandle);
-  TerminateProcess(processHandle, 0);
-
-  KillTask(extractfilename(application.exename));
-
-  ShowMessage('bookmarks and views are saved! now please kill the program using task manager (this is beta, it fails to close properly unless you kill it).');
-  canclose := False;
+  // El original mataba su propio proceso, y ademas llamaba a TerminateProcess con
+  // un identificador sin inicializar, que podia cerrar cualquier otro programa.
+  // El proyecto se queda como esta para seguir otro dia. Solo pregunta si no ha podido
+  // guardarlo.
+  CanClose := (worldloading = False) and ((hasopenmap = False) or Session.Write(fault) or canleavemap);
+  if CanClose then
+    saveeditorinfo();
 end;
 
-procedure TGtaEditor.Copy1Click(Sender: TObject);
+// Un clic en la posicion o en la rotacion la copia.
+procedure TGtaEditor.coordsMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
 begin
-  clipboard.AsText := label_exstatus.Caption;
+  clipboard.AsText := TOverlayText(Sender).Text;
+  ShowToast('Copied ' + TOverlayText(Sender).Text);
 end;
 
 procedure TGtaEditor.GlPanelMouseMove(Sender: TObject; Shift: TShiftState; X, Y: integer);
@@ -3976,8 +5606,7 @@ begin
     exit;
   end;
 
-  // normal world mode
-  performmousemoving(X, Y);
+  // El arrastre de objetos lo atiende dragobject, una vez por imagen.
 
 {
   newPos:= MouseWorldPos(x, y);
@@ -4016,12 +5645,8 @@ var
   avail2render: integer;
 begin
 
-{$I-}
-  try
-    mkdir(working_gta_dir + '\PrefabPics\');
-  except
-  end;
-{$I+}
+  // Con mkdir y $I- quedaba un error pendiente que saltaba al guardar la imagen.
+  ForceDirectories(working_gta_dir + '\PrefabPics');
 
   prefabrenderid := IntToStr(strtointdef(prefabrenderid, 300));
 
@@ -4146,7 +5771,9 @@ begin
       end;
     end;
 
+    AlphaAbove(AlphaLimit(fobj.ID));
     (GtaObject.Components[rendermodel(fobj.ID)] as TDFFUnit).model.glDraw(textures, False, 0, nightmode, false);
+    textures.Free;
 
     SwapBuffers(DC);
 
@@ -4177,29 +5804,10 @@ begin
 
 end;
 
-procedure TGtaEditor.btn_renobjClick(Sender: TObject);
-var
-  split2: integer;
-  prompt: string;
-begin
-  if pflistfiltered.ItemIndex = -1 then
-    exit;
-
-  split2 := pos('%', newprefabs.Items[StrToInt(pflistfiltered.items[pflistfiltered.ItemIndex])]);
-
-  prompt := copy(newprefabs.Items[StrToInt(pflistfiltered.items[pflistfiltered.ItemIndex])], 0, split2 - 1);
-
-  if InputQuery('Rename camera view', 'New name', prompt) = True then
-  begin
-    newprefabs.Items[StrToInt(pflistfiltered.items[pflistfiltered.ItemIndex])] := prompt + copy(newprefabs.Items[StrToInt(pflistfiltered.items[pflistfiltered.ItemIndex])], split2, 500);
-  end;
-
-  ObjFilterChange(ObjFilter);
-  saveeditorinfo();
-end;
-
 procedure TGtaEditor.GlPanelClick(Sender: TObject);
 begin
+  if inmenu or starting then
+    exit;   // el teclado sigue siendo del menu
   GlPanel.SetFocus;
   ActiveControl := GlPanel;
 end;
@@ -4208,8 +5816,27 @@ procedure TGtaEditor.GlPanelMouseUp(Sender: TObject; Button: TMouseButton; Shift
 var
   nkey: word;
 begin
+  if button in [mbExtra1, mbExtra2] then
+    exit;
 
-	makeundogroup();
+  if button <> mbRight then
+  begin
+    dragobject; // lo movido desde la ultima imagen
+    clickmoved := Gizmo.Dragging and axissaved;
+    Gizmo.EndDrag;
+    if button = mbLeft then
+      endsweep;
+    if (button = mbLeft) and (clickrepeat <> ckNone) and (clickmoved = False) and
+      (Abs(X - clickpos.x) <= CLICK_SLACK) and (Abs(Y - clickpos.y) <= CLICK_SLACK) then
+      if clickrepeat = ckGroup then
+        pickgroup(pickobject(X, Y))
+      else
+        cycleselection(X, Y);
+    clickrepeat := ckNone;
+  end;
+  if panelpending then
+    updateeditorfromipl;
+  makeundogroup();
 
   if cursorseen = False then
   begin
@@ -4219,6 +5846,8 @@ begin
 
 
   GlPanel.Cursor := crDefault;
+  if button <> mbRight then
+    axiscursor;
 
   if pnl_addide.Visible = True then
   begin
@@ -4236,11 +5865,6 @@ begin
   mousecontrol := False;
 end;
 
-procedure TGtaEditor.Cloneobject1Click(Sender: TObject);
-begin
-  CloneSelection(True);
-end;
-
 
 procedure TGtaEditor.btn_iplClick(Sender: TObject);
 var
@@ -4253,7 +5877,7 @@ begin
 
   readwriter.Lines.Clear;
 
-  readwriter.Lines.add('# IPL generated with Sa-mp map editor');
+  readwriter.Lines.add('# IPL generated with ' + APP_NAME);
   readwriter.Lines.add('inst');
 
   for L := 0 to high(city.IPL) do
@@ -4267,7 +5891,7 @@ begin
         //        if (id = 1775) or (id = 1776) or (id = 955) or (id = 956) or (id = 1209) or (id = 1302) or (id = 1206) then
         //        begin
 
-        if (deleted = False) and (added = True) then
+        if (deleted = False) and (added = True) and (id <> SKIN_ID) and (rawcar = False) then
         begin
 
           readwriter.Lines.add(format('%d, %s, %d, %f, %f, %f, %f, %f, %f, %f, -1 ',
@@ -4597,6 +6221,8 @@ var
   lp: Tpoint;
 begin
 
+  // En Lazarus MousePos no viene en coordenadas de pantalla, como en Delphi.
+  MousePos := Mouse.CursorPos;
   lp := GlPanel.ScreenToClient(MousePos);
 
   if lp.x < 0 then
@@ -4609,6 +6235,18 @@ begin
     exit;
 
   Handled := True;
+  if inmenu then
+  begin
+    wnd_main.Scroll(WheelDelta);
+    exit;
+  end;
+
+  if (panelat(lp.x, lp.y) = False) and ScrollGroups(lp.x, WheelDelta) then
+    exit;
+
+  // Sobre un panel la rueda es para sus listas, no para la camara.
+  if overlayat(lp.x, lp.y) then
+    exit;
 
   if pnl_addide.Visible = True then
   begin
@@ -4619,13 +6257,16 @@ begin
     exit;
   end;
 
-  Camera.MoveCamera(WheelDelta * 0.1);
+  FreeCamera.Glide(WheelDelta * 0.1);
 end;
 
 procedure TGtaEditor.FormKeyPress(Sender: TObject; var Key: char);
-var
-  speed: single;
 begin
+  if (Key = #27) and escused then // ya cerro un panel: no quita la seleccion
+  begin
+    Key := #0;
+    exit;
+  end;
 
   GetKeyboardState(keys);
 
@@ -4636,61 +6277,8 @@ begin
 		lb_selection.items.clear;
   end;
 
-  if keys[vk_control] > 13 then
-    speed := 100000 / (ElapsedTime / 4)
-  else
-    speed := 100000 / (ElapsedTime * 4);
-
-	if ((keys[vk_control] > 13) and (keys[Ord('Z')] > 13)) and (ActiveControl = GlPanel) then
-	begin
-		btn_undoClick(btn_undo);
-	end;
-
-	if ((keys[vk_control] > 13) and (keys[Ord('C')] > 13)) and (ActiveControl = GlPanel) then
-	begin
-		Cloneobject1Click(cloneobj);
-	end;
-
-  if ((keys[vk_shift] > 13) or (keys[VK_RBUTTON] > 13)) then
-  begin
-    if (keys[87] > 13) then
-    begin
-      Camera.MoveCamera(speed * mousemovemodifier);
-      a2macc();
-    end;
-    if (keys[83] > 13) then
-    begin
-      Camera.MoveCamera(-speed * mousemovemodifier);
-      a2macc();
-    end;
-    if (keys[68] > 13) then
-	begin
-      Camera.StrafeCamera(speed * mousemovemodifier);
-      a2macc();
-    end;
-    if (keys[65] > 13) then
-    begin
-      Camera.StrafeCamera(-speed * mousemovemodifier);
-      a2macc();
-    end;
-
-    // up/down Q+E
-    if (keys[81] > 13) then
-    begin // q
-      Camera.Position[2] := (Camera.Position[2] + speed) * mousemovemodifier;
-      Camera.View[2]     := (Camera.View[2] + speed) * mousemovemodifier;
-      a2macc();
-    end;
-    if (keys[69] > 13) then
-    begin // e
-      Camera.Position[2] := (Camera.Position[2] - speed) * mousemovemodifier;
-      Camera.View[2]     := (Camera.View[2] - speed) * mousemovemodifier;
-      a2macc();
-    end;
-
-  end;
-
-  if key = #13 then
+  // en los cuadros de una linea, Enter solo haria sonar un aviso
+  if (key = #13) and not (ActiveControl is TCustomMemo) then
     key := #0;
 
 end;
@@ -4738,10 +6326,7 @@ begin
         Location[1] := textparser.fltindex(4);
         Location[2] := textparser.fltindex(5);
 
-        rx := textparser.fltindex(6);
-        ry := textparser.fltindex(7);
-        rz := textparser.fltindex(8);
-        rw := textparser.fltindex(9);
+        SetQuaternion(textparser.fltindex(6), textparser.fltindex(7), textparser.fltindex(8), textparser.fltindex(9));
 
         lod := -1;
 
@@ -4779,33 +6364,6 @@ begin
     strtofloat(i_roty.Text),
     strtofloat(i_rotz.Text));
 }
-end;
-
-procedure TGtaEditor.btn_camerahereClick(Sender: TObject);
-begin
-  textparser.setworkspace(Edit4.Text);
-
-  Camera.Position[0] := textparser.fltindex(0) - 0.54;
-  Camera.Position[1] := textparser.fltindex(1) - 0.84;
-  Camera.Position[2] := textparser.fltindex(2) + 0.82;
-{
--1178.83 -1947.00 291.81
--1179.37 -1947.84 290.99
-0.00 0.00 1.00
-}
-  Camera.View[0]     := textparser.fltindex(0);
-  Camera.View[1]     := textparser.fltindex(1);
-  Camera.View[2]     := textparser.fltindex(2);
-end;
-
-procedure TGtaEditor.btn_previousideClick(Sender: TObject);
-begin
-  inp_ide.Text := IntToStr(StrToInt(inp_ide.Text) - 1);
-end;
-
-procedure TGtaEditor.btn_nextideClick(Sender: TObject);
-begin
-  inp_ide.Text := IntToStr(StrToInt(inp_ide.Text) + 1);
 end;
 
 function gtarot2matrix3x3(x, y, z: single): TMatrix3f;
@@ -4907,25 +6465,29 @@ var
   quatZ: single;
   quatW: single;
   tmp: TMatrix3f;
+  retextured: boolean;
+  code, cars: TStringList;
 begin
+  retextured := False;
 
-  wnd_showcode.readwriter.Lines.Clear;
-  wnd_showcode.lin_cars.Lines.Clear;
+  // Aparte: el cuadro de texto se rehace con cada linea que se le anade.
+  code := TStringList.Create;
+  cars := TStringList.Create;
   DecimalSeparator := '.';
 
   ftext := 'CreateObject(%d, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f);';
 
-  if wnd_showcode.CheckBox1.Checked = True then
+  if wnd_showcode.Format_ = cfRaw then
     ftext := '%d, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f;';
 
-  if wnd_showcode.RadioButton2.Checked = True then
+  if wnd_showcode.Format_ = cfIpl then
     ftext := '%d, %s, 0, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f, %.05f, -1';
 
-  if wnd_showcode.CDO.Checked = True then
+  if wnd_showcode.Format_ = cfDynamic then
     ftext := 'CreateDynamicObject(%d, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f);';
 
   // #1: calculate center of objects, #2: use that as relative coords for stuff.
-  if wnd_showcode.CheckBox2.Checked = True then
+  if wnd_showcode.Centered then
   begin
     center     := calculatecenterofmapping;
     realcenter := center[0];
@@ -4944,17 +6506,25 @@ begin
       with city.IPL[L].InstObjects[i] do
       begin
 
-        if (deleted = False) and (added = True) then
+        if IsRawPos(city.IPL[L].InstObjects[i]) then
+        begin
+          if (deleted = False) and (wnd_showcode.Format_ in [cfObject, cfDynamic]) then
+            code.Add(RAW_PREFIX + RawPosText(city.IPL[L].InstObjects[i], 4));
+        end
+        else if (deleted = False) and (added = True) then
         begin
 
           if (id <= 611) and (id >= 400) then
-            wnd_showcode.lin_cars.Lines.add(format('CreateVehicle(%d, %0.4f, %0.4f, %0.4f, %0.4f, %d, %d, %d);', [id, Location[0], Location[1], Location[2], ruz, -1, -1, 100]))
+          begin
+            cars.add(format('CreateVehicle(%d, %0.4f, %0.4f, %0.4f, %0.4f, %d, %d, %d);', [id, Location[0], Location[1], Location[2], ruz, carcolor1, carcolor2, 100]));
+            AddObjectCode(cars, city.IPL[L].InstObjects[i], False, False, True);
+          end
           else
           begin
 
-            if wnd_showcode.CheckBox2.Checked = True then
+            if wnd_showcode.Centered then
             begin
-              if wnd_showcode.RadioButton2.Checked = True then
+              if wnd_showcode.Format_ = cfIpl then
               begin
                 tmp := gtarot2matrix3x3(Math.degtorad(rux), Math.degtorad(ruy), Math.degtorad(ruz));
                 matrix3f2quaternion(tmp, quatX, quatY, quatZ, quatW);
@@ -4962,19 +6532,22 @@ begin
                 obj := findIDE(id, False);
                 if obj = nil then
 		            begin
-                  wnd_showcode.readwriter.Lines.add(format(ftext, [id, 'null', Location[0] - realcenter[0], Location[1] - realcenter[1], Location[2] - realcenter[2], quatX, quatY, quatZ, quatW]));
+                  code.Add(format(ftext, [id, 'null', Location[0] - realcenter[0], Location[1] - realcenter[1], Location[2] - realcenter[2], quatX, quatY, quatZ, quatW]));
                 end
                 else
                 begin
-                  wnd_showcode.readwriter.Lines.add(format(ftext, [id, obj.ModelName, Location[0] - realcenter[0], Location[1] - realcenter[1], Location[2] - realcenter[2], quatX, quatY, quatZ, quatW]));
+                  code.Add(format(ftext, [id, obj.ModelName, Location[0] - realcenter[0], Location[1] - realcenter[1], Location[2] - realcenter[2], quatX, quatY, quatZ, quatW]));
                 end
               end
               else
               begin
-                wnd_showcode.readwriter.Lines.add(format(ftext, [id, Location[0] - realcenter[0], Location[1] - realcenter[1], Location[2] - realcenter[2], rux, ruy, ruz]));
+                if pos('CreateObject', ftext) = 1 then
+                  code.Add(StringReplace(format(ftext, [id, Location[0] - realcenter[0], Location[1] - realcenter[1], Location[2] - realcenter[2], rux, ruy, ruz]), ')', drawdistancetext(draw_distance) + ')', []))
+                else
+                  code.Add(format(ftext, [id, Location[0] - realcenter[0], Location[1] - realcenter[1], Location[2] - realcenter[2], rux, ruy, ruz]));
               end
             end
-            else if wnd_showcode.RadioButton2.Checked = True then
+            else if wnd_showcode.Format_ = cfIpl then
             begin
               tmp := gtarot2matrix3x3(Math.degtorad(rux), Math.degtorad(ruy), Math.degtorad(ruz));
               matrix3f2quaternion(tmp, quatX, quatY, quatZ, quatW);
@@ -4982,17 +6555,25 @@ begin
               obj := findIDE(id, False);
               if obj = nil then
 		          begin
-                wnd_showcode.readwriter.Lines.add(format(ftext, [id, 'null', Location[0], Location[1], Location[2], quatX, quatY, quatZ, quatW]));
+                code.Add(format(ftext, [id, 'null', Location[0], Location[1], Location[2], quatX, quatY, quatZ, quatW]));
               end
               else
               begin
-                wnd_showcode.readwriter.Lines.add(format(ftext, [id, obj.ModelName, Location[0], Location[1], Location[2], quatX, quatY, quatZ, quatW]));
+                code.Add(format(ftext, [id, obj.ModelName, Location[0], Location[1], Location[2], quatX, quatY, quatZ, quatW]));
               end
             end
             else
             begin
-              wnd_showcode.readwriter.Lines.add(format(ftext, [id, Location[0], Location[1], Location[2], rux, ruy, ruz]));
-            end
+              if pos('CreateObject', ftext) = 1 then
+                code.Add(StringReplace(format(ftext, [id, Location[0], Location[1], Location[2], rux, ruy, ruz]), ')', drawdistancetext(draw_distance) + ')', []))
+              else
+                code.Add(format(ftext, [id, Location[0], Location[1], Location[2], rux, ruy, ruz]));
+            end;
+            if wnd_showcode.Format_ in [cfObject, cfDynamic] then
+            begin
+              retextured := retextured or (length(newmaterials) > 0) or (isstatic and (wnd_showcode.Format_ = cfDynamic));
+              AddObjectCode(code, city.IPL[L].InstObjects[i], wnd_showcode.Format_ = cfDynamic, wnd_showcode.Format_ = cfDynamic, True);
+            end;
           end;
         end;
 
@@ -5000,11 +6581,11 @@ begin
         if (deleted = True) and (added = False) then
         begin
           // remove map object
-          wnd_showcode.readwriter.Lines.add(format('RemoveBuildingForPlayer(playerid, %d, %0.4f, %0.4f, %0.4f, 0.25);', [id, Location[0], Location[1], Location[2]]));
+          code.Add(format('RemoveBuildingForPlayer(playerid, %d, %0.4f, %0.4f, %0.4f, 0.25);', [id, Location[0], Location[1], Location[2]]));
 
 {
           if lod <> -1 then
-						wnd_showcode.readwriter.Lines.add(format('RemoveBuildingForPlayer(playerid, %d, %0.4f, %0.4f, %0.4f, 0.25); // lod for %d', [city.IPL[selipl].InstObjects[lod].id, city.IPL[selipl].InstObjects[lod].Location[0], city.IPL[selipl].InstObjects[lod].Location[1], city.IPL[selipl].InstObjects[lod].Location[2], id]));
+						code.Add(format('RemoveBuildingForPlayer(playerid, %d, %0.4f, %0.4f, %0.4f, 0.25); // lod for %d', [city.IPL[selipl].InstObjects[lod].id, city.IPL[selipl].InstObjects[lod].Location[0], city.IPL[selipl].InstObjects[lod].Location[1], city.IPL[selipl].InstObjects[lod].Location[2], id]));
 }
         end;
 
@@ -5013,17 +6594,33 @@ begin
     end;
   end;
 
+  if retextured then
+    code.Insert(0, 'new tmpobjid;');
+
+  wnd_showcode.readwriter.Text := code.Text;
+  wnd_showcode.lin_cars.Text   := cars.Text;
+  code.Free;
+  cars.Free;
+
 end;
 
-procedure TGtaEditor.btn_showcodeClick(Sender: TObject);
+procedure TGtaEditor.mi_showcodeClick(Sender: TObject);
 begin
+  if wnd_showcode.Visible then
+    exit;   // ya esta; para rehacerlo tiene su boton
+  if inmenu = False then
+    closepanels(wnd_showcode);
   gencode();
-  wnd_showcode.Show;
-  wnd_showcode.BringToFront();
+  wnd_showcode.Open;
 end;
 
 procedure TGtaEditor.FormKeyUp(Sender: TObject; var Key: word; Shift: TShiftState);
 begin
+  if key = HotkeyCode(hkPaste) then
+    pasteheld := False;
+  if (key = HotkeyCode(hkTurnLeft)) or (key = HotkeyCode(hkTurnRight)) then
+    turnheld := False;
+
 
   if cursorseen = False then
   begin
@@ -5031,12 +6628,42 @@ begin
     cursorseen := True;
   end;
 
-  if ((key = vk_shift) or (key = VK_RBUTTON)) and (gcp = True) then
+  if ((key = VK_RBUTTON) or (key = VK_MENU) or (key = HotkeyCode(hkLook))) and (gcp = True) then
   begin
-    SetCursorPos(oldcp.X, oldcp.Y);
-    gcp := False;
-    GlPanel.Cursor := crDefault;
+    // si no, al soltar ALT Windows abriria el menu de la ventana
+    if key = VK_MENU then
+      key := 0;
+    // se puede soltar uno y seguir mirando con otro
+    if (GetKeyState(VK_RBUTTON) < 0) or ((HotkeyCode(hkLook) <> 0) and (GetKeyState(HotkeyCode(hkLook)) < 0)) then
+      exit;
+
+    endlook;
   end;
+
+  // si no, al soltar Alt Windows abriria el menu de la ventana, que no tiene
+  if key = VK_MENU then
+    key := 0;
+end;
+
+// Si ese punto de la vista no es de la escena: un panel, un icono o el aro de un grupo.
+function TGtaEditor.overlayat(x, y: integer): boolean;
+begin
+  Result := panelat(x, y) or (GroupAt(x, y) > 0);
+end;
+
+// Si un panel (los buscadores...) o un icono tapa ese punto de la vista.
+function TGtaEditor.panelat(x, y: integer): boolean;
+var
+  i: integer;
+begin
+  Result := False;
+  for i := 0 to ControlCount - 1 do
+    if Controls[i] is TOverlayPanel then
+      Result := Result or TOverlayPanel(Controls[i]).Covers(x, y);
+  if (btn_menu <> nil) and btn_menu.Visible then
+    Result := Result or PtInRect(btn_menu.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
+  if caricon <> nil then
+    Result := Result or cameraicon.Covers(x, y) or caricon.Covers(x, y);
 end;
 
 function TGtaEditor.cursorinview: boolean;
@@ -5048,38 +6675,42 @@ begin
 
   GetCursorPos(ncp);
 
-  Result := True;
+  Result := inmenu = False; // con el menu abierto, las flechas son suyas
 
   if ((ncp.x < rect.left) or (ncp.x > rect.right)) or ((ncp.y < rect.top) or (ncp.y > rect.bottom)) then
+    Result := False;
+
+  // escribiendo en un panel, o encima de el, las flechas no mueven el objeto
+  if (ActiveControl <> GlPanel) and (ActiveControl is TCustomEdit) or
+    overlayat(ncp.x - rect.left, ncp.y - rect.top) then
     Result := False;
 end;
 
 procedure TGtaEditor.a2mp;
 begin
-  mmp := mmp * 1.01;
+  mmp := mmp * Power(1.01, framescale);
   if mmp > 200 then
     mmp := 200;
 end;
 
 procedure TGtaEditor.btn_sosClick(Sender: TObject);
 begin
-  pnlhelp.Visible := not pnlhelp.Visible;
+  if inmenu = False then
+    closepanels(wnd_main);
+  wnd_main.ShowSub(2);
 end;
 
 procedure TGtaEditor.ThreadedTimer3Timer(Sender: TObject);
 begin
 
+  // Mientras se mueve un objeto, el panel se actualiza 10 veces por segundo.
+  if panelpending and (selipl > 0) then
+    updateeditorfromipl;
+
   if pnl_addide.Visible = True then
     exit;
 
   SetThreadAffinityMask(GetCurrentThread, 1); // use cpu / core #2
-
-  // no keys? reset acceleration
-  if not ((keys[87] > 13) or (keys[83] > 13) or (keys[68] > 13) or (keys[65] > 13) or (keys[81] > 13) or (keys[69] > 13)) then
-    mousemovemodifier := default_move_speed;
-
-  // stream-in
-  StreamView;
 
   UnloadUnneededTextures;
 end;
@@ -5122,14 +6753,22 @@ begin
   UnloadUnneededModels(True);
 end;
 
-procedure TGtaEditor.Edit4Click(Sender: TObject);
+// Selecciona un objeto creado, solo o, con more, ademas de los que hubiera.
+procedure TGtaEditor.selectcreated(item: integer; more: boolean);
+var
+  line: string;
 begin
-  Edit4.SelectAll;
-end;
-
-procedure TGtaEditor.btn_copyviewClick(Sender: TObject);
-begin
-  clipboard.AsText := getcameracmds();
+  if objectexists(high(city.IPL), item) = False then
+    exit;
+  line := format('%d %d', [high(city.IPL), item]);
+  // nunca se mezclan con los del mapa del juego
+  if (more = False) or (objectexists(selipl, selitem) and (selipl <> high(city.IPL))) then
+    lb_selection.Items.Clear;
+  if lb_selection.Items.IndexOf(line) = -1 then
+    lb_selection.Items.Add(line);
+  selipl  := high(city.IPL);
+  selitem := item;
+  refreshselectedobjectineditors;
 end;
 
 procedure TGtaEditor.insertobject(ide: integer; px, py, pz: single);
@@ -5194,27 +6833,26 @@ begin
 
   refreshselectedobjectineditors();
 
+  addrecent(ide);
+  saveeditorinfo();
+
 end;
 
 procedure TGtaEditor.btn_addnewobjClick(Sender: TObject);
 var
   stringhere: string;
-  split2:     integer;
-  prompt:     string;
   modelid:    integer;
 begin
 
   if (mouse3d[0] = 0) and (mouse3d[1] = 0) and (mouse3d[2] = 0) then
   begin
-    ShowMessage('Click where you want to add object first, or just point at some place and press <INSERT>.');
+    ShowMessage('Click where you want to add object first, or just point at some place and press ' + HotkeyText(hkInsert) + '.');
     exit;
   end;
 
-  if (PFListFiltered.ItemIndex <> -1) then
-  begin
-    split2     := pos('%', NewPrefabs.items[StrToInt(PFListFiltered.Items[PFListFiltered.ItemIndex])]);
-    stringhere := copy(NewPrefabs.items[StrToInt(PFListFiltered.Items[PFListFiltered.ItemIndex])], split2 + 1, 2000);
-  end
+  // propone repetir el ultimo colocado
+  if recents.Count > 0 then
+    stringhere := recents[recents.Count - 1]
   else
   begin
     stringhere := '2000';
@@ -5236,169 +6874,6 @@ begin
 
   GlPanel.SetFocus;
 
-end;
-
-procedure TGtaEditor.SpeedButton1Click(Sender: TObject);
-var
-  split2: integer;
-  prompt: string;
-begin
-  if (cameraviews.ItemIndex = -1) then
-	exit;
-
-  split2 := pos('%', cameraviews.Items[cameraviews.ItemIndex]);
-
-  prompt := copy(cameraviews.Items[cameraviews.ItemIndex], 0, split2 - 1);
-
-  if InputQuery('Rename camera view', 'New name', prompt) = True then
-  begin
-    cameraviews.Items[cameraviews.ItemIndex] := prompt + copy(cameraviews.Items[cameraviews.ItemIndex], split2, 500);
-  end;
-
-  saveeditorinfo();
-end;
-
-procedure TGtaEditor.cameraviewsDrawItem(Control: TWinControl; Index: integer; Rect: TRect; State: TOwnerDrawState);
-var
-  split2:   integer;
-  strname:  string;
-  actcolor: Tcolor;
-begin
-
-  split2 := pos('%', cameraviews.Items[Index]);
-
-  strname := copy(cameraviews.Items[Index], 0, split2 - 1);
-
-  textparser.setworkspace(copy(cameraviews.Items[index], split2 + 1, 500));
-
-  with (Control as TListBox).Canvas do
-  begin
-    if odSelected in state then
-      brush.Color := clHighlight
-    else
-      brush.Color := clBtnFace;
-
-    FillRect(Rect);
-
-    if odSelected in state then
-      drawedge((Control as TListBox).Canvas.handle, rect, BDR_SUNKEN, BF_SOFT or BF_RECT)
-    else
-      drawedge((Control as TListBox).Canvas.handle, rect, EDGE_RAISED, BF_SOFT or BF_RECT);
-
-    actcolor := clBtnText;
-    if odSelected in state then
-      actcolor := clHighlightText;
-
-    if odFocused in state then
-      drawfocusrect(rect);
-    inflaterect(rect, -3, -3);
-
-    (Control as TListBox).Canvas.brush.Style := bsclear;
-    (Control as TListBox).Canvas.TextOut(rect.Left, rect.top, strname);
-    (Control as TListBox).Canvas.TextOut(rect.Left, rect.top + 12, format('(%0.2f, %0.2f, %0.2f)', [textparser.fltindex(0), textparser.fltindex(1), textparser.fltindex(2)]));
-
-  end;
-
-end;
-
-procedure TGtaEditor.ObjFilterChange(Sender: TObject);
-var
-  i: integer;
-begin
-
-  PFListFiltered.items.Clear;
-
-  PFListFiltered.items.BeginUpdate;
-  if objfilter.Text = '' then
-  begin
-
-    lblfilterindiactor.Color      := clbtnface;
-    lblfilterindiactor.font.Color := clblack;
-
-    for i := 0 to newprefabs.items.Count - 1 do
-    begin
-      PFListFiltered.Items.add(IntToStr(i));
-    end;
-  end
-  else
-  begin
-
-    for i := 0 to newprefabs.items.Count - 1 do
-    begin
-      if Pos(lowercase(objfilter.Text), lowercase(newprefabs.items[i])) > 0 then
-        PFListFiltered.Items.add(IntToStr(i));
-    end;
-
-    lblfilterindiactor.Color      := clyellow;
-    lblfilterindiactor.font.Color := clred;
-
-  end;
-
-  PFListFiltered.items.EndUpdate;
-
-end;
-
-procedure TGtaEditor.PFListFilteredDrawItem(Control: TWinControl; Index: integer; Rect: TRect; State: TOwnerDrawState);
-var
-  split2:  integer;
-  strname: string;
-  idenum:  string;
-  bmp:     Tbitmap;
-  jpg:     TJPEGImage;
-begin
-
-  split2  := pos('%', newprefabs.Items[StrToInt(pflistfiltered.items[Index])]);
-  strname := copy(newprefabs.Items[StrToInt(pflistfiltered.items[Index])], 0, split2 - 1);
-  idenum  := copy(newprefabs.Items[StrToInt(pflistfiltered.items[Index])], split2 + 1, 500);
-
-  with (Control as TListBox).Canvas do
-  begin
-    if odSelected in state then
-	  brush.Color := clHighlight
-    else
-      brush.Color := clBtnFace;
-
-    FillRect(Rect);
-
-    if odFocused in state then
-      drawfocusrect(rect);
-    inflaterect(rect, -3, -3);
-
-    if fileexists(working_gta_dir + '\PrefabPics\' + idenum + '.jpg') = True then
-    begin
-			jpg := tjpegimage.Create;
-			jpg.LoadFromFile(working_gta_dir + '\PrefabPics\' + idenum + '.jpg');
-			(Control as TListBox).Canvas.StretchDraw(rect, jpg);
-			jpg.Free;
-		end
-		else
-		begin
-			if fileexists(working_gta_dir + '\PrefabPics\' + idenum + '.bmp') = True then
-			begin
-				bmp := Tbitmap.Create;
-				bmp.LoadFromFile(working_gta_dir + '\PrefabPics\' + idenum + '.bmp');
-				(Control as TListBox).Canvas.StretchDraw(rect, bmp);
-        bmp.Free;
-      end;
-    end;
-
-    (Control as TListBox).Canvas.Pen.Color := clblack;
-    (Control as TListBox).Canvas.TextOut(rect.Left - 1, rect.bottom - 12, '(' + idenum + ') ' + strname);
-
-    inflaterect(rect, 3, 3);
-
-    if odSelected in state then
-      drawedge((Control as TListBox).Canvas.handle, rect, BDR_SUNKEN, BF_SOFT or BF_RECT)
-    else
-      drawedge((Control as TListBox).Canvas.handle, rect, EDGE_RAISED, BF_SOFT or BF_RECT);
-
-  end;
-
-end;
-
-procedure TGtaEditor.btnclearfilterClick(Sender: TObject);
-begin
-  ObjFilter.Text := '';
 end;
 
 procedure TGtaEditor.renderoneClick(Sender: TObject);
@@ -5449,8 +6924,7 @@ end;
 
 procedure TGtaEditor.btn_addprefabokClick(Sender: TObject);
 begin
-  newprefabs.Items.Add(addidedesc.Text + '%' + addidetext.Text);
-  ObjFilterChange(ObjFilter);
+  addrecent(StrToIntDef(addidetext.Text, -1));
   pnl_addide.hide;
   GlPanel.Align := alClient;
 
@@ -5481,6 +6955,12 @@ begin
   addidetext.Text := IntToStr(StrToInt(addidetext.Text) + 1);
 end;
 
+// Vuelve a leer los modelos: su luz va guardada en sus listas de dibujado.
+procedure TGtaEditor.reloadmodels;
+begin
+  UnloadUnneededModels(True);
+end;
+
 procedure TGtaEditor.cb_mode_nolightingClick(Sender: TObject);
 begin
   UnloadUnneededModels(True);
@@ -5489,35 +6969,84 @@ end;
 procedure TGtaEditor.SpeedButton2Click(Sender: TObject);
 var
   i: integer;
+  list: TStringList;
 begin
-  logger.Show;
-  Splitter1.Show;
-
-  if GtaObject = nil then
-    exit;
+  if inmenu = False then
+    closepanels(wnd_log);
+  list := TStringList.Create;   // aparte: linea a linea seria lento
+  if GtaObject <> nil then
 
   for i := GtaObject.ComponentCount - 1 downto 0 do
     if GtaObject.Components[i] <> nil then
     begin
 
       if GtaObject.Components[i] is TTxdUnit then
-        logger.Lines.add(format('Texture: %s, ref: %d', [(GtaObject.Components[i] as TTxdUnit).filename, (GtaObject.Components[i] as TTxdUnit).refcount]));
+        list.Add(format('Texture: %s, ref: %d', [(GtaObject.Components[i] as TTxdUnit).filename, (GtaObject.Components[i] as TTxdUnit).refcount]));
 
 
       if GtaObject.Components[i] is TColObject then
-        logger.Lines.add(format('Collision: %s', [(GtaObject.Components[i] as TColObject).Name]));
+        list.Add(format('Collision: %s', [(GtaObject.Components[i] as TColObject).Name]));
 
       if GtaObject.Components[i] is TDFFUnit then
       begin
         if (GtaObject.Components[i] as TDFFUnit).model = nil then
           continue;
 
-        logger.Lines.add(format('Model: %s, IDE: %d, texture: %d', [(GtaObject.Components[i] as TDFFUnit).model.filenint, (GtaObject.Components[i] as TDFFUnit).IDE, (GtaObject.Components[i] as TDFFUnit).txdref]));
+        list.Add(format('Model: %s, IDE: %d, texture: %d', [(GtaObject.Components[i] as TDFFUnit).model.filenint, (GtaObject.Components[i] as TDFFUnit).IDE, (GtaObject.Components[i] as TDFFUnit).txdref]));
 
       end;
 
     end;
 
+  logger.Lines.AddStrings(list);
+  list.Free;
+  wnd_log.Open;
+end;
+
+// Guarda (save) o recupera las barras y casillas de "Editor Options" que son controles del
+// formulario. Lo que no esta en el registro se queda como viene de fabrica.
+procedure TGtaEditor.formoptions(reg: TRegistry; save: boolean);
+
+  procedure Bar(const name: string; control: TTrackbar_32);
+  begin
+    if save then
+      reg.WriteInteger(name, control.Position)
+    else if reg.ValueExists(name) then
+      control.Position := reg.ReadInteger(name);   // se queda entre su minimo y su maximo
+  end;
+
+  procedure Box(const name: string; control: TCheckBox);
+  begin
+    if save then
+    begin
+      if control.Enabled then   // sin colisiones cargadas, las suyas se apagan solas
+        reg.WriteBool(name, control.Checked);
+    end
+    else if reg.ValueExists(name) then
+      control.Checked := reg.ReadBool(name);
+  end;
+
+begin
+  Bar('lod_factor', lodaggresivity);
+  Bar('draw_distance', drawdistance);
+  Bar('stream_limit', streamlimit);
+  Box('load_textures', box_tex);
+  Box('show_lods', cb_showlod);
+  Box('cull_zones', cb_cullzones);
+  Bar('water_r', waterr);
+  Bar('water_g', waterg);
+  Bar('water_b', waterb);
+  Bar('water_alpha', watera);
+  Bar('water_speed', Trackbar_321);
+  Box('water_animated', btn_animatewater);
+  Box('water_solid', CheckBox2);
+  Box('correct_alpha', cb_realrendering);
+  Box('ambient_light', cb_ambient);
+  Bar('ambient_level', Trackbar_322);
+  Box('no_vertex_light', cb_mode_nolighting);
+  Box('night_colors', cb_nvc);
+  Box('show_colls', cb_showcoll);
+  Box('wire_colls', cb_wire);
 end;
 
 procedure TGtaEditor.saveeditorinfo;
@@ -5528,152 +7057,151 @@ begin
 	Reg := TRegistry.Create;
 	Reg.RootKey := HKEY_CURRENT_USER;
 	Reg.OpenKey(editor_regkey, true);
-	Reg.writebool('autokeys', cb_autopick.checked);
+	Reg.writebool('autokeys', mouseauto);
+	Reg.writebool('show_axis', cb_axis.checked);
+	Reg.writebool('axis_follow', cb_axisfollow.checked);
+	Reg.writebool('show_effects', cb_effects.checked);
+	Reg.writebool('show_notes', opt_tagnotes);
+	Reg.writebool('show_static', opt_tagstatic);
+	Reg.writebool('show_groups', opt_showgroups);
+	Reg.writeinteger('group_names', Ord(opt_groupnames));
+	Reg.writebool('game_light', opt_gamelight);
+	Reg.writebool('prelight_fix', opt_prelightfix);
+	Reg.writeinteger('game_weather', opt_weather);
+	Reg.writeinteger('game_hour', opt_hour);
+	Reg.writeinteger('show_hitbox', Ord(opt_hitbox));
+	Reg.writeinteger('raw_vehicle', RawPlacer.Vehicle);
+	Reg.writebool('show_objanim', cb_objanim.checked);
+	Reg.writebool('snap_created', Snapper.Mine);
+	Reg.writebool('snap_map', Snapper.Map);
+	formoptions(Reg, True);
 
-	Reg.writeinteger('nudge_power', nudge_power.position);
-	Reg.writeinteger('nudge_power_rotation', nudgepowerrot.position);
-
-	Reg.writeinteger('list_columns', PFListFiltered.columns);
+	Reg.writestring('nudge_step', FloatToStr(nudgemp));
+	Reg.writestring('nudge_step_rotation', FloatToStr(nudgerotmp));
 
 	Reg.CloseKey;
 
-  cameraviews.items.SaveToFile(ChangeFileExt(application.exename, '_cameras'));
-  newprefabs.items.SaveToFile(ChangeFileExt(application.exename, '_objects'));
+  recents.SaveToFile(ChangeFileExt(application.exename, '_objects'));
 end;
 
-procedure TGtaEditor.RunDebug(gta_sa_exe: string; txtfile: string);
-const
-  ACL_REVISION = 2;
+// Pone el objeto como el ultimo colocado. No guarda la lista: ver saveeditorinfo.
+procedure TGtaEditor.addrecent(id: integer);
 var
-  StartInfo: TStartupInfo;
-  ProcInfo: TProcessInformation;
-  Created: boolean;
-  hThread: THandle;
-  pLibRemote: Pointer;
-  NumBytes, ThreadID: cardinal;
-  CmdLine, SAMP_DLL: string;
-  pSD:    PSECURITY_DESCRIPTOR;
-  SA:     SECURITY_ATTRIBUTES;
-  pMyAcl: PACL;
-  cbAcl:  DWORD;
+  i: integer;
 begin
-  if not FileExists(gta_sa_exe) then
-  begin
-    MessageDlg('GTA: San Andreas executable not found.', mtError, [mbOK], 0);
+  if (id < 0) or (id = SKIN_ID) then
     exit;
-  end;
-
-  FillChar(StartInfo, SizeOf(TStartupInfo), 0);
-  FillChar(ProcInfo, SizeOf(TProcessInformation), 0);
-  StartInfo.cb := SizeOf(TStartupInfo);
-
-  CmdLine := ' -d -l "' + txtfile + '" ';
-
-  pSD := PSECURITY_DESCRIPTOR(HeapAlloc(GetProcessHeap(), 0,
-    sizeof(SECURITY_DESCRIPTOR)));
-  InitializeSecurityDescriptor(pSD, SECURITY_DESCRIPTOR_REVISION);
-  SetSecurityDescriptorOwner(pSD, nil, False);
-  SetSecurityDescriptorGroup(pSD, nil, False);
-  cbAcl  := sizeof(ACL);
-  pMyAcl := PACL(LocalAlloc(LPTR, cbAcl));
-  if pMyAcl <> nil then
-    if InitializeAcl(pMyAcl^, cbAcl, ACL_REVISION) then
-      SetSecurityDescriptorDacl(pSD, True, pMyAcl, False);
-  SA.nLength := sizeof(SA);
-  SA.lpSecurityDescriptor := pSD;
-  SA.bInheritHandle := False;
-
-  Created := CreateProcess(nil, PChar('"' + gta_sa_exe + '"' + CmdLine), @SA, nil, False, CREATE_NEW_PROCESS_GROUP + NORMAL_PRIORITY_CLASS +
-    CREATE_SUSPENDED, nil, PChar(ExtractFilePath(gta_sa_exe)),
-    StartInfo, ProcInfo);
-
-  LocalFree(cardinal(pMyACL));
-  HeapFree(GetProcessHeap, 0, pSD);
-
-  if not Created then
-  begin
-	MessageDlg('Unable to execute.', mtError, [mbOK], 0);
-    Exit;
-  end;
-
-  if RT_GetVersion(nil) shr 31 = 0 then
-    GetDebugPrivs;
-
-  SAMP_DLL := ExtractFilePath(gta_sa_exe) + 'samp.dll';
-  SetLength(SAMP_DLL, Length(SAMP_DLL) + 1);
-  SAMP_DLL[Length(SAMP_DLL)] := #0;
-
-  pLibRemote := xVirtualAllocEx(ProcInfo.hProcess, nil, MAX_PATH,
-    MEM_COMMIT, PAGE_READWRITE);
-  WriteProcessMemory(ProcInfo.hProcess, pLibRemote, PChar(SAMP_DLL),
-    Length(SAMP_DLL), NumBytes);
-
-  hThread := xCreateRemoteThread(ProcInfo.hProcess, nil, 0,
-    GetProcAddress(GetModuleHandle('kernel32'), 'LoadLibraryA'), pLibRemote, 0, ThreadID);
-
-  WaitForSingleObject(hThread, 2000);
-  CloseHandle(hThread);
-  VirtualFreeEx(ProcInfo.hProcess, pLibRemote, MAX_PATH, MEM_RELEASE);
-  ResumeThread(ProcInfo.hThread);
-  CloseHandle(ProcInfo.hProcess);
+  i := recents.IndexOf(IntToStr(id));
+  if i <> -1 then
+    recents.Delete(i);
+  recents.Add(IntToStr(id));
+  if wnd_objfinder <> nil then
+    wnd_objfinder.RecentChanged;
 end;
 
-procedure TGtaEditor.btn_testmapClick(Sender: TObject);
-var
-  ts: TStrings;
+procedure TGtaEditor.opentexfinder;
 begin
+  TextureFinder;
+  if wnd_materials = nil then
+    wnd_materials := Twnd_materials.Create(Self);
+  closepanels(wnd_texfinder);
+  wnd_texfinder.Open;
+end;
 
-  ts := TStringList.Create();
+procedure TGtaEditor.openworldmap;
+begin
+  if wnd_worldmap = nil then
+    wnd_worldmap := Twnd_worldmap.Create(Self);
+  closepanels(wnd_worldmap);
+  if wnd_worldmap.Visible then
+    wnd_worldmap.HidePanel
+  else
+    wnd_worldmap.Open;
+end;
 
-  wnd_showcode.readwriter.Lines.Clear;
-	wnd_showcode.lin_cars.Lines.Clear;
-	wnd_showcode.RadioButton1.Checked := True;
-  wnd_showcode.CheckBox2.Checked    := False;
-  gencode();
-
-	ts.SetText(PChar(getcameracmds()));
-
-	if selipl <> 0 then
-		ts.Add(format('SetPlayerInterior(playerid, %d)', [city.IPL[selipl].InstObjects[selitem].int_id]));
-
-	ts.Add(wnd_showcode.readwriter.Lines.GetText);
-	ts.Add(wnd_showcode.lin_cars.Lines.GetText);
-
-	ts.SaveToFile(GetTempDir + '\debug.txt');
-
-	Application.Minimize;
-
-	RunDebug(working_gta_dir + '\gta_sa.exe', GetTempDir + '\debug.txt');
-
+procedure TGtaEditor.openobjfinder(swap, vehicles: boolean);
+begin
+  if wnd_objfinder = nil then
+    wnd_objfinder := Twnd_objfinder.Create(Self);
+  closepanels(wnd_objfinder);
+  wnd_objfinder.Open(swap, vehicles);
 end;
 
 function TGtaEditor.getcameracmds: string;
 begin
-  Result := format('SetPlayerCameraPos(playerid, %0.4f, %0.4f, %0.4f);' + #10 + #13 + 'SetPlayerCameraLookAt(playerid, %0.4f, %0.4f, %0.4f);', [
+  Result := format('SetPlayerCameraPos(playerid, %0.4f, %0.4f, %0.4f);' + LineEnding + 'SetPlayerCameraLookAt(playerid, %0.4f, %0.4f, %0.4f);', [
     Camera.Position[0], Camera.Position[1], Camera.Position[2],
     Camera.View[0], Camera.View[1], Camera.View[2]]);
 end;
 
 procedure TGtaEditor.mapedited;
 begin
-  btn_showcode.Enabled := True;
-  btn_addtoprefabs.Enabled := True;
-  btn_addcameraview.Enabled := True;
+  mapopen := True;
   btn_ipl.Enabled := True;
 end;
 
-procedure TGtaEditor.BitBtn1Click(Sender: TObject);
-begin
-  wnd_carcolorpicker.Show;
-end;
+{ Mueve la camara libre segun el raton y las teclas de esta imagen. Usa keys, que
+  Idle acaba de leer. Soltar el boton no la para en seco: frena sola. }
+procedure TGtaEditor.updatefreecamera;
+var
+  now, freq: int64;
+  dt:     double;
+  rect:   Trect;
+  middle, mpos: Tpoint;
+  forward, side: integer;
+  fly: boolean;    // con el boton derecho: acelera, y mas con hkFast. Con Alt solo se mira
 
-procedure TGtaEditor.a2macc;
-begin
-  mousemovemodifier := mousemovemodifier * 1.1;
-  if mousemovemodifier > 20 then
-    mousemovemodifier := 20;
+  function Held(hk: THotkey): integer;
+  begin
+    // mirando con Alt, si Alt con esa tecla es otra accion, no se mueve
+    Result := Ord(HotkeyHeld(hk, keys) and (fly or (keys[VK_MENU] <= 13) or (HotkeyOf(HotkeyCode(hk), [ssAlt]) = hkNone)));
+  end;
 
-  hadtf := True;
+  procedure ReadKeys;
+  begin
+    forward := Held(hkForward) - Held(hkBack);
+    side    := Held(hkRight) - Held(hkLeft);
+  end;
+
+begin
+  QueryPerformanceCounter(now);
+  QueryPerformanceFrequency(freq);
+  dt := (now - lastcamtick) / freq;
+  lastcamtick := now;
+  framescale  := EnsureRange(dt * 60, 0.05, 6);
+
+  forward := 0;
+  side    := 0;
+  fly     := gcp and (keys[VK_RBUTTON] > 13);
+
+  if gcp = True then
+    if fly or HotkeyHeld(hkLook, keys) then
+    begin
+      GetWindowRect(GlPanel.handle, rect);
+      middle.x := (rect.left + rect.right) div 2;
+      middle.y := (rect.top + rect.bottom) div 2;
+      GetCursorPos(mpos);
+      if (mpos.x <> middle.x) or (mpos.y <> middle.y) then
+      begin
+        FreeCamera.Look(mpos.x - middle.x, mpos.y - middle.y);
+        SetCursorPos(middle.x, middle.y);
+      end;
+
+      ReadKeys;
+    end
+    else
+    begin
+      // se solto con otra ventana delante y no llego el aviso
+      gcp := False;
+      GlPanel.Cursor := crDefault;
+    end;
+
+  // Sin el boton derecho se mueve despacio y a velocidad constante.
+  if (gcp = False) and (GetForegroundWindow = Handle) and shortcutsallowed and
+    (keys[vk_control] <= 13) and (keys[VK_MENU] <= 13) then
+    ReadKeys;
+
+  FreeCamera.Update(Camera, dt, forward, side, fly and HotkeyHeld(hkFast, keys), (fly = False) and ((forward <> 0) or (side <> 0)));
 end;
 
 procedure TGtaEditor.btn_prefabresetzoomClick(Sender: TObject);
@@ -5742,7 +7270,9 @@ var
   L, i, collindex: integer;
   obj: Pobjs;
   lmi, realptr: integer;
+  data: TStringList;
 begin
+  CompleteSelection(lb_selection.Items);   // de un prefab, todas las piezas
 
   lmi := -1;
 
@@ -5755,31 +7285,25 @@ begin
 
   sel_ide := obj.ID;
 
-  list_dfftextures.Lines.Clear;
-  txdtextures.Lines.Clear;
+  data := TStringList.Create;
 
   updateeditorfromipl;
 
-	iadv_iden.Text := IntToStr(city.IPL[selipl].InstObjects[selitem].id);
+  data.Add('Name: ' + obj.ModelName);
+  data.Add(format('ID: %d', [obj.ID]));
   if obj.modelinimg <> -1 then
-  begin
-	  mdl_name.Text := obj.ModelName + '.dff (' + extractfilename(city.imgfile[obj.modelinimg]) + ')';
-  end
+    data.Add('Model: ' + obj.ModelName + '.dff (' + extractfilename(city.imgfile[obj.modelinimg]) + ')')
   else
-  begin
-    mdl_name.Text := obj.ModelName + '.dff (unknown)';
-  end;
-	ainp_interior.Text := IntToStr(city.IPL[selipl].InstObjects[selitem].int_id);
-
-	extras.Clear;
-  extras.Lines.add(format('Item %d, LOD %d (%s)', [selitem, city.IPL[selipl].InstObjects[selitem].lod, extractfilename(city.IPL[selipl].filename)]));
-
+    data.Add('Model: ' + obj.ModelName + '.dff (unknown)');
+  if obj.txdinimg <> -1 then
+    data.Add('Textures: ' + obj.TextureName + '.txd (' + extractfilename(city.imgfile[obj.txdinimg]) + ')')
+  else
+    data.Add('Textures: ' + obj.TextureName + '.txd (unknown)');
+  data.Add(format('Interior: %d', [city.IPL[selipl].InstObjects[selitem].int_id]));
+  data.Add(format('Item: %d %s', [selitem, extractfilename(city.IPL[selipl].filename)]));
   if city.IPL[selipl].InstObjects[selitem].lod <> -1 then
-    extras.Lines.add(format('LOD info: IDE %d', [
-      city.IPL[selipl].InstObjects[city.IPL[selipl].InstObjects[selitem].lod].id
-      ]));
-
-  extras.Lines.add('');
+    data.Add(format('LOD: item %d, ID %d', [city.IPL[selipl].InstObjects[selitem].lod, city.IPL[selipl].InstObjects[city.IPL[selipl].InstObjects[selitem].lod].id]));
+  data.Add('');
 
   if city.idemapping[city.IPL[selipl].InstObjects[selitem].id] <> nil then
   begin
@@ -5803,31 +7327,24 @@ begin
         end;
       end;
 
-			extras.Lines.Add(format('COLL radius: %0.2f', [collbounds.radius]));
-			extras.Lines.Add(format('COLL file: %s', [collname]));
-			extras.Lines.Add(format('COLL collection: %s', [collectionname]));
+			data.Add(format('Collision radius: %0.2f', [collbounds.radius]));
+			data.Add(format('Collision file: %s', [collname]));
+			data.Add(format('Collision collection: %s', [collectionname]));
 
-			for i := 0 to ideflags.Items.Count - 1 do
-      begin
-				ideflags.Checked[i]     := bitunit.IsBitSet(city.IDE[idefile].objects[ideitem].Flags, i);
-        ideflags.ItemEnabled[i] := False;
-      end;
+			data.Add('');
+			for i := 0 to 30 do
+				if bitunit.IsBitSet(city.IDE[idefile].objects[ideitem].Flags, i) then
+					data.Add('Flag: ' + FlagText(i));
 
     end;
 
   end;
 
+  data.Add('');
+  materials := data;
   if lmi <> -1 then
     (GtaObject.Components[lmi] as TDFFUnit).model.glDraw(nil, True, 0, nightmode, false);
-
-  if obj.txdinimg <> -1 then
-  begin
-    inp_txdname.Text := obj.TextureName + '.txd (' + extractfilename(city.imgfile[obj.txdinimg]) + ')';
-  end
-  else
-  begin
-    inp_txdname.Text := obj.TextureName + '.txd (unknown)';
-  end;
+  data.Add('');
 
   lmi := city.IPL[selipl].InstObjects[selitem].LoadedModelIndex;
 
@@ -5837,10 +7354,110 @@ begin
     if (GtaObject.Components[lmi] as TDFFUnit).txdref <> -1 then
       if GtaObject.Components[(GtaObject.Components[lmi] as TDFFUnit).txdref] <> nil then
         for i := 0 to high((GtaObject.Components[(GtaObject.Components[lmi] as TDFFUnit).txdref] as TtxdUnit).texture.textures) do
-          txdtextures.Lines.add((GtaObject.Components[(GtaObject.Components[lmi] as TDFFUnit).txdref] as TtxdUnit).texture.textures[i].Name);
+          data.Add('Texture: ' + (GtaObject.Components[(GtaObject.Components[lmi] as TDFFUnit).txdref] as TtxdUnit).texture.textures[i].Name);
   end;
 
-  //if Button = mbLeft then wnd_advinfo.show;
+  if wnd_info.Memo.Lines.Text <> data.Text then
+    wnd_info.Memo.Lines.Assign(data);
+  data.Free;
+  refreshtexturegallery;
+
+end;
+
+// Muestra las texturas del objeto seleccionado: primero las que usa su modelo y
+// despues el resto de su TXD. Con el panel cerrado solo vacia la galeria.
+procedure TGtaEditor.refreshtexturegallery;
+var
+  i, j, k, lmi: integer;
+  unit3d: TDFFUnit;
+  used: TStringList;
+  texname, maintxd: string;
+  main: Ttxdloader;
+
+  // Busca en un TXD compartido, igual que hace el dibujado del modelo.
+  function addshared(source: Ttxdloader; const sourcename: string): boolean;
+  var
+    glid: gluint;
+  begin
+    Result := False;
+    if source = nil then
+      exit;
+    glid := source.findglid(texname);
+    Result := glid <> 0;
+    if Result then
+      texturegallery.AddTexture(texname, sourcename, glid, True);
+  end;
+
+  function addglobal: boolean;
+  var
+    g: integer;
+  begin
+    Result := False;
+    if city.globaltextures <> nil then
+      for g := 0 to city.globaltextures.Count - 1 do
+        if addshared(TTxdUnit(city.globaltextures[g]).texture, TTxdUnit(city.globaltextures[g]).filename) then
+        begin
+          Result := True;
+          exit;
+        end;
+  end;
+
+begin
+
+  texturegallery.Clear;
+
+  if (wnd_info.Visible = False) or (city = nil) or (selipl = 0) then
+  begin
+    texturegallery.EndLoad('No object selected.');
+    exit;
+  end;
+
+  lmi := city.IPL[selipl].InstObjects[selitem].LoadedModelIndex;
+  if lmi = -1 then
+  begin
+    texturegallery.EndLoad('Model not loaded yet, select it again.');
+    exit;
+  end;
+
+  unit3d := GtaObject.Components[lmi] as TDFFUnit;
+  main   := nil;
+  if unit3d.txdref <> -1 then
+  begin
+    main    := (GtaObject.Components[unit3d.txdref] as TTxdUnit).texture;
+    maintxd := (GtaObject.Components[unit3d.txdref] as TTxdUnit).filename + '.txd';
+  end;
+
+  used := TStringList.Create;
+  try
+    used.Sorted     := True;
+    used.Duplicates := dupIgnore;
+    if unit3d.model <> nil then
+      for i := 0 to high(unit3d.model.Clump) do
+        for j := 0 to high(unit3d.model.Clump[i].GeometryList.Geometry) do
+          with unit3d.model.Clump[i].GeometryList.Geometry[j].MaterialList do
+            for k := 0 to high(Material) do
+              if Material[k].Texture.Name <> '' then
+                used.Add(lowercase(Material[k].Texture.Name));
+
+    for i := 0 to used.Count - 1 do
+    begin
+      texname := used[i];
+      if not addshared(main, maintxd) then
+        if not addshared((GtaObject.Components[vehicletxd] as TTxdUnit).texture, 'vehicle.txd') then
+          if not addglobal then
+            texturegallery.AddTexture(texname, '', 0, True);
+    end;
+
+    if main <> nil then
+      for i := 0 to high(main.textures) do
+        if used.IndexOf(lowercase(main.textures[i].Name)) = -1 then
+          texturegallery.AddTexture(main.textures[i].Name, maintxd, main.textures[i].gltex, False);
+  finally
+    used.Free;
+  end;
+
+  texturegallery.EndLoad('This object has no textures.');
+  wnd_info.MarkSaved;
 
 end;
 
@@ -6043,7 +7660,7 @@ begin
     quat2.ImagPart[2]:= quat[2];
     quat2.RealPart:= quat[3];
 
-    carofs:= vectorgeometry.QuaternionToMatrix(quat2);
+    carofs:= geometry.QuaternionToMatrix(quat2);
 }
 
     // preprocess quarternion rotations
@@ -6138,7 +7755,7 @@ var
 begin
   y := glpanel.Height - y;
 
-  vectorgeometry.SetVector(v, city.IPL[selipl].InstObjects[selitem].Location[0], city.IPL[selipl].InstObjects[selitem].Location[1], 0);
+  geometry.SetVector(v, city.IPL[selipl].InstObjects[selitem].Location[0], city.IPL[selipl].InstObjects[selitem].Location[1], 0);
 
   ScreenVectorIntersectWithPlaneXY(v, city.IPL[selipl].InstObjects[selitem].Location[2], pickres);
 
@@ -6148,7 +7765,7 @@ end;
 function TGtaEditor.ScreenVectorIntersectWithPlaneXY(const aScreenPoint: TVector; const z: single; var intersectPoint: TVector): boolean;
 begin
 
-  Result := ScreenVectorIntersectWithPlane(aScreenPoint, vectorgeometry.VectorMake(0, 0, z), ZHmgVector, intersectPoint);
+  Result := ScreenVectorIntersectWithPlane(aScreenPoint, geometry.VectorMake(0, 0, z), ZHmgVector, intersectPoint);
   intersectPoint[3] := 0;
 
 end;
@@ -6195,15 +7812,15 @@ var
   v: TVector;
 begin
 
-  vectorgeometry.SetVector(v, ScreenToVector(aScreenPoint));
-  Result := vectorgeometry.RayCastPlaneIntersect(vectorgeometry.VectorMake(Camera.Position[0], Camera.Position[1], Camera.Position[2]), v, planePoint, planeNormal, @intersectPoint);
+  geometry.SetVector(v, ScreenToVector(aScreenPoint));
+  Result := geometry.RayCastPlaneIntersect(geometry.VectorMake(Camera.Position[0], Camera.Position[1], Camera.Position[2]), v, planePoint, planeNormal, @intersectPoint);
   intersectPoint[3] := 1;
 
 end;
 
 function TGtaEditor.ScreenToVector(const aPoint: TVector): TVector;
 begin
-  Result    := vectorgeometry.VectorSubtract(ScreenToWorld(aPoint), vectorgeometry.VectorMake(Camera.Position[0], Camera.Position[1], Camera.Position[2]));
+  Result    := geometry.VectorSubtract(ScreenToWorld(aPoint), geometry.VectorMake(Camera.Position[0], Camera.Position[1], Camera.Position[2]));
   Result[3] := 0;
 end;
 
@@ -6236,8 +7853,800 @@ begin
 }
 end;
 
+{ Mueve el objeto que se arrastra segun lo que haya avanzado el puntero desde la
+  imagen anterior. Hacerlo por cada aviso del raton (hasta 1000 por segundo) no
+  dejaba tiempo para dibujar. }
+// Objeto de la vista en ese pixel: MakeLong(ipl, objeto), o 0 si no hay ninguno.
+// Sin sombreadores lo decide GL_SELECT, que no distingue los agujeros de las texturas.
+function TGtaEditor.pickobject(x, y: integer): gluint;
+var
+  exact: boolean;
+begin
+  exact := (IdView.Active = False) and IdView.StartAt(x, y);
+  cx := x;
+  cy := y;
+  Selection  := 0;
+  is_picking := True;
+  try
+    gldraw;
+  finally
+    is_picking := False;
+    if exact then
+      IdView.Stop;
+  end;
+  if exact then
+    Selection := IdView.At(x, y);
+  Result := Selection;
+end;
+
+// El objeto que hay en ese pixel detras de current; tras el ultimo, el primero. Solo los
+// de su misma clase (creados o del mapa): si no, saldria tambien el suelo.
+function TGtaEditor.pickbehind(x, y: integer; current: gluint): gluint;
+const
+  MAX_LAYERS = 24;
+var
+  picked, first: gluint;
+  found, own, solid: boolean;
+begin
+  Result := current;
+  solid  := False;
+  first  := 0;
+  found  := False;
+  pickskip := nil;
+  try
+    while length(pickskip) < MAX_LAYERS do
+    begin
+      picked := pickobject(x, y);
+      if picked = 0 then
+      begin
+        // al final, los creados que no se ven en ese punto: los hechos invisibles
+        if solid then
+          break;
+        solid        := True;
+        IdView.Solid := True;
+        continue;
+      end;
+      SetLength(pickskip, length(pickskip) + 1);
+      pickskip[high(pickskip)] := picked;
+      if objectexists(loword(picked), hiword(picked)) = False then
+        continue;
+      own := city.IPL[loword(picked)].InstObjects[hiword(picked)].added;
+      if solid then
+      begin
+        if own = False then
+          continue;
+      end
+      else if own <> city.IPL[loword(current)].InstObjects[hiword(current)].added then
+        continue;
+      if found then
+        if samepick(picked) then
+          continue   // otra pieza del mismo prefab
+        else
+          exit(picked);
+      if first = 0 then
+        first := picked;
+      found := samepick(picked);
+    end;
+  finally
+    pickskip     := nil;
+    IdView.Solid := False;
+  end;
+  if first <> 0 then
+    Result := first;
+end;
+
+// Si se sigue en el punto del ultimo clic repetido, sin haber movido la camara.
+function TGtaEditor.cyclinghere(x, y: integer): boolean;
+begin
+  Result := (cyclefrom <> 0) and (Abs(x - cyclepos.x) <= CLICK_SLACK) and (Abs(y - cyclepos.y) <= CLICK_SLACK) and
+    CompareMem(@cyclecam, @Camera, SizeOf(TCamera));
+end;
+
+procedure TGtaEditor.selectonly(id: gluint);
+begin
+  selipl  := loword(id);
+  selitem := hiword(id);
+  lb_selection.Items.Clear;
+  lb_selection.Items.Add(format('%d %d', [selipl, selitem]));
+  refreshselectedobjectineditors();
+end;
+
+// Clic sobre lo que ya estaba elegido: pasa al siguiente objeto de detras.
+procedure TGtaEditor.cycleselection(x, y: integer);
+var
+  current, next: gluint;
+  here: boolean;
+begin
+  current := MakeLong(selipl, selitem);
+  here    := cyclinghere(x, y);
+  // en un eje falta saber si debajo esta ese objeto u otro
+  if (clickrepeat = ckHandle) and (here = False) and (samepick(pickobject(x, y)) = False) then
+    exit;
+  if here then
+  begin
+    x := cyclepos.x;   // el mismo pixel, para no saltarse ninguno
+    y := cyclepos.y;
+  end;
+  next := pickbehind(x, y, current);
+  if samepick(next) then
+    exit;
+  cyclefrom := current;
+  cycletime := GetTickCount64;
+  cyclepos  := Point(x, y);
+  cyclecam  := Camera;
+  selectonly(next);
+  ShowToast('Selected ' + selectionname(lb_selection.Items.Count, city.IPL[selipl].InstObjects[selitem].id));
+end;
+
+// Los vehiculos llevan la colision dentro del modelo y no en los archivos COL, de donde
+// salen los limites de los demas: sin esto medirian 0 y solo contaria su punto central al
+// buscar que se ve, que hay bajo el puntero y donde va su nota. Se mide una vez por modelo.
+procedure TGtaEditor.measurebounds(L, i: integer);
+var
+  info: TIDEinforecord;
+  box: TSnapBox;
+  k: integer;
+begin
+  with city.IPL[L].InstObjects[i] do
+  begin
+    if (id < 0) or (id > high(city.idemapping)) or (city.idemapping[id] = nil) then
+      exit;
+    info := city.idemapping[id] as TIDEinforecord;
+  end;
+  if (info.collbounds.radius > 0) or (Snapper.ModelBox(L, i, box) = False) then
+    exit;
+  with info.collbounds do
+  begin
+    radius := 0;
+    for k := 0 to 2 do
+    begin
+      min[k]    := box.lo[k];
+      max[k]    := box.hi[k];
+      center[k] := (box.lo[k] + box.hi[k]) / 2;
+      radius    := radius + sqr(box.hi[k] - center[k]);
+    end;
+    radius := sqrt(radius) + 0.01;   // nunca 0, para no medirlo otra vez
+  end;
+end;
+
+// Si en ese pixel podria verse un objeto con nota o propiedades: la linea que sale de el pasa por la
+// esfera de alguno. Es mucho mas barato que pickobject, que dibuja la escena.
+function TGtaEditor.nearnote(x, y: integer): boolean;
+const
+  UNKNOWN = 300;   // radio de los que no tienen colision
+var
+  proj, modl: TMatrix4d;
+  viewport: TVector4i;
+  a, b: TVector3d;
+  dir, rel: array[0..2] of double;
+  place: TVector3f;
+  len, along, radius, off: double;
+  L, i, k: integer;
+begin
+  Result := False;
+  L := high(city.IPL);   // los creados van todos en el ultimo
+  if L < 0 then
+    exit;
+  len := 0;
+  for i := 0 to high(city.IPL[L].InstObjects) do
+    with city.IPL[L].InstObjects[i] do
+    begin
+      if ((note = '') and (isstatic = False) and (LiveGroup(group) = False) and (prefab = 0)) or deleted then
+        continue;
+      if len = 0 then
+      begin
+        glGetDoublev(GL_PROJECTION_MATRIX, @proj);
+        glGetDoublev(GL_MODELVIEW_MATRIX, @modl);
+        glGetIntegerv(GL_VIEWPORT, @viewport);
+        gluUnProject(x, viewport[3] - y - 1, 0, modl, proj, viewport, @a[0], @a[1], @a[2]);
+        gluUnProject(x, viewport[3] - y - 1, 1, modl, proj, viewport, @b[0], @b[1], @b[2]);
+        for k := 0 to 2 do
+          dir[k] := b[k] - a[k];
+        len := sqrt(sqr(dir[0]) + sqr(dir[1]) + sqr(dir[2]));
+        if len = 0 then
+          exit;
+        for k := 0 to 2 do
+          dir[k] := dir[k] / len;
+      end;
+      radius := 0;
+      if (id >= 0) and (id <= high(city.idemapping)) and (city.idemapping[id] <> nil) then
+      begin
+        radius := (city.idemapping[id] as TIDEinforecord).collbounds.radius;
+        if radius > 0 then
+          radius := radius + geometry.VectorLength((city.idemapping[id] as TIDEinforecord).collbounds.center);
+      end;
+      if (radius = 0) or Effects.Spot(city.IPL[L].InstObjects[i], place) then
+        radius := UNKNOWN;
+      if id = SKIN_ID then
+        radius := SKIN_RADIUS;
+      for k := 0 to 2 do
+        rel[k] := Location[k] - a[k];
+      along := rel[0] * dir[0] + rel[1] * dir[1] + rel[2] * dir[2];
+      off   := sqr(rel[0]) + sqr(rel[1]) + sqr(rel[2]) - sqr(along);
+      if (along > -radius) and (off <= sqr(radius)) then
+        exit(True);
+    end;
+end;
+
+// Busca la nota, las propiedades y el grupo del objeto que hay bajo el puntero, para ensenarlas
+// abajo en el centro.
+procedure TGtaEditor.hovernote;
+const
+  EVERY   = 100;   // milisegundos entre dos miradas con el raton o la camara en marcha
+  MAX_AGE = 500;   // y con todo quieto: el objeto o su nota pueden cambiar
+var
+  pt: TPoint;
+  age: QWord;
+  picked: gluint;
+begin
+  GetCursorPos(pt);
+  pt := GlPanel.ScreenToClient(pt);
+  if (maploaded = False) or inmenu or RawPlacer.Active or gcp or sweeping or mousecontrol or Gizmo.Dragging or pnl_addide.Visible or
+    (pt.x < 0) or (pt.y < 0) or (pt.x >= GlPanel.Width) or (pt.y >= GlPanel.Height) or
+    overlayat(pt.x, pt.y) or (HintAt(pt.x, pt.y) >= 0) then
+  begin
+    notehover  := '';
+    propshover := '';
+    grouphover := 0;
+    prefabhover := 0;
+    hoveripl   := -1;
+    notetime   := 0;
+    exit;
+  end;
+
+  age := GetTickCount64 - notetime;
+  if age < EVERY then
+    exit;
+  if (age < MAX_AGE) and (pt.x = notepos.x) and (pt.y = notepos.y) and CompareMem(@notecam, @Camera, SizeOf(TCamera)) then
+    exit;
+  notepos    := pt;
+  notecam    := Camera;
+  notehover  := '';
+  propshover := '';
+  grouphover := 0;
+  prefabhover := 0;
+  hoveripl   := -1;
+  if (opt_hitbox = hbHover) or nearnote(pt.x, pt.y) then
+  begin
+    picked := pickobject(pt.x, pt.y);
+    if objectexists(loword(picked), hiword(picked)) then
+    begin
+      hoveripl   := loword(picked);
+      hoveritem  := hiword(picked);
+      notehover  := city.IPL[loword(picked)].InstObjects[hiword(picked)].note;
+      propshover := PropertiesText(city.IPL[loword(picked)].InstObjects[hiword(picked)]);
+      grouphover := city.IPL[loword(picked)].InstObjects[hiword(picked)].group;
+      prefabhover := city.IPL[loword(picked)].InstObjects[hiword(picked)].prefab;
+      // lo que ya se lee en el texto flotante del objeto no se repite
+      if TagShown(loword(picked), hiword(picked)) then
+      begin
+        if opt_tagnotes then
+          notehover := '';
+        if opt_tagstatic then
+          propshover := '';
+      end;
+    end;
+  end;
+  notetime := GetTickCount64;
+end;
+
+// Anade un objeto a la seleccion. Solo los de la misma clase que lo ya
+// seleccionado (creados o del mapa): si no, se llevaria tambien el suelo.
+procedure TGtaEditor.sweepadd(picked: gluint);
+var
+  L, item: integer;
+  text: string;
+begin
+  L    := loword(picked);
+  item := hiword(picked);
+  if (L < 1) or (L > high(city.IPL)) or (item > high(city.IPL[L].InstObjects)) then
+    exit;
+  text := format('%d %d', [L, item]);
+  if lb_selection.Items.IndexOf(text) <> -1 then
+    exit;
+  if (lb_selection.Items.Count > 0) and (selipl > 0) then
+    if city.IPL[L].InstObjects[item].added <> city.IPL[selipl].InstObjects[selitem].added then
+      exit;
+
+  lb_selection.Items.Add(text);
+  if city.IPL[L].InstObjects[item].prefab > 0 then
+    CompleteSelection(lb_selection.Items);
+  selipl       := L;
+  selitem      := item;
+  sweepchanged := True;
+end;
+
+procedure TGtaEditor.sweepbegin(x, y: integer);
+begin
+  sweeping  := True;
+  sweeppos  := Point(x, y);
+  sweeptime := 0;
+  sweepselect(x, y);
+end;
+
+// Selecciona todo lo que hay en la linea del raton hasta x, y: asi no se salta
+// objetos aunque vaya deprisa.
+procedure TGtaEditor.sweepselect(x, y: integer);
+const
+  MAX_AGE = 500;   // milisegundos; pueden haber aparecido modelos que faltaban
+var
+  i, steps, px, py: integer;
+  last, picked: gluint;
+  exact: boolean;
+begin
+  exact := False;
+  if (sweeptime = 0) or (GetTickCount64 - sweeptime > MAX_AGE) or
+    (CompareMem(@sweepcam, @Camera, SizeOf(TCamera)) = False) then
+  begin
+    if IdView.Start then
+      try
+        pickobject(x, y);
+        sweeptime := GetTickCount64;
+        sweepcam  := Camera;
+      finally
+        IdView.Stop;
+      end
+    else
+      exact := True; // sin sombreadores: solo lo que hay bajo el cursor
+  end;
+
+  steps := Max(Max(Abs(x - sweeppos.x), Abs(y - sweeppos.y)), 1);
+  if exact then
+    steps := 1;
+  last := 0;
+  for i := 1 to steps do
+  begin
+    px := sweeppos.x + round((x - sweeppos.x) * i / steps);
+    py := sweeppos.y + round((y - sweeppos.y) * i / steps);
+    if (px < 0) or (py < 0) or (px >= GlPanel.Width) or (py >= GlPanel.Height) or (HintAt(px, py) >= 0) or overlayat(px, py) then
+      continue;
+    if exact then
+      picked := pickobject(px, py)
+    else
+      picked := IdView.At(px, py);
+    if (picked <> 0) and (picked <> last) then
+      sweepadd(picked);
+    last := picked;
+  end;
+  sweeppos := Point(x, y);
+end;
+
+procedure TGtaEditor.endsweep;
+begin
+  leftheld := False;
+  sweeping := False;
+  if sweepchanged and (selipl > 0) then
+    refreshselectedobjectineditors();
+  sweepchanged := False;
+end;
+
+// Shift + doble clic: anade a la seleccion todos los objetos con el ID del que hay en
+// ese punto, de los creados o de los del mapa segun sea el. Si es un prefab, los de su nombre.
+procedure TGtaEditor.selectsametype(x, y: integer);
+var
+  list: TStringList;
+  L, item, i, count, wanted: integer;
+  mine: boolean;
+  picked: gluint;
+  name: string;
+begin
+  L    := selipl;
+  item := selitem;
+  if (axisready = False) or (Gizmo.HitTest(x, y) = ghNone) then   // sobre los ejes vale el activo
+  begin
+    picked := pickobject(x, y);
+    L      := loword(picked);
+    item   := hiword(picked);
+  end;
+  if objectexists(L, item) = False then
+    exit;
+
+  name := PlacedName(city.IPL[L].InstObjects[item].prefab);
+  if name <> '' then
+  begin
+    SelectPrefabs(name);
+    ShowToast(format('Selected %s, placed %d times', [name, CountPlaced(name)]));
+    exit;
+  end;
+
+  wanted := city.IPL[L].InstObjects[item].id;
+  mine   := city.IPL[L].InstObjects[item].added;
+  count  := 0;
+  list   := TStringList.Create;
+  try
+    list.Sorted := True;   // sin repetidos
+    // nunca se mezclan creados y del mapa, como en sweepadd
+    if objectexists(selipl, selitem) and (city.IPL[selipl].InstObjects[selitem].added = mine) then
+      list.AddStrings(lb_selection.Items);
+    selipl  := L;
+    selitem := item;
+    for L := 1 to high(city.IPL) do
+      for i := 0 to high(city.IPL[L].InstObjects) do
+        with city.IPL[L].InstObjects[i] do
+          if (id = wanted) and (added = mine) and (deleted = False) and (prefab = 0) then
+          begin
+            list.Add(format('%d %d', [L, i]));
+            Inc(count);
+          end;
+    lb_selection.Items.Assign(list);
+  finally
+    list.Free;
+  end;
+
+  refreshselectedobjectineditors;
+  name := IntToStr(wanted);
+  if findIDE(wanted, False) <> nil then
+    name := format('%s (%d)', [findIDE(wanted, False).ModelName, wanted]);
+  if count = 1 then
+    ShowToast('There is only one ' + name)
+  else
+    ShowToast(format('Selected %d objects: %s', [count, name]));
+end;
+
+// Al mover o girar con los ejes oculta el puntero; al soltar lo pone en su centro y lo
+// lleva con ellos mientras la camara frena, salvo que se mueva el raton.
+procedure TGtaEditor.axiscursor;
+var
+  pt: Tpoint;
+begin
+  if Gizmo.Dragging then
+  begin
+    axiscentered := False;
+    if axissaved and (axishidden = False) then
+    begin
+      axishidden     := True;
+      GlPanel.Cursor := crNone;
+    end;
+    exit;
+  end;
+
+  if axishidden then
+  begin
+    axishidden     := False;
+    axiscentered   := True;
+    GlPanel.Cursor := crDefault;
+  end
+  else if axiscentered then
+  begin
+    GetCursorPos(pt);
+    if (Gizmo.Following = False) or gcp or (pt.x <> axiscenter.x) or (pt.y <> axiscenter.y) then
+      axiscentered := False;
+  end;
+
+  if axiscentered and axisready and Gizmo.CenterAt(pt.x, pt.y) then
+  begin
+    axiscenter := GlPanel.ClientToScreen(pt);
+    SetCursorPos(axiscenter.x, axiscenter.y);
+  end;
+end;
+
+procedure TGtaEditor.dragobject;
+var
+  pt: Tpoint;
+begin
+  if leftheld and (keys[VK_LBUTTON] <= 13) then
+    endsweep; // se solto sin que llegara el aviso
+  if (mousecontrol = False) and (showaxis = False) and (leftheld = False) then
+    exit;
+  GetCursorPos(pt);
+  pt := GlPanel.ScreenToClient(pt);
+
+  if leftheld and (gcp = False) and (keys[vk_shift] > 13) then
+  begin
+    if sweeping = False then // Shift se pulso con el boton ya apretado
+    begin
+      mousecontrol := False;
+      sweepbegin(pt.x, pt.y);
+    end;
+    sweepselect(pt.x, pt.y);
+  end
+  else
+    sweeping := False;
+
+  if showaxis then
+    trackaxis(pt.x, pt.y);
+  if mousecontrol = False then
+    exit;
+  performmousemoving(pt.x, pt.y);
+end;
+
+// Si se estan cambiando las texturas de un objeto: no se dibuja nada encima del mapa.
+function TGtaEditor.cleanview: boolean;
+begin
+  Result := (wnd_materials <> nil) and wnd_materials.Visible;
+end;
+
+// Coloca los ejes en lo seleccionado; con varios objetos, axispos es el centro de todos.
+// False si no hay que mostrarlos: los originales del mapa no se pueden mover.
+function TGtaEditor.axisready: boolean;
+var
+  i, k, n, L, item, gap: integer;
+  text: string;
+  shown: array of TMapItem;
+begin
+  Result := False;
+  if (showaxis = False) or cleanview then
+    exit;
+
+  if Gizmo.Dragging = False then
+  begin
+    SetLength(axisobjs, lb_selection.Items.Count);
+    n := 0;
+    for i := 0 to High(axisobjs) do
+    begin
+      text := lb_selection.Items[i];   // 'ipl objeto'
+      gap  := pos(' ', text);
+      L    := StrToIntDef(copy(text, 1, gap - 1), -1);
+      item := StrToIntDef(copy(text, gap + 1, 20), -1);
+      if (L < 1) or (L > high(city.IPL)) then
+        continue;
+      if (item < 0) or (item > high(city.IPL[L].InstObjects)) then
+        continue;
+      if (city.IPL[L].InstObjects[item].added = False) or city.IPL[L].InstObjects[item].deleted then
+        continue;
+      axisobjs[n].item.ipl  := L;
+      axisobjs[n].item.item := item;
+      axisobjs[n].Location  := city.IPL[L].InstObjects[item].Location;
+      axisobjs[n].rux       := city.IPL[L].InstObjects[item].rux;
+      axisobjs[n].ruy       := city.IPL[L].InstObjects[item].ruy;
+      axisobjs[n].ruz       := city.IPL[L].InstObjects[item].ruz;
+      n := n + 1;
+    end;
+    SetLength(axisobjs, n);
+
+    if n = 1 then
+    begin
+      axispos    := axisobjs[0].Location;
+      axisrot[0] := axisobjs[0].rux;
+      axisrot[1] := axisobjs[0].ruy;
+      axisrot[2] := axisobjs[0].ruz;
+    end
+    else if n > 1 then
+      for k := 0 to 2 do
+      begin
+        axisrot[k] := 0;
+        axispos[k] := 0;
+        for i := 0 to n - 1 do
+          axispos[k] := axispos[k] + axisobjs[i].Location[k] / n;
+      end;
+  end;
+
+  if Length(axisobjs) = 0 then
+    exit;
+  if Gizmo.Dragging or Gizmo.Following then
+    AxisSpot.Hold(Camera)
+  else
+  begin
+    SetLength(shown, Length(axisobjs));
+    for i := 0 to High(axisobjs) do
+      shown[i] := axisobjs[i].item;
+    AxisSpot.Update(Camera, shown, axispos);
+  end;
+  Gizmo.Place(Camera, axispos, AxisSpot.At(axispos), GlPanel.Width, GlPanel.Height);
+  Result := True;
+end;
+
+// Sigue el puntero, en pixeles de la vista: marca el tirador que hay debajo o,
+// si ya se arrastra uno, mueve lo seleccionado.
+procedure TGtaEditor.trackaxis(x, y: integer);
+const
+  SNAP_PIXELS = 14;   // a que distancia se pega: en pantalla...
+  SNAP_MAX    = 4;    // ...y como mucho, en unidades del juego
+var
+  k: integer;
+  snap: boolean;
+  axes: TSnapAxes;
+begin
+  if Gizmo.Dragging = False then
+    hinthover := HintAt(x, y);
+
+  if axisready = False then
+  begin
+    Gizmo.EndDrag;
+    exit;
+  end;
+
+  if Gizmo.Dragging = False then
+  begin
+    if gcp or sweeping or overlayat(x, y) or (hinthover >= 0) or (x < 0) or (y < 0) or (x >= GlPanel.Width) or (y >= GlPanel.Height) then
+      Gizmo.Hot := ghNone
+    else
+      Gizmo.Hot := Gizmo.HitTest(x, y);
+    exit;
+  end;
+
+  snap := keys[vk_shift] > 13;
+  Gizmo.Drag(x, y, snap, keys[vk_control] > 13, axispos, axisrot[0], axisrot[1], axisrot[2]);
+
+  if snap and (Gizmo.Hot < ghRotX) then
+  begin
+    axes := [];
+    for k := 0 to 2 do
+      if Gizmo.Moves(k) then
+        Include(axes, k);
+    Snapper.Apply(axispos, axes, Min(SNAP_PIXELS * Gizmo.PixelSize, SNAP_MAX));
+  end
+  else
+    Snapper.Release;
+
+  moveaxisobjects;
+end;
+
+// Lleva los objetos agarrados a donde dicen los ejes, siempre desde como estaban
+// al agarrarlos.
+procedure TGtaEditor.moveaxisobjects;
+var
+  i, k: integer;
+  changed: boolean;
+  inst: TINST;
+  target: array of TAxisObject;
+begin
+  changed := False;
+  SetLength(target, Length(axisobjs));
+  for i := 0 to High(axisobjs) do
+  begin
+    inst      := city.IPL[axisobjs[i].item.ipl].InstObjects[axisobjs[i].item.item];
+    target[i] := axisobjs[i];
+    if Gizmo.Hot >= ghRotX then
+    begin
+      if Length(axisobjs) = 1 then
+      begin
+        target[i].rux := axisrot[0];
+        target[i].ruy := axisrot[1];
+        target[i].ruz := axisrot[2];
+      end
+      else
+      begin
+        target[i].rux := inst.rux;
+        target[i].ruy := inst.ruy;
+        target[i].ruz := inst.ruz;
+        Gizmo.TurnedAngles(axisobjs[i].rux, axisobjs[i].ruy, axisobjs[i].ruz, target[i].rux, target[i].ruy, target[i].ruz);
+        target[i].Location := Gizmo.TurnedPoint(axisobjs[i].Location);
+      end;
+    end
+    else
+    begin
+      if Length(axisobjs) = 1 then
+        target[i].Location := axispos
+      else
+        for k := 0 to 2 do
+          target[i].Location[k] := axisobjs[i].Location[k] + (axispos[k] - axisstart[k]);
+      if Snapper.Tilted then
+      begin
+        target[i].rux := inst.rux;
+        target[i].ruy := inst.ruy;
+        target[i].ruz := inst.ruz;
+        TurnAngles(axisobjs[i].rux, axisobjs[i].ruy, axisobjs[i].ruz, Snapper.TiltAxis, Snapper.TiltAngle,
+          target[i].rux, target[i].ruy, target[i].ruz);
+      end;
+    end;
+    if (inst.rux <> target[i].rux) or (inst.ruy <> target[i].ruy) or (inst.ruz <> target[i].ruz) then
+      changed := True;
+    for k := 0 to 2 do
+      if inst.Location[k] <> target[i].Location[k] then
+        changed := True;
+  end;
+  if changed = False then
+    exit;
+
+  if axissaved = False then
+    for i := 0 to High(axisobjs) do
+      makeundo(axisobjs[i].item.ipl, axisobjs[i].item.item, 1, 'edited');
+  axissaved := True;
+
+  for i := 0 to High(target) do
+  begin
+    inst := city.IPL[target[i].item.ipl].InstObjects[target[i].item.item];
+    inst.Location := target[i].Location;
+    if (inst.rux <> target[i].rux) or (inst.ruy <> target[i].ruy) or (inst.ruz <> target[i].ruz) then
+      inst.SetGTARotation(target[i].rux, target[i].ruy, target[i].ruz);
+  end;
+  panelpending := True;
+end;
+
+// Cuadro de abajo a la izquierda, con lo que se puede hacer en cada momento. Las
+// casillas las atiende GlPanelMouseDown.
+procedure TGtaEditor.drawaxishelp;
+var
+  shift, ctrl: boolean;
+  rows: array of THint;
+
+  // Una tecla que se puede cambiar; si no tiene, no sale.
+  procedure AddHot(hk: THotkey; const text: string; active: boolean = False);
+  begin
+    if HotkeyText(hk) = '' then
+      exit;
+    SetLength(rows, Length(rows) + 1);
+    rows[High(rows)] := KeyHint(HotkeyText(hk), text, active);
+  end;
+
+  procedure Add(const row: THint);
+  begin
+    SetLength(rows, Length(rows) + 1);
+    rows[High(rows)] := row;
+  end;
+
+begin
+  optionrow := -1;
+  rows      := nil;
+  if maploaded = False then
+    exit;
+
+  if RawPlacer.Active then
+  begin
+    Add(KeyHint('Click', 'Save this position', False));
+    Add(KeyHint('Ctrl+Click', 'Save it and place another', False));
+    AddHot(hkTurnLeft, 'Turn left');
+    AddHot(hkTurnRight, 'Turn right');
+    Add(KeyHint('Esc', 'Cancel', False));
+    DrawHints(GlPanel.Width, GlPanel.Height, rows, -1);
+    exit;
+  end;
+
+  shift := Gizmo.Dragging and (keys[vk_shift] > 13);
+  ctrl  := Gizmo.Dragging and (keys[vk_control] > 13);
+  if Gizmo.Dragging and (Gizmo.Hot >= ghRotX) then
+  begin
+    Add(KeyHint('Drag', 'Rotate', False));
+    Add(KeyHint('Shift', 'Snap to 5'#$C2#$B0, shift));
+    Add(KeyHint('Ctrl', 'Slow rotation', ctrl));
+  end
+  else
+  begin
+    if showaxis and (Length(axisobjs) > 0) then
+    begin
+      Add(KeyHint('Drag', 'Move', False));
+      Add(KeyHint('Shift', 'Snap to nearby objects', shift));
+      Add(KeyHint('Ctrl', 'Slow movement', ctrl));
+      optionrow := Length(rows);
+      Add(Option('Snap to created objects', Snapper.Mine));
+      Add(Option('Snap to map objects', Snapper.Map));
+    end;
+    if Gizmo.Dragging = False then
+    begin
+      if lb_selection.Items.Count > 0 then
+      begin
+        Add(KeyHint('Shift+Drag', 'Select more objects', sweeping));
+        Add(KeyHint('Shift+2 clicks', 'Select all of this type', False));
+        if PrefabSelected > 0 then
+          Add(KeyHint('Ctrl+Shift+Click', 'Select only one piece', False));
+      end;
+      if lb_selection.Items.Count > 0 then
+        AddHot(hkCopy, 'Copy');
+      if Length(copied) > 0 then
+        AddHot(hkPaste, 'Paste');
+      if lb_selection.Items.Count > 0 then
+        AddHot(hkDelete, 'Delete');
+      if undostack.Items.Count > 0 then
+        AddHot(hkUndo, 'Undo');
+      if redosteps.Count > 0 then
+        AddHot(hkRedo, 'Redo');
+      if mapopen then
+        AddHot(hkSave, 'Save map');
+      AddHot(hkMapOptions, 'Map Options');
+      if lb_selection.Items.Count = 0 then   // si no, ya son muchas
+      begin
+        AddHot(hkEditorOptions, 'Editor Options');
+        if mapopen then
+          AddHot(hkExport, 'Export Map');
+        Add(KeyHint('Esc', 'Menu', False));
+      end;
+      AddHot(hkObjects, 'Object Finder', (wnd_objfinder <> nil) and wnd_objfinder.Visible);
+      AddHot(hkTextures, 'Texture Finder', (wnd_texfinder <> nil) and wnd_texfinder.Visible);
+      AddHot(hkWorldMap, 'World Map', (wnd_worldmap <> nil) and wnd_worldmap.Visible);
+      AddHot(hkCamera, 'Camera', (wnd_camera <> nil) and wnd_camera.Visible);
+    end;
+  end;
+
+  if Length(rows) = 0 then
+    HideHints
+  else
+    DrawHints(GlPanel.Width, GlPanel.Height, rows, hinthover);
+end;
+
 procedure TGtaEditor.performmousemoving(X, Y: integer);
 var
+  oldpos: Tpoint;
   OutV, ObjV: TVector3d;
   SendV:      Tvector3f;
   newPos:     Tvector;
@@ -6247,6 +8656,7 @@ var
 
   mx, my: integer;
   chead:  single;
+  before: TPose;
 
 begin
 
@@ -6272,11 +8682,10 @@ end;
   if (mx = 0) and (my = 0) then
     exit; // nothing changed.
 
-  oyea.Lines.add(format('%d %d', [mx, my]));
-
+  before := PoseOf(city.IPL[selipl].InstObjects[selitem]);
   chead := camera.getheading;
 
-  if cb_autopick.Checked = True then
+  if mouseauto = True then
   begin
 
     if (MoveMode = SCREEN_ZAXIS) then
@@ -6284,11 +8693,11 @@ end;
 
       if keys[vk_control] > 13 then
       begin
-        lb_mmode.ItemIndex := 3;
+        mousemode := 3;
       end
       else
       begin
-        lb_mmode.ItemIndex := 1;
+        mousemode := 1;
       end;
 
     end
@@ -6297,11 +8706,11 @@ end;
 
       if keys[vk_control] > 13 then
       begin
-        lb_mmode.ItemIndex := 2;
+        mousemode := 2;
       end
       else
       begin
-        lb_mmode.ItemIndex := 0;
+        mousemode := 0;
       end;
 
     end;
@@ -6309,7 +8718,7 @@ end;
   end;
 
 
-  if lb_mmode.ItemIndex = 3 then
+  if mousemode = 3 then
   begin
     if my <> 0 then
 		begin
@@ -6326,7 +8735,7 @@ end;
 		end;
 	end;
 
-	if lb_mmode.ItemIndex = 1 then
+	if mousemode = 1 then
 	begin
 		if my < 0 then
 		begin
@@ -6342,7 +8751,7 @@ end;
 	end;
 
 
-	if lb_mmode.ItemIndex = 2 then
+	if mousemode = 2 then
 	begin
 		if mx <> 0 then
 		begin
@@ -6354,7 +8763,7 @@ end;
 
 
 
-	if lb_mmode.ItemIndex = 0 then
+	if mousemode = 0 then
 	begin
 		// left
 		if mx < 0 then
@@ -6388,7 +8797,9 @@ end;
 
   end;
 
-	updateeditorfromipl;
+  if PrefabOf(selipl, selitem) > 0 then
+    CarryPrefab(city.IPL[selipl].InstObjects[selitem], before);   // las demas piezas, detras
+  panelpending := True;
   a2mp;
 
   GetWindowRect(GlPanel.Handle, rect);
@@ -6400,8 +8811,12 @@ end;
   SetCursorPos(middleX, middleY);
   //  SetCursorPos(left + middleX, top + middleY + glpanel.top);
 
-  MouseXVal := GlPanel.Width div 2;
-  MouseYVal := GlPanel.Height div 2;
+  // Se lee donde ha quedado de verdad: con escalado de pantalla puede variar un
+  // pixel, y el objeto se iria moviendo solo.
+  GetCursorPos(oldpos);
+  oldpos    := GlPanel.ScreenToClient(oldpos);
+  MouseXVal := oldpos.x;
+  MouseYVal := oldpos.y;
 
   if cursorseen = True then
   begin
@@ -6458,50 +8873,13 @@ end;
 }
 end;
 
-procedure TGtaEditor.lb_mmodeDrawItem(Control: TWinControl; Index: integer; Rect: TRect; State: TOwnerDrawState);
-var
-  split2:   integer;
-  strname:  string;
-  actcolor: Tcolor;
-begin
-
-  with (Control as TListBox).Canvas do
-  begin
-    if odSelected in state then
-      brush.Color := clHighlight
-    else
-	  brush.Color := clBtnFace;
-
-    FillRect(Rect);
-
-    if odSelected in state then
-      drawedge((Control as TListBox).Canvas.handle, rect, BDR_SUNKEN, BF_SOFT or BF_RECT)
-    else
-      drawedge((Control as TListBox).Canvas.handle, rect, EDGE_RAISED, BF_SOFT or BF_RECT);
-
-    actcolor := clBtnText;
-    if odSelected in state then
-      actcolor := clHighlightText;
-
-    if odFocused in state then
-      drawfocusrect(rect);
-    inflaterect(rect, -3, -3);
-
-    (Control as TListBox).Canvas.brush.Style := bsclear;
-    (Control as TListBox).Canvas.TextOut(rect.Left, rect.top, strname);
-    (Control as TListBox).Canvas.TextOut(rect.Left, rect.top, (Control as TListBox).Items[Index]);
-
-  end;
-
-end;
-
 function TGtaEditor.calculatecenterofmapping: t3drect;
 var
   L, i: integer;
 begin
 
-  Result[0] := vectorgeometry.AffineVectorMake(99999, 999999, 99999);
-  Result[1] := vectorgeometry.AffineVectorMake(-99999, -999999, -99999);
+  Result[0] := geometry.AffineVectorMake(99999, 999999, 99999);
+  Result[1] := geometry.AffineVectorMake(-99999, -999999, -99999);
 
   for L := 0 to high(city.IPL) do
   begin
@@ -6535,168 +8913,216 @@ begin
 
 end;
 
+// F2: duplica lo seleccionado en el mismo sitio.
 procedure TGtaEditor.CloneSelection(switchnewobj: boolean);
-var
-	iplidx: integer;
-
-	i: integer;
-	tipl, titem: integer;
 begin
-	if selitem = 0 then
-		exit;
-		
-	for i:= 0 to lb_selection.items.count-1 do begin
-
-		textparser.setworkspace(lb_selection.Items[i]);
-
-		tipl:= textparser.intindex(0);
-		titem:= textparser.intindex(1);
-
-
-	iplidx := high(city.IPL);
-
-	setlength(city.IPL[iplidx].InstObjects, length(city.IPL[iplidx].InstObjects) + 1);
-
-	makeundogroup();
-	makeundo(iplidx, high(city.IPL[iplidx].InstObjects), 0, 'added object');
-
-	city.IPL[iplidx].InstObjects[high(city.IPL[iplidx].InstObjects)] := TINST.Create;
-
-	with city.IPL[iplidx].InstObjects[high(city.IPL[iplidx].InstObjects)] do
-	begin
-
-		id   := city.IPL[tipl].InstObjects[titem].id;
-		Name := 'added object!';
-		LoadedModelIndex := city.IPL[tipl].InstObjects[titem].LoadedModelIndex;
-
-		int_id   := 0;
-		Location := city.IPL[tipl].InstObjects[titem].Location;
-
-		rx := city.IPL[tipl].InstObjects[titem].rx;
-		ry := city.IPL[tipl].InstObjects[titem].ry;
-		rz := city.IPL[tipl].InstObjects[titem].rz;
-		rw := city.IPL[tipl].InstObjects[titem].rw;
-
-		rux := city.IPL[tipl].InstObjects[titem].rux;
-		ruy := city.IPL[tipl].InstObjects[titem].ruy;
-		ruz := city.IPL[tipl].InstObjects[titem].ruz;
-
-		lod := -1;
-
-		haslod  := False;
-		rootlod := True;
-
-		added   := True;
-		deleted := False;
-
-		if switchnewobj = True then
-		begin
-			selipl  := iplidx;
-			selitem := high(city.IPL[iplidx].InstObjects);
-		end;
-
-		mapedited();
-	end;
-
-
-	end;
-
-
-
-
-
-{
-	if selitem = 0 then
-		exit;
-
-	iplidx := high(city.IPL);
-
-  setlength(city.IPL[iplidx].InstObjects, length(city.IPL[iplidx].InstObjects) + 1);
-
-  city.IPL[iplidx].InstObjects[high(city.IPL[iplidx].InstObjects)] := TINST.Create;
-
-  //  outputdebugstring(PChar(format('added +1 inst for: %d, added inst idx is now %d', [iplidx, high(city.IPL[iplidx].InstObjects)])));
-
-  with city.IPL[iplidx].InstObjects[high(city.IPL[iplidx].InstObjects)] do
-  begin
-
-    id   := city.IPL[selipl].InstObjects[selitem].id;
-    Name := 'added object!';
-    LoadedModelIndex := city.IPL[selipl].InstObjects[selitem].LoadedModelIndex;
-
-    int_id   := 0;
-    Location := city.IPL[selipl].InstObjects[selitem].Location;
-
-    rx := city.IPL[selipl].InstObjects[selitem].rx;
-    ry := city.IPL[selipl].InstObjects[selitem].ry;
-    rz := city.IPL[selipl].InstObjects[selitem].rz;
-    rw := city.IPL[selipl].InstObjects[selitem].rw;
-
-    rux := city.IPL[selipl].InstObjects[selitem].rux;
-    ruy := city.IPL[selipl].InstObjects[selitem].ruy;
-    ruz := city.IPL[selipl].InstObjects[selitem].ruz;
-
-    lod := -1;
-
-    haslod  := False;
-    rootlod := True;
-
-    added   := True;
-    deleted := False;
-
-    mapedited();
-  end;
-
-
-}
+	pasteobjects(copyselection, switchnewobj);
 end;
 
-procedure TGtaEditor.importreadwriter;
+// Datos de los objetos seleccionados, sin los borrados.
+// Los datos de un objeto. Sin grupo: depende de que se copien los demas.
+function CopiedFrom(inst: TINST): TCopiedObject;
+begin
+	Result := Default(TCopiedObject);
+	Result.id       := inst.id;
+	Result.model    := inst.LoadedModelIndex;
+	Result.color1   := inst.carcolor1;
+	Result.color2   := inst.carcolor2;
+	Result.Location := inst.Location;
+	Result.rx       := inst.rx;
+	Result.ry       := inst.ry;
+	Result.rz       := inst.rz;
+	Result.rw       := inst.rw;
+	Result.rux      := inst.rux;
+	Result.ruy      := inst.ruy;
+	Result.ruz      := inst.ruz;
+	Result.distance := inst.draw_distance;
+	Result.materials := inst.newmaterials;
+	Result.note     := inst.note;
+	Result.isstatic := inst.isstatic;
+	Result.rawcar   := inst.rawcar;
+	Result.prefab     := inst.prefab;
+	Result.prefabname := PlacedName(inst.prefab);
+end;
+
+function TGtaEditor.copyselection: TCopiedObjects;
+var
+	i, n: integer;
+	inst: TINST;
+begin
+	SetLength(Result, lb_selection.items.count);
+	n := 0;
+	CountGroups(lb_selection.Items);
+
+	for i := 0 to lb_selection.items.count - 1 do
+	begin
+		textparser.setworkspace(lb_selection.Items[i]);
+		inst := city.IPL[textparser.intindex(0)].InstObjects[textparser.intindex(1)];
+		if inst.deleted then
+			continue;
+
+		Result[n] := CopiedFrom(inst);
+		if PieceSelected then
+			Result[n].prefabname := '';   // una pieza sola se copia suelta
+		// una parte de un grupo se copia suelta; entero, sera otro grupo
+		if LiveGroup(inst.group) and (Groups[inst.group - 1].picked = Groups[inst.group - 1].count) then
+			Result[n].group := inst.group;
+		n := n + 1;
+	end;
+
+	SetLength(Result, n);
+end;
+
+// Crea los objetos donde estaban al copiarlos. Con select, quedan seleccionados.
+procedure TGtaEditor.pasteobjects(const objects: TCopiedObjects; select: boolean);
+var
+	i, iplidx, item: integer;
+	inst: TINST;
+	copies: array of integer;   // grupo copiado -> el de sus copias
+	prefabs_: array of integer;   // y lo mismo con los prefabs
+begin
+	if (Length(objects) = 0) or (length(city.IPL) = 0) then
+		exit;
+
+	iplidx := high(city.IPL);
+	SetLength(copies, Length(Groups) + 1);
+	prefabs_ := nil;
+	makeundogroup();
+	if select then
+		lb_selection.items.clear;
+
+	for i := 0 to High(objects) do
+	begin
+		item := length(city.IPL[iplidx].InstObjects);
+		setlength(city.IPL[iplidx].InstObjects, item + 1);
+		inst := TINST.Create;
+		city.IPL[iplidx].InstObjects[item] := inst;
+		makeundo(iplidx, item, 0, 'added object');
+
+		inst.id   := objects[i].id;
+		inst.Name := 'added object!';
+
+		// el modelo pudo descargarse desde que se copio: entonces se carga solo
+		inst.LoadedModelIndex := -1;
+		if (objects[i].model >= 0) and (objects[i].model < GtaObject.ComponentCount) and
+			(GtaObject.Components[objects[i].model] is TDFFUnit) then
+			if TDFFUnit(GtaObject.Components[objects[i].model]).IDE = inst.id then
+				inst.LoadedModelIndex := objects[i].model;
+
+		inst.int_id    := 0;
+		inst.carcolor1 := objects[i].color1;
+		inst.carcolor2 := objects[i].color2;
+		inst.Location  := objects[i].Location;
+		inst.rx  := objects[i].rx;
+		inst.ry  := objects[i].ry;
+		inst.rz  := objects[i].rz;
+		inst.rw  := objects[i].rw;
+		inst.rux := objects[i].rux;
+		inst.ruy := objects[i].ruy;
+		inst.ruz := objects[i].ruz;
+		inst.draw_distance := objects[i].distance;
+		inst.newmaterials := objects[i].materials;
+		inst.note     := objects[i].note;
+		inst.isstatic := objects[i].isstatic;
+		inst.rawcar := objects[i].rawcar;
+		if (objects[i].group > 0) and (objects[i].group <= High(copies)) then
+		begin
+			if copies[objects[i].group] = 0 then
+				copies[objects[i].group] := CopyOfGroup(objects[i].group);
+			inst.group := copies[objects[i].group];
+		end;
+		if objects[i].prefabname <> '' then
+		begin
+			if objects[i].prefab > High(prefabs_) then
+				SetLength(prefabs_, objects[i].prefab + 1);
+			if prefabs_[objects[i].prefab] = 0 then
+				prefabs_[objects[i].prefab] := AddPlaced(objects[i].prefabname);
+			inst.prefab := prefabs_[objects[i].prefab];
+		end;
+
+		inst.lod     := -1;
+		inst.haslod  := False;
+		inst.rootlod := True;
+		inst.added   := True;
+		inst.deleted := False;
+		if inst.prefab = 0 then
+			addrecent(inst.id);   // las piezas no: se coloca el prefab, no ellas
+
+		if select then
+		begin
+			selipl  := iplidx;
+			selitem := item;
+			lb_selection.items.add(format('%d %d', [iplidx, item]));
+		end;
+	end;
+
+	mapedited();
+	makeundogroup();
+	if select then
+		refreshselectedobjectineditors();
+	saveeditorinfo();
+end;
+
+// Anade al mapa los objetos de unas lineas de codigo. Devuelve cuantas valian.
+function TGtaEditor.importlines(lines: TStrings): integer;
 var
   L, i, j, o: integer;
   tmpstr:   string;
   iplidx:   integer;
+  before, removed, positions: integer;
   iscar:    boolean;
   idei:     integer;
   tempoint: tvector3f;
   radius:   single;
   sinx, siny, sinz, cosx, cosy, cosz: single;
+  created: TStringList;   // variables de los objetos creados, para sus texturas
+  notes: TStringList;     // la de cada linea
 
 begin
 
+  BeginGroupImport(lines);
+  BeginPrefabImport;
+  positions := ImportRawPos(lines);
+  created := TStringList.Create;
+  notes  := TStringList.Create;
+  lines  := PawnStatements(lines, notes);
   iplidx := high(city.IPL);
+  before := length(city.IPL[iplidx].InstObjects);
+  removed := 0;
 
-  for i := 0 to readwriter.Lines.Count - 1 do
+  for i := 0 to lines.Count - 1 do
   begin
 
 	try
     iscar := False;
+    if ImportMaterial(lines[i], created) or ImportStatic(lines[i], created) then
+      continue;
 
-    j := pos('createobject', lowercase(readwriter.Lines[i]));
+    j := pos('createobject', lowercase(lines[i]));
 
     // not found, try streamer createdynamicobject
     if j = 0 then
-      j := pos('createdynamicobject', lowercase(readwriter.Lines[i]));
+      j := pos('createdynamicobject', lowercase(lines[i]));
 
     if j = 0 then
     begin
-      j := pos('removebuildingforplayer', lowercase(readwriter.Lines[i]));
+      j := pos('removebuildingforplayer', lowercase(lines[i]));
 
       if j > 0 then
       begin
 
-        j := pos('(', readwriter.Lines[i]);
-        o := pos(')', readwriter.Lines[i]);
+        j := pos('(', lines[i]);
+        o := pos(')', lines[i]);
 
         if j > 0 then
         begin
-		  tmpstr := copy(readwriter.Lines[i], j + 1, o - j - 1);
+		  tmpstr := copy(lines[i], j + 1, o - j - 1);
 
           tmpstr := textparser.stripcomments('//', tmpstr);
           textparser.setworkspace(tmpstr);
 
           idei     := textparser.intindex(1);
-          tempoint := vectorgeometry.AffineVectorMake(textparser.fltindex(2), textparser.fltindex(3), textparser.fltindex(4));
+          tempoint := geometry.AffineVectorMake(textparser.fltindex(2), textparser.fltindex(3), textparser.fltindex(4));
           radius   := textparser.fltindex(5);
 
           for L := 0 to high(city.IPL) do
@@ -6707,11 +9133,15 @@ begin
               with city.IPL[L].InstObjects[j] do
               begin
 
-                if id <> idei then
+                // como en el juego, no quita objetos creados: en un .pwn van antes
+                if (id <> idei) or added then
                   continue;
 
-                if (vectorgeometry.VectorDistance(Location, tempoint) < radius) then
+                if (geometry.VectorDistance(Location, tempoint) < radius) then
+                begin
                   Deleted := True;
+                  removed := removed + 1;
+                end;
 
               end;
             end;
@@ -6728,16 +9158,16 @@ begin
 
 	if j = 0 then
 	begin
-      j := pos('createvehicle', lowercase(readwriter.Lines[i]));
+      j := pos('createvehicle', lowercase(lines[i]));
 
       if j = 0 then
-        j := pos('addstaticvehicle', lowercase(readwriter.Lines[i]));
+        j := pos('addstaticvehicle', lowercase(lines[i]));
 
       if j = 0 then
-        j := pos('addvehicle', lowercase(readwriter.Lines[i]));
+        j := pos('addvehicle', lowercase(lines[i]));
 
       if j = 0 then
-        j := pos('addspecialvehicle', lowercase(readwriter.Lines[i]));
+        j := pos('addspecialvehicle', lowercase(lines[i]));
 
 
       if (j <> 0) then
@@ -6748,15 +9178,19 @@ begin
 	if j = 0 then
       continue; // no CreateObject no cake!
 
-    j := pos('(', readwriter.Lines[i]);
-    o := pos(')', readwriter.Lines[i]);
+    j := pos('(', lines[i]);
+    o := pos(')', lines[i]);
 
     if j > 0 then
     begin
-      tmpstr := copy(readwriter.Lines[i], j + 1, o - j - 1);
+      tmpstr := copy(lines[i], j + 1, o - j - 1);
 
       tmpstr := textparser.stripcomments('//', tmpstr);
       textparser.setworkspace(tmpstr);
+
+      // en un archivo entero hay lineas que no crean nada: CreateObject(modelid, ...)
+      if StrToIntDef(trim(textparser.indexed(0)), 0) <= 0 then
+        continue;
 
       setlength(city.IPL[iplidx].InstObjects, length(city.IPL[iplidx].InstObjects) + 1);
 
@@ -6768,7 +9202,7 @@ begin
         //if textparser.indexed(0) > 0 
 
         try
-          id   := StrToInt(textparser.indexed(0));
+          id   := StrToInt(trim(textparser.indexed(0)));
           Name := 'added object!';
           LoadedModelIndex := -1;
 
@@ -6786,7 +9220,12 @@ begin
 
           end
           else
+          begin
             SetGTARotation(textparser.fltindex(4), textparser.fltindex(5), textparser.fltindex(6));
+            // en CreateDynamicObject ese parametro es el mundo virtual
+            if (pos('createobject', lowercase(lines[i])) > 0) and (textparser.foo.Count > 7) then
+              draw_distance := StrToFloatDef(trim(textparser.indexed(7)), 0);
+          end;
 
           lod := -1;
 
@@ -6795,6 +9234,9 @@ begin
 
           added   := True;
           deleted := False;
+          ReadNote(notes[i], city.IPL[iplidx].InstObjects[high(city.IPL[iplidx].InstObjects)]);
+          if iscar = False then
+            created.AddObject(ObjectVariable(lines[i]), city.IPL[iplidx].InstObjects[high(city.IPL[iplidx].InstObjects)]);
         except
         end;
 
@@ -6806,53 +9248,40 @@ begin
 
 	end;
 
-  mapedited();
-
+  created.Free;
+  notes.Free;
+  lines.Free;   // la copia de PawnStatements
+  Result := length(city.IPL[iplidx].InstObjects) - before + removed + positions;
+  if Result > 0 then
+    mapedited();
 end;
 
-procedure TGtaEditor.brn_importpasteClick(Sender: TObject);
-begin
-
-  readwriter.Lines.SetText(PChar(clipboard.astext));
-
-  importreadwriter();
-end;
-
-procedure TGtaEditor.btn_transformallClick(Sender: TObject);
+function TGtaEditor.importreadwriter: boolean;
 var
-	i, tipl, titem: integer;
-	fx, fy, fz: single;
+  n, first: integer;
 begin
-
-	textparser.setworkspace(inp_transformer.Text);
-
-	if codeupdating = True then
-			exit;
-
-	fx:= textparser.fltindex(0);
-	fy:= textparser.fltindex(1);
-	fz:= textparser.fltindex(2);
-
-	for i:= 0 to lb_selection.items.count-1 do begin
-
-	textparser.setworkspace(lb_selection.Items[i]);
-
-	tipl:= textparser.intindex(0);
-	titem:= textparser.intindex(1);
-
-	if city.IPL[tipl].InstObjects[titem].added = False then
-		continue;
-
-	city.IPL[tipl].InstObjects[titem].Location[0]:= city.IPL[tipl].InstObjects[titem].Location[0] + fx;
-	city.IPL[tipl].InstObjects[titem].Location[1]:= city.IPL[tipl].InstObjects[titem].Location[1] + fy;
-	city.IPL[tipl].InstObjects[titem].Location[2]:= city.IPL[tipl].InstObjects[titem].Location[2] + fz;
-
-	end;
+  first := length(city.IPL[high(city.IPL)].InstObjects);
+  n := importlines(readwriter.Lines);
+  Result := n > 0;
+  if n = 0 then
+    MessageDlg('No objects were found to import.', mtInformation, [mbOK], 0)
+  else
+  begin
+    ShowToast(format('%d objects imported', [n]));
+    lookatnew(first);
+  end;
 end;
 
-procedure TGtaEditor.btn_rstanglesClick(Sender: TObject);
+procedure TGtaEditor.mi_importpasteClick(Sender: TObject);
 begin
-inp_rotations.Text:= '000.0000, 000.0000, 000.0000';
+
+  if (ensureworld = False) or (readytoimport = False) then
+  begin
+    leavemenu(False);
+    exit;
+  end;
+  readwriter.Lines.SetText(PChar(clipboard.astext));
+  leavemenu(importreadwriter);
 end;
 
 procedure TGtaEditor.dassaddsaClick(Sender: TObject);
@@ -6885,318 +9314,6 @@ begin
 
 end;
 
-procedure TGtaEditor.fuckbuttonClick(Sender: TObject);
-var
-	coll, coll2: TColObject;
-	i: integer;
-	ms: Tmemorystream;
-begin
-
-coll:= TColObject.Create(application);
-coll2:= TColObject.Create(application);
-
-ms:= Tmemorystream.create();
-ms.LoadFromFile('C:\Documents and Settings\Jernej\Desktop\tram_merge.col');
-
-coll.LoadFromStream(ms);
-coll2.LoadFromStream(ms);
-
-setlength(coll.Box, length(coll2.box));
-
-for i:= 0 to high(coll2.Box) do begin
-	coll.Box[i]:= coll2.box[i];
-end;
-
-ms.SetSize(0);
-coll.SaveToStream(handle, ms, true);
-
-ms.savetofile('C:\Documents and Settings\Jernej\Desktop\SUCCESS.col');
-
-ms.free;
-
-
-end;
-
-procedure TGtaEditor.nudgeleftClick(Sender: TObject);
-var
-	i, tipl, titem: integer;
-	chead: single;
-begin
-
-	chead := camera.getheading;
-
-	for i:= 0 to lb_selection.items.count-1 do begin
-
-	textparser.setworkspace(lb_selection.Items[i]);
-
-	tipl:= textparser.intindex(0);
-	titem:= textparser.intindex(1);
-
-	if city.IPL[tipl].InstObjects[titem].added = False then
-		continue;
-		city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] + (cos(chead + 1.57079633) * nudgemp);
-		city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] + (sin(chead + 1.57079633) * nudgemp);
-	end;
-
-	codeupdating := true;
-	updatenudgeedtors();
-	codeupdating := False;
-
-end;
-
-procedure TGtaEditor.nudgerightClick(Sender: TObject);
-var
-	i, tipl, titem: integer;
-	chead: single;
-begin
-
-	chead := camera.getheading;
-
-	for i:= 0 to lb_selection.items.count-1 do begin
-
-	textparser.setworkspace(lb_selection.Items[i]);
-
-	tipl:= textparser.intindex(0);
-	titem:= textparser.intindex(1);
-
-	if city.IPL[tipl].InstObjects[titem].added = False then
-		continue;
-		city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] - (cos(chead + 1.57079633) * nudgemp);
-		city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] - (sin(chead + 1.57079633) * nudgemp);
-	end;
-
-	codeupdating := true;
-	updatenudgeedtors();
-	codeupdating := False;
-
-end;
-
-procedure TGtaEditor.nudgeupClick(Sender: TObject);
-var
-	i, tipl, titem: integer;
-	chead: single;
-begin
-
-	chead := camera.getheading;
-
-	for i:= 0 to lb_selection.items.count-1 do begin
-
-	textparser.setworkspace(lb_selection.Items[i]);
-
-	tipl:= textparser.intindex(0);
-	titem:= textparser.intindex(1);
-
-	if city.IPL[tipl].InstObjects[titem].added = False then
-		continue;
-		city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] + (cos(chead) * nudgemp);
-		city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] + (sin(chead) * nudgemp);
-	end;
-
-	codeupdating := true;
-	updatenudgeedtors();
-	codeupdating := False;
-
-
-end;
-
-procedure TGtaEditor.nudgedownClick(Sender: TObject);
-var
-	i, tipl, titem: integer;
-	chead: single;
-begin
-
-	chead := camera.getheading;
-
-	for i:= 0 to lb_selection.items.count-1 do begin
-
-	textparser.setworkspace(lb_selection.Items[i]);
-
-	tipl:= textparser.intindex(0);
-	titem:= textparser.intindex(1);
-
-	if city.IPL[tipl].InstObjects[titem].added = False then
-		continue;
-			city.IPL[tipl].InstObjects[titem].Location[0] := city.IPL[tipl].InstObjects[titem].Location[0] - (cos(chead) * nudgemp);
-			city.IPL[tipl].InstObjects[titem].Location[1] := city.IPL[tipl].InstObjects[titem].Location[1] - (sin(chead) * nudgemp);
-	end;
-
-	codeupdating := true;
-	updatenudgeedtors();
-	codeupdating := False;
-
-end;
-
-procedure TGtaEditor.nudge_powerChange(Sender: TObject);
-begin
-nudgemp:= nudge_power.position * (0.5 / 500);
-Label52.caption:= format('nudge power: %0.4f', [nudgemp]);
-end;
-
-procedure TGtaEditor.nudgeraiseClick(Sender: TObject);
-var
-	i, tipl, titem: integer;
-	chead: single;
-begin
-
-	chead := camera.getheading;
-
-	for i:= 0 to lb_selection.items.count-1 do begin
-
-	textparser.setworkspace(lb_selection.Items[i]);
-
-	tipl:= textparser.intindex(0);
-	titem:= textparser.intindex(1);
-
-	if city.IPL[tipl].InstObjects[titem].added = False then
-		continue;
-
-		city.IPL[selipl].InstObjects[selitem].Location[2] := city.IPL[selipl].InstObjects[selitem].Location[2] + nudgemp;
-	end;
-end;
-
-procedure TGtaEditor.nudgelowClick(Sender: TObject);
-var
-	i, tipl, titem: integer;
-	chead: single;
-begin
-
-	chead := camera.getheading;
-
-	for i:= 0 to lb_selection.items.count-1 do begin
-
-	textparser.setworkspace(lb_selection.Items[i]);
-
-	tipl:= textparser.intindex(0);
-	titem:= textparser.intindex(1);
-
-	if city.IPL[tipl].InstObjects[titem].added = False then
-		continue;
-
-		city.IPL[selipl].InstObjects[selitem].Location[2] := city.IPL[selipl].InstObjects[selitem].Location[2] - nudgemp;
-	end;
-end;
-
-procedure TGtaEditor.BitBtn4Click(Sender: TObject);
-begin
-inp_ax.text:= format('%0.4f', [strtofloat(inp_ax.text) - nudgemp]);
-end;
-
-procedure TGtaEditor.BitBtn5Click(Sender: TObject);
-begin
-inp_ax.text:= format('%0.4f', [strtofloat(inp_ax.text) + nudgemp]);
-end;
-
-procedure TGtaEditor.btn_thingsgodownClick(Sender: TObject);
-begin
-inp_ay.text:= format('%0.4f', [strtofloat(inp_ay.text) - nudgemp]);
-end;
-
-procedure TGtaEditor.BitBtn2Click(Sender: TObject);
-begin
-inp_ay.text:= format('%0.4f', [strtofloat(inp_ay.text) + nudgemp]);
-end;
-
-procedure TGtaEditor.BitBtn6Click(Sender: TObject);
-begin
-inp_az.text:= format('%0.4f', [strtofloat(inp_az.text) + nudgemp]);
-end;
-
-procedure TGtaEditor.btn_rotatelClick(Sender: TObject);
-begin
-inp_rz.text:= format('%0.4f', [strtofloat(inp_rz.text) - nudgerotmp]);
-end;
-
-procedure TGtaEditor.btn_arrrClick(Sender: TObject);
-begin
-inp_rz.text:= format('%0.4f', [strtofloat(inp_rz.text) + nudgerotmp]);
-end;
-
-procedure TGtaEditor.inp_axChange(Sender: TObject);
-begin
-
-if codeupdating = true then exit;
-
-codeupdating := True;
-try
-textparser.setworkspace(inp_coordsedit.text);
-inp_coordsedit.text:= format('%s, %s, %s', [inp_ax.Text, inp_ay.Text, inp_az.Text]);
-inp_rotations.Text := Format('%s, %s, %s', [inp_rx.text, inp_ry.text, inp_rz.text]);
-codeupdating := false;
-inp_coordseditChange(inp_coordsedit);
-except end;
-
-end;
-
-procedure TGtaEditor.BitBtn7Click(Sender: TObject);
-begin
-inp_az.text:= format('%0.4f', [strtofloat(inp_az.text) - nudgemp]);
-end;
-
-procedure TGtaEditor.btn_loadwithcolsClick(Sender: TObject);
-begin
-btn_wantcols.checked:= true;
-btn_load.click;
-end;
-
-procedure TGtaEditor.btn_rxdClick(Sender: TObject);
-begin
-inp_rx.text:= format('%0.4f', [strtofloat(inp_rx.text) - nudgerotmp]);
-end;
-
-procedure TGtaEditor.btn_rxuClick(Sender: TObject);
-begin
-inp_rx.text:= format('%0.4f', [strtofloat(inp_rx.text) + nudgerotmp]);
-end;
-
-procedure TGtaEditor.btn_rydClick(Sender: TObject);
-begin
-inp_ry.text:= format('%0.4f', [strtofloat(inp_ry.text) - nudgerotmp]);
-end;
-
-procedure TGtaEditor.btn_ryuClick(Sender: TObject);
-begin
-inp_ry.text:= format('%0.4f', [strtofloat(inp_ry.text) + nudgerotmp]);
-end;
-
-procedure TGtaEditor.updatenudgeedtors;
-begin
-if (selipl < 1) or (selitem < 0) then exit;
-
-	with city.IPL[selipl].InstObjects[selitem] do
-	begin
-		inp_ax.Text := Format('%1.4f', [Location[0]]);
-		inp_ay.Text := Format('%1.4f', [Location[1]]);
-		inp_az.Text := Format('%1.4f', [Location[2]]);
-		inp_rx.Text := Format('%1.4f', [rux]);
-		inp_ry.Text := Format('%1.4f', [ruy]);
-		inp_rz.Text := Format('%1.4f', [ruz]);
-	end;
-end;
-
-procedure TGtaEditor.TabSheet2Resize(Sender: TObject);
-var
-b: integer;
-begin
-
-b:= PFListFiltered.Columns;
-
-if b = 0 then
-	b:= 1;
-
-PFListFiltered.ItemHeight:= PFListFiltered.ClientWidth div b;
-end;
-
-procedure TGtaEditor.btn_cyclecolumnsClick(Sender: TObject);
-begin
-
-if PFListFiltered.columns = 2 then
-	PFListFiltered.columns:= 0
-else
-	PFListFiltered.columns:= 2;
-
-TabSheet2Resize(TabSheet2);
-
-end;
 
 procedure TGtaEditor.switch2img(imgidx: integer);
 begin
@@ -7208,15 +9325,10 @@ begin
 
 end;
 
-procedure TGtaEditor.makeundo(iplf, ipli: integer; typ: integer; reason:string);
+// Un objeto en una linea, para las listas de deshacer y rehacer.
+function TGtaEditor.objectstate(group, iplf, ipli: integer; const reason: string): string;
 begin
-
-// type 0: delete this object on undo (was added later), type 1: revert to previous settings.
-
-if typ = 0 then
-	undostack.Items.Add(format('0,%d,%d,%d,%s', [undogroup, iplf, ipli, reason]))
-else
-	undostack.Items.Add(format('1,%d,%d,%d,%d,%s,%0.9f,%0.9f,%0.9f,%0.9f,%0.9f,%0.9f,%0.9f,%d,%d,%0.9f,%0.9f,%0.9f,%d,%d,%s', [undogroup,
+	Result := format('1,%d,%d,%d,%d,%s,%0.9f,%0.9f,%0.9f,%0.9f,%0.9f,%0.9f,%0.9f,%d,%d,%0.9f,%0.9f,%0.9f,%d,%d,%0.4f,%s,%s,%s', [group,
 	iplf,
 	ipli,
 	city.IPL[iplf].InstObjects[ipli].id,
@@ -7235,39 +9347,59 @@ else
 	city.IPL[iplf].InstObjects[ipli].ruz,
 	city.IPL[iplf].InstObjects[ipli].carcolor1,
 	city.IPL[iplf].InstObjects[ipli].carcolor2,
-	reason]
-	));
+	city.IPL[iplf].InstObjects[ipli].draw_distance,
+	MaterialsToText(city.IPL[iplf].InstObjects[ipli].newmaterials),
+	ExtrasToText(city.IPL[iplf].InstObjects[ipli]),
+	reason]);
+end;
+
+// Grupo de una linea de esas listas; cada grupo se deshace de una vez.
+function undogroupof(const line: string): integer;
+begin
+	textparser.setworkspace(line);
+	Result := textparser.intindex(1);
+end;
+
+procedure TGtaEditor.makeundo(iplf, ipli: integer; typ: integer; reason:string);
+var
+	i: integer;
+	kind, saved: string;
+begin
+
+// Al deshacer se vuelve al primer estado del grupo: con guardar ese basta.
+	saved := format(',%d,%d,%d,', [undogroup, iplf, ipli]);
+	for i := undostack.Items.Count - 1 downto 0 do
+	begin
+		kind := undostack.Items[i];
+		if pos(format(',%d,', [undogroup]), kind) <> 2 then
+			break; // otro grupo
+		if pos(saved, kind) = 2 then
+			exit;
+	end;
+
+	redostates.Clear;	// un cambio nuevo: ya no hay nada que rehacer
+	redosteps.Clear;
+
+// type 0: delete this object on undo (was added later), type 1: revert to previous settings.
+
+if typ = 0 then
+	undostack.Items.Add(format('0,%d,%d,%d,%s', [undogroup, iplf, ipli, reason]))
+else
+	undostack.Items.Add(objectstate(undogroup, iplf, ipli, reason));
 
 end;
 
-procedure TGtaEditor.btn_undoClick(Sender: TObject);
+// Vuelve a poner un objeto como estaba al guardar esa linea.
+procedure TGtaEditor.restorestate(const line: string);
 var
 	iplf, ipli: integer;
-	thisgroup: integer;
-	canquit: boolean;
-	hits: integer;
 begin
-
-if undostack.items.count < 1 then exit;
-
-hits:= 0;
-canquit:= false;
-
-textparser.setworkspace(undostack.Items[undostack.items.count-1]);
-thisgroup:= textparser.intindex(1);
-
-repeat
-
-if (thisgroup <> textparser.intindex(1)) then
-	exit;
-
-if (textparser.intindex(0) = 0) then begin
-	city.IPL[textparser.intindex(2)].InstObjects[textparser.intindex(3)].deleted:= true;
-end else begin
-
+	textparser.setworkspace(line);
 	iplf:= textparser.intindex(2);
 	ipli:= textparser.intindex(3);
 
+	if city.IPL[iplf].InstObjects[ipli].id <> textparser.intindex(4) then
+		city.IPL[iplf].InstObjects[ipli].LoadedModelIndex:= -1; // otro modelo
 	city.IPL[iplf].InstObjects[ipli].id:= textparser.intindex(4);
 	city.IPL[iplf].InstObjects[ipli].Name:= textparser.indexed(5);
 	city.IPL[iplf].InstObjects[ipli].Location[0]:= textparser.fltindex(6);
@@ -7284,29 +9416,67 @@ end else begin
 	city.IPL[iplf].InstObjects[ipli].ruz:= textparser.fltindex(17);
 	city.IPL[iplf].InstObjects[ipli].carcolor1:= textparser.intindex(18);
 	city.IPL[iplf].InstObjects[ipli].carcolor2:= textparser.intindex(19);
-
+	city.IPL[iplf].InstObjects[ipli].draw_distance:= textparser.fltindex(20);
+	city.IPL[iplf].InstObjects[ipli].newmaterials:= TextToMaterials(textparser.indexed(21));
+	TextToExtras(textparser.indexed(22), city.IPL[iplf].InstObjects[ipli]);
 end;
 
-	undostack.Items.Delete(undostack.items.count-1);
-
-if undostack.items.count < 1 then
-	exit;
-
-	textparser.setworkspace(undostack.Items[undostack.items.count-1]);
-
-	hits:= hits + 1;
-
-	if hits > 100 then
+// CTRL+Z: deshace el ultimo grupo de cambios.
+procedure TGtaEditor.undolast;
+var
+	line: string;
+	iplf, ipli, group: integer;
+begin
+	if undostack.Items.Count < 1 then
 		exit;
+	group := undogroupof(undostack.Items[undostack.Items.Count - 1]);
+	panelpending := selipl > 0;
 
-until canquit = true;
+	while (undostack.Items.Count > 0) and (undogroupof(undostack.Items[undostack.Items.Count - 1]) = group) do
+	begin
+		line := undostack.Items[undostack.Items.Count - 1];
+		textparser.setworkspace(line);
+		iplf := textparser.intindex(2);
+		ipli := textparser.intindex(3);
 
+		// para rehacer: como estaba antes de deshacer, y este mismo paso
+		redostates.Add(objectstate(group, iplf, ipli, 'redo'));
+		redosteps.Add(line);
 
+		if line[1] = '0' then
+			city.IPL[iplf].InstObjects[ipli].deleted := True
+		else
+			restorestate(line);
+		undostack.Items.Delete(undostack.Items.Count - 1);
+	end;
+	makeundogroup;	// lo siguiente no se junta con lo que queda en la lista
+end;
+
+// CTRL+Y: rehace lo ultimo que se deshizo. Un cambio nuevo vacia la lista.
+procedure TGtaEditor.redolast;
+var
+	group, last: integer;
+begin
+	if redosteps.Count < 1 then
+		exit;
+	group := undogroupof(redosteps[redosteps.Count - 1]);
+	panelpending := selipl > 0;
+
+	while (redosteps.Count > 0) and (undogroupof(redosteps[redosteps.Count - 1]) = group) do
+	begin
+		last := redosteps.Count - 1;
+		restorestate(redostates[last]);
+		undostack.Items.Add(redosteps[last]);
+		redostates.Delete(last);
+		redosteps.Delete(last);
+	end;
+	makeundogroup;
 end;
 
 procedure TGtaEditor.makeundogroup;
 begin
-	undogroup:= undogroup + 1;
+	if undohold = False then
+		undogroup:= undogroup + 1;
 end;
 
 procedure TGtaEditor.QuickSort(iLo, iHi: Integer);
@@ -7336,109 +9506,6 @@ begin
 	 if Lo < iHi then QuickSort(Lo, iHi) ;
 end;
 
-function EnumScreensProc(hm: HScreen; dc: HDC; r: PRect; Data: Pointer): boolean; stdcall;
-var
-  moninfo: tagScreenINFOEXA;
-  display: TDisplayDeviceA;
-begin
-  // 1 new Screen!
-
-    setlength(Screens, length(Screens) + 1);
-
-    // get Screen resolution, flags, etc..
-    fillchar(moninfo, sizeof(moninfo), 0);
-    moninfo.cbSize := 72;
-		GetMonitorInfoA(hm, @moninfo);
-
-	//  move(moninfo.szDevice, Screens[length(Screens)-1].name, 32); // no longer used, see below
-		move(r^, Screens[length(Screens) - 1].Rect, sizeof(Trect));
-		Screens[length(Screens) - 1].def := moninfo.dwFlags and ScreenINFOF_PRIMARY = ScreenINFOF_PRIMARY;
-
-		Screens[length(Screens) - 1].depth := GetDeviceCaps(hm, BITSPIXEL);
-
-
-    // get proper device name
-    display.cb := sizeof(display);
-    EnumDisplayDevicesA(nil, length(Screens) - 1, display, 0);
-
-		move(display.DeviceString, Screens[length(Screens) - 1].Name, 128);
-
-  Result := True;
-end;
-
-procedure TGtaEditor.btn_reportClick(Sender: TObject);
-var
-	i: integer;
-	tempdc: hdc;
-	buffer: pchar;
-	reg: tregistry;
-begin
-	wnd_report.reports.lines.clear;
-
-	wnd_report.reports.lines.add(wnd_about.Label1.caption);
-	wnd_report.reports.lines.add('');
-
-	TempDC:= GetDC(GetDesktopWindow());
-	i:= GetDeviceCaps(TempDC, BITSPIXEL);
-
-	wnd_report.reports.lines.add('Primary screen color depth: ' + inttostr(i) + ' bits.');
-
-	if length(Screens) = 0 then
-		EnumDisplayMonitors(0, nil, @EnumScreensProc, self);
-
-	for i:= 0 to high(Screens) do begin
-
-
-		wnd_report.reports.lines.add(format('Screen %s default: %d resolution: %dx%d location (%d, %d ) ',
-		[Screens[i].Name, integer(Screens[i].def),
-
-		Screens[i].rect.right - Screens[i].rect.left, Screens[i].rect.bottom - Screens[i].rect.top,
-
-		Screens[i].rect.left, Screens[i].rect.top
-
-		] ));
-
-	end;
-
-	wnd_report.reports.lines.add('');
-	wnd_report.reports.lines.add('Running from: ' + application.exename);
-
- 	Reg := TRegistry.Create;
- 	Reg.RootKey := HKEY_CURRENT_USER;
-	Reg.OpenKey('SOFTWARE\Rockstar Games\GTA San Andreas\Installation', False);
-	if Reg.ValueExists('ExePath') then
-		wnd_report.reports.lines.add('GTA path - HKCU: ' + Reg.ReadString('ExePath'))
-	else
-	begin
-		Reg.RootKey := HKEY_LOCAL_MACHINE;
-		Reg.OpenKey('SOFTWARE\Rockstar Games\GTA San Andreas\Installation', False);
-		if Reg.ValueExists('ExePath') then
-			wnd_report.reports.lines.add('GTA path - HKLM: ' + Reg.ReadString('ExePath'));
-	end;
-	Reg.CloseKey;
-
-	wnd_report.reports.lines.add('');
-
-	Buffer:= glGetString(GL_VERSION);
-	wnd_report.reports.lines.add('OpenGL: ' + Buffer);
-
-	Buffer:= glGetString(GL_RENDERER);
-	wnd_report.reports.lines.add('Renderer: ' + Buffer);
-
-	Buffer:= glGetString(GL_Vendor);
-	wnd_report.reports.lines.add('Vendor: ' + Buffer);
-
-//	Buffer:= glGetString(GL_EXTENSIONS);
-//	wnd_report.reports.lines.add('Extensions: ' + Buffer);
-
-	wnd_report.show;
-
-end;
-
-procedure TGtaEditor.btn_closematerialClick(Sender: TObject);
-begin
-wnd_advinfo.hide;
-end;
 
 procedure TGtaEditor.WMNCHitTest(var Msg: TWMNCHitTest);
 begin
@@ -7447,14 +9514,6 @@ begin
 //	if Msg.Result = htClient then Msg.Result := htCaption;
 end;
 
-procedure TGtaEditor.Image15MouseDown(Sender: TObject;
-  Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
-begin
-
-		ReleaseCapture();
-		SendMessage(wnd_advinfo.Handle, WM_NCLBUTTONDOWN, HTCAPTION, 0);
-
-end;
 
 
 procedure TGtaEditor.convert_some_collsClick(Sender: TObject);
@@ -7778,11 +9837,9 @@ map:= TStringlist.create;
 }
 end;
 
-procedure TGtaEditor.nudgepowerrotChange(Sender: TObject);
-begin
-nudgerotmp:= nudgepowerrot.position * (0.5 / 1500);
-Label68.caption:= format('nudge power: %0.4f', [nudgemp]);
-end;
+finalization
+  redostates.Free;
+  redosteps.Free;
 
 end.
 

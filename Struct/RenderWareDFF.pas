@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, Controls, Dialogs,
-  ExtCtrls, Forms, Graphics, Messages, OpenGL12, rwtxd, StdCtrls, SysUtils, vectortypes, Windows;
+  ExtCtrls, Forms, Graphics, Messages, OpenGL12, rwtxd, StdCtrls, SysUtils, vectortypes, Windows, u_modelanim;
 
 const
   // sections
@@ -49,7 +49,7 @@ type
   //TMatrix3f = array [0..2] of TVector3f;
   TMatrix3f = array [0..2, 0..2] of single;//TVector3f;
 
-  TMatrix4f = array [0..3, 0..3] of single;//TVector4f;
+  TMatrix4f = vectortypes.TMatrix4f;
 
   // big part collision info here is based on research of Steve M and Kam.
   TVector3W = array [0..2] of word; // float:= vector[n] / 128;
@@ -376,8 +376,33 @@ type
     //    Version: Word;
   end;
 
+  // Lo que cambia un objeto al dibujar su modelo.
+  PMaterialChanges = ^TMaterialChanges;
+  TMaterialChanges = record
+    textures: array[0..15] of GLuint;   // por index; 0 = la del modelo
+    tints: array[0..15] of longword;    // por index, ARGB; 0 = el color del modelo
+    texts: longword;                    // un bit por index: es un texto y conserva la luz propia
+    marked: integer;                    // index que se resalta, o -1
+  end;
+
   TDffLoader = class
+  public
+    // Luz propia, de 0 a 255, que se le da con GameLit si viene sin ella; ver FixedLight.
+    FixLight: byte;
+    Translucent: boolean;   // tiene texturas transparentes; se sabe al dibujarlo
   private
+    FPose: array of TMatrix4f;
+    FSeconds: double;
+    // Listas de dibujado de los objetos con materiales cambiados, una por combinacion.
+    FVariants: array of record
+      changes: TMaterialChanges;
+      highlight: integer;
+      night, lit: boolean;
+      list: GLuint;
+    end;
+    procedure DropVariants;
+    function HiddenFrame(in_clump, in_frame: integer): boolean;
+    function FirstMaterial(in_clump, geometry: integer): integer;
     function GetNextHeader(Stream: TStream; Level, Parent: longint): TDFFHeader;
     procedure ParseData(Stream: TStream; ParseHeader: TDFFHeader; Parent: longint);
     procedure ParseMaterialSplit(Stream: TStream; ParseHeader: TDFFHeader; Parent: longint);
@@ -389,11 +414,25 @@ type
     lastofs:   integer;
     loaded:    boolean;
     filenint:  string;
-    DLID:      longword;
+    DLID:      array[boolean] of longword;   // sin y con GameLit
     wheelrenders: boolean;
     used: boolean;
     primcolor: Tcolor;
     seccolor: Tcolor;
+    // Animacion: con Moving se dibuja segun el ultimo SetPose; sin el, en reposo.
+    Anim: TModelAnim;
+    Moving: boolean;
+    PoseFrame: longword;         // imagen en la que se calculo
+    destructor Destroy; override;
+    procedure SetPose(frames: TFrameAnim; seconds: double);   // frames: nil si solo se mueven las texturas
+    // Donde esta una pieza respecto al modelo.
+    function GeometryMatrix(geometry: integer): TMatrix4f;
+  public
+    changes: PMaterialChanges;   // texturas cambiadas del objeto que se dibuja, o nil
+    // Nombres de las texturas de sus materiales; la posicion es el index de SetObjectMaterial.
+    procedure ListMaterials(names: TStrings);
+    // Dibuja el modelo con esos materiales. Guarda el resultado: repetirlo es inmediato.
+    procedure DrawChanged(var own: TMaterialChanges; textures: TList; highlight: integer; nightcolors: boolean);
     procedure ResetClump;
     procedure LoadFromFile(FileName: string);
     procedure LoadFromStream(Stream: TStream);
@@ -407,6 +446,30 @@ type
 
 var
   GTA_TEXTURE_MODE: boolean = False;
+
+procedure PrelitLight(level: single);
+
+const
+  NO_LIGHT: array[0..3] of GLfloat = (0, 0, 0, 1);
+
+  // Con GameLit, las luces de lo que no tiene luz propia: la ambiental y la del sol.
+  GAME_SHADE = GL_LIGHT2;
+  GAME_SUN   = GL_LIGHT3;
+
+var
+  GameLit: boolean = False;                  // se dibuja con la luz del juego (u_gamelight)
+  GameAmbient: array[0..3] of GLfloat;       // la que se suma a la propia
+
+// Que se dibuja de los materiales transparentes; hay que elegirlo antes de cada modelo.
+//   AlphaSolid       solo lo del todo opaco
+//   AlphaAbove(ref)  lo que pasa de esa opacidad, mezclado con lo ya dibujado
+const
+  // San Andreas recorta los modelos por debajo de esta opacidad, de 0 a 255, salvo los
+  // que el .ide marca como transparentes (cristales, rejas...). Medido en capturas.
+  ALPHA_CUT = 140;
+
+procedure AlphaSolid;
+procedure AlphaAbove(ref: integer);
 
 implementation
 
@@ -501,6 +564,7 @@ var
 begin
   for i := 0 to High(Clump) do
   begin
+    FreeAndNil(Clump[i].col3);
     SetLength(Clump[i].Atomic, 0);
     SetLength(Clump[i].GeometryList.Geometry, 0);
     SetLength(Clump[i].FrameList.Data.Frame, 0);
@@ -523,6 +587,9 @@ begin
   wheelrenders:= false;
 
   ParseHeaders(Stream, MainHeader, 0, 16);
+  FreeAndNil(Anim);
+  if Stream is TCustomMemoryStream then
+    Anim := TModelAnim.Create(TCustomMemoryStream(Stream));
   loaded := True;
 
   //  lastofs:= stream.position;
@@ -532,7 +599,8 @@ procedure TDffLoader.LoadFromFile(FileName: string);
 var
   Stream: Tmemorystream;
 begin
-  DLID     := 0;
+  DLID[False] := 0;
+  DLID[True]  := 0;
   Stream   := Tmemorystream.Create;
   filenint := filename;
   stream.loadfromfile(FileName);
@@ -885,6 +953,7 @@ begin
 
 				pre := stream.position;
 
+				Clump[thisclump].col3.Free;
 				Clump[thisclump].col3:= TMemoryStream.create;
 				Clump[thisclump].col3.Size:= 0;
 				Clump[thisclump].col3.CopyFrom(Stream, inheader.size);
@@ -1037,6 +1106,184 @@ begin
   Result := OutHeader;
 end;
 
+procedure AlphaSolid;
+begin
+  glAlphaFunc(GL_GREATER, 0.98);
+end;
+
+procedure AlphaAbove(ref: integer);
+begin
+  glAlphaFunc(GL_GREATER, ref / 255);
+end;
+
+// Luz ambiental que el juego suma a la propia de cada modelo (colores de vertice): sin
+// ella, los que la traen casi negra, pensados para interiores, no se ven. Se llama con
+// GL_LIGHTING activo antes de dibujar modelos, y con 0 al acabar. level: de 0 a 1.
+procedure PrelitLight(level: single);
+const
+  AMBIENT = 0.27;   // ajustado comparando con capturas del juego
+var
+  light: array[0..3] of GLfloat;
+begin
+  light[0] := level * AMBIENT;
+  light[1] := light[0];
+  light[2] := light[0];
+  light[3] := 1;
+  if GameLit and (level > 0) then
+    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, @GameAmbient)
+  else
+    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, @light);
+end;
+
+// Piezas que no se dibujan: danadas, de lejos y niveles de detalle inferiores.
+function Tdffloader.HiddenFrame(in_clump, in_frame: integer): boolean;
+var
+  name: string;
+  n: integer;
+begin
+  name := lowercase(Clump[in_clump].FrameList.Data.Frame[in_frame].Name);
+  n    := length(name);
+  Result := (pos('_dam', name) > 0) or (pos('_vlo', name) > 0) or
+    ((n >= 3) and (name[n - 2] = '_') and (name[n - 1] = 'l') and (StrToIntDef(name[n], -1) > 0));
+end;
+
+// Index del primer material de una pieza: siguen a los de las piezas anteriores.
+function Tdffloader.FirstMaterial(in_clump, geometry: integer): integer;
+var
+  i: integer;
+begin
+  Result := 0;
+  for i := 0 to integer(Clump[in_clump].AtomicCount) - 1 do
+    with Clump[in_clump].Atomic[i].Data do
+    begin
+      if integer(GeometryNum) = geometry then
+        exit;
+      if HiddenFrame(in_clump, FrameNum) = False then
+        Result := Result + length(Clump[in_clump].GeometryList.Geometry[GeometryNum].MaterialList.Material);
+    end;
+end;
+
+procedure Tdffloader.ListMaterials(names: TStrings);
+var
+  i, k: integer;
+begin
+  if Clump = nil then
+    exit;
+  for i := 0 to integer(Clump[0].AtomicCount) - 1 do
+    with Clump[0].Atomic[i].Data do
+      if HiddenFrame(0, FrameNum) = False then
+        with Clump[0].GeometryList.Geometry[GeometryNum].MaterialList do
+          for k := 0 to high(Material) do
+            names.Add(Material[k].Texture.Name);
+end;
+
+procedure Tdffloader.DrawChanged(var own: TMaterialChanges; textures: TList; highlight: integer; nightcolors: boolean);
+const
+  MAX_VARIANTS = 256;
+var
+  i: integer;
+  list: GLuint;
+begin
+  // lo seleccionado parpadea, lo senalado dura poco y lo animado cambia: no se guardan
+  if (highlight = hl_selected) or (own.marked >= 0) or Moving then
+  begin
+    changes := @own;
+    try
+      glDraw(textures, False, highlight, nightcolors, True);
+    finally
+      changes := nil;
+    end;
+    exit;
+  end;
+
+  for i := 0 to high(FVariants) do
+    if (FVariants[i].highlight = highlight) and (FVariants[i].night = nightcolors) and (FVariants[i].lit = GameLit) and
+      CompareMem(@FVariants[i].changes, @own, SizeOf(own)) then
+    begin
+      glCallList(FVariants[i].list);
+      exit;
+    end;
+
+  if length(FVariants) >= MAX_VARIANTS then
+    DropVariants;
+  list := glGenLists(1);
+  changes := @own;
+  try
+    glNewList(list, GL_COMPILE);
+    glDraw(textures, False, highlight, nightcolors, True);
+    glEndList;
+  finally
+    changes := nil;
+  end;
+  SetLength(FVariants, length(FVariants) + 1);
+  FVariants[high(FVariants)].changes   := own;
+  FVariants[high(FVariants)].highlight := highlight;
+  FVariants[high(FVariants)].night     := nightcolors;
+  FVariants[high(FVariants)].lit       := GameLit;
+  FVariants[high(FVariants)].list      := list;
+  glCallList(list);
+end;
+
+destructor TDffLoader.Destroy;
+begin
+  Anim.Free;
+  inherited;
+end;
+
+procedure TDffLoader.SetPose(frames: TFrameAnim; seconds: double);
+var
+  i: integer;
+begin
+  Moving   := (Anim <> nil) and (length(Clump) > 0) and ((frames <> nil) or Anim.HasUV);
+  FSeconds := seconds;
+  if (Moving = False) or (frames = nil) then
+  begin
+    FPose := nil;
+    exit;
+  end;
+  SetLength(FPose, Clump[0].FrameList.Data.FrameCount);
+  for i := 0 to high(FPose) do
+  begin
+    FPose[i] := Clump[0].FrameList.Data.Frame[i].matrix4;
+    if i <= high(Anim.FrameNames) then
+      frames.Pose(Anim.FrameNames[i], seconds, FPose[i]);
+  end;
+end;
+
+function TDffLoader.GeometryMatrix(geometry: integer): TMatrix4f;
+var
+  i, frame, steps: integer;
+begin
+  FillChar(Result, SizeOf(Result), 0);
+  for i := 0 to 3 do
+    Result[i][i] := 1;
+  if length(Clump) = 0 then
+    exit;
+  frame := -1;
+  for i := 0 to integer(Clump[0].AtomicCount) - 1 do
+    if integer(Clump[0].Atomic[i].Data.GeometryNum) = geometry then
+      frame := Clump[0].Atomic[i].Data.FrameNum;
+  steps := 0;   // por si un modelo danado se senala a si mismo
+  while (frame >= 0) and (frame < integer(Clump[0].FrameList.Data.FrameCount)) and (steps < 100) do
+  begin
+    if Moving and (frame <= high(FPose)) then
+      Result := Combine(FPose[frame], Result)
+    else
+      Result := Combine(Clump[0].FrameList.Data.Frame[frame].matrix4, Result);
+    frame := Clump[0].FrameList.Data.Frame[frame].Parent;
+    Inc(steps);
+  end;
+end;
+
+procedure Tdffloader.DropVariants;
+var
+  i: integer;
+begin
+  for i := 0 to high(FVariants) do
+    glDeleteLists(FVariants[i].list, 1);
+  SetLength(FVariants, 0);
+end;
+
 procedure Tdffloader.glDraw(textures: TList; texreportonly: boolean; highlight: integer; nightcolors: boolean; plzdontinstance: boolean);
 var
   J: longword;
@@ -1045,8 +1292,8 @@ procedure makeinstance(highlight: integer);
 var
   I: longword;
 begin
-  dlid := glGenLists(1);
-  glNewList(dlid, GL_COMPILE);
+  dlid[GameLit] := glGenLists(1);
+  glNewList(dlid[GameLit], GL_COMPILE);
 
   if Clump <> nil then
 	if (Clump[0].FrameList.Data.FrameCount > 0) then
@@ -1061,16 +1308,17 @@ begin
 
   used:= true;
 
-  if (DLID = 0) and (texreportonly = false) and (highlight <> hl_selected) then
+  // la lista del modelo la comparten todos sus objetos: sin cambios
+  if (DLID[GameLit] = 0) and (changes = nil) and (Moving = False) and (texreportonly = false) and (highlight <> hl_selected) then
   begin
 		makeinstance(highlight);
 	end;
 
-	if ((highlight = hl_normal) or (highlight = hl_novertexl)) and (texreportonly = false) and (plzdontinstance = false) then
+	if ((highlight = hl_normal) or (highlight = hl_novertexl)) and (texreportonly = false) and (plzdontinstance = false) and (Moving = False) then
 	begin
 
-		if DLID <> 0 then
-			glCallList(dlid);
+		if DLID[GameLit] <> 0 then
+			glCallList(dlid[GameLit]);
 
 	end
 	else
@@ -1097,6 +1345,16 @@ var
   ttex: gluint;
   Normals: byte;
   tidx: integer;
+  first, slot: integer;
+  tint: longword;
+  plain: boolean;   // color sin luz
+  flat: boolean;    // sin luz propia
+  dyed: boolean;    // con GameLit: algun color nuevo le ha quitado la luz propia
+  seethrough: boolean;   // material transparente
+  drawn: gluint;         // su textura
+  density: array[0..3] of single;
+  shift: TMatrix4f;
+  shifted: boolean;
 begin
 
 // filter out car lods.
@@ -1120,7 +1378,10 @@ end;
   if wheelrenders = false then begin
 
     // multiply matrix if not root object
-    glMultMatrixf(@Clump[in_clump].FrameList.Data.Frame[in_frame].matrix4);
+    if Moving and (in_clump = 0) and (in_frame <= high(FPose)) then
+      glMultMatrixf(@FPose[in_frame])
+    else
+      glMultMatrixf(@Clump[in_clump].FrameList.Data.Frame[in_frame].matrix4);
 
     if ((Clump[in_clump].FrameList.Data.Frame[in_frame].Name = 'wheel') or (Clump[in_clump].FrameList.Data.Frame[in_frame].Name = 'wheel2'))
     and (Clump[in_clump].FrameList.Data.FrameCount > 5) // hack so we dont break modding wheels
@@ -1151,6 +1412,14 @@ end;
       begin
 
         UV := Length(Data.UVmaps) > 0;
+        first := 0;
+        if changes <> nil then
+          first := FirstMaterial(in_clump, Gn);
+        dyed := False;
+        if GameLit and (changes <> nil) then
+          for i := first to first + high(MaterialList.Material) do
+            if i <= high(changes.tints) then
+              dyed := dyed or ((changes.tints[i] <> 0) and (changes.texts and (1 shl i) = 0));
         for i := 0 to MaterialSplit.Header.SplitCount - 1 do
         begin
 
@@ -1158,31 +1427,22 @@ end;
           //u_edit.GtaEditor.Memo1.Lines.add(inttostr(MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Data.Other3));
 
           if texreportonly = True then
-		  begin
-//						if MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Texture.Name <> '' then
-							gtaeditor.list_dfftextures.Lines.add(format('Material: %d split: %d Tex: %s', [ MaterialSplit.Split[i].MaterialIndex, i, MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Texture.Name ]) );
-//						if MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Texture.Desc <> '' then
-							gtaeditor.list_dfftextures.Lines.add(format('Material: %d split: %d Alp: %s', [ MaterialSplit.Split[i].MaterialIndex, i, MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Texture.Name ]) );
-		  end
+            with MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Texture do
+              gtaeditor.materials.Add(format('Material %d, split %d: %s %s', [MaterialSplit.Split[i].MaterialIndex, i, Name, Desc]))
           else
           begin
 
             gldisable(GL_TEXTURE_2D);
             gldisable(GL_ALPHA_TEST);
+            seethrough := False;
+            drawn      := 0;
 
             if MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Texture.Name <> '' then
             begin
 
               glenable(gl_texture_2d); // got texture!
 
-              if MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Texture.Desc <> '' then
-              begin
-                // got alpha!
-                glEnable(GL_BLEND);
-                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                glenable(GL_ALPHA_TEST);
-                glAlphaFunc(GL_GREATER, 0);
-              end;
+              seethrough := MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Texture.Desc <> '';
             end;
 
             if textures <> nil then
@@ -1206,7 +1466,45 @@ end;
                 end;
                 
                 glBindTexture(GL_TEXTURE_2D, ttex);
+                drawn := ttex;
+                if TextureAlpha(ttex) then
+                begin
+                  seethrough  := True;
+                  Translucent := True;
+                end;
               end;
+            end;
+
+            slot := -1;
+            tint := 0;
+            if changes <> nil then
+            begin
+              slot := first + integer(MaterialSplit.Split[i].MaterialIndex);
+              if (slot <= high(changes.tints)) and (highlight <> hl_selected) then
+                tint := changes.tints[slot];
+              if (slot <= high(changes.textures)) and (changes.textures[slot] <> 0) then
+              begin
+                glEnable(GL_TEXTURE_2D);
+                glBindTexture(GL_TEXTURE_2D, changes.textures[slot]);
+                drawn      := changes.textures[slot];
+                seethrough := TextureAlpha(drawn);
+              end;
+              if (tint <> 0) and (tint shr 24 < 255) then
+                seethrough := True;
+            end;
+
+            if seethrough then   // cuanto se ve lo deciden AlphaSolid y AlphaAbove
+            begin
+              glEnable(GL_BLEND);
+              glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+              glEnable(GL_ALPHA_TEST);
+              // no cambia el dibujo: lo lee el sombreador de u_idview, porque esto se
+              // guarda en listas que sirven igual para ver y para elegir
+              density[0] := ord(TextureDense(drawn, False));
+              density[1] := ord(TextureDense(drawn, True));
+              density[2] := 0;
+              density[3] := 0;
+              glTexEnvfv(GL_TEXTURE_ENV, GL_TEXTURE_ENV_COLOR, @density);
             end;
 
             if isprim(MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Data.Color) or isterc(MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Data.Color) or islightcolor(MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Data.Color) or issec(MaterialList.Material[MaterialSplit.Split[i].MaterialIndex].Data.Color)
@@ -1270,12 +1568,91 @@ end;
                 glColor4f(1.0, 1.0, 1.0, 1.0);
             end;
 
+            // Como en el juego: al cambiar el color de un material, el objeto pierde la
+            // luz propia (colores de vertice) y queda textura x color. Con GameLit lo ilumina
+            // GAME_SHADE; si no, va a plena luz, para que se vea el color elegido.
+            plain := False;
+            if tint <> 0 then
+            begin
+              if (changes.texts and (1 shl slot) = 0) or (highlight <> hl_normal) or (length(Data.VertexColors) = 0) then
+              begin
+                glDisableClientState(GL_COLOR_ARRAY);
+                glColor4ub(byte(tint shr 16), byte(tint shr 8), byte(tint), byte(tint shr 24));
+                plain := changes.texts and (1 shl slot) = 0;
+              end;
+            end;
 
+            if (slot >= 0) and (slot = changes.marked) then
+            begin
+              glDisableClientState(GL_COLOR_ARRAY);
+              glColor4f(1.0, 0.75, 0.0, 1.0);
+            end;
+
+
+
+            // La luz ambiental se suma a la propia (ver PrelitLight). Lo que no la
+            // tiene, o va de un color fijo, se multiplica por la luz: con GL_LIGHT1 o, con
+            // GameLit, con GAME_SHADE y, si trae normales, GAME_SUN.
+            flat := (highlight <> hl_normal) or (length(Data.VertexColors) = 0) or ((slot >= 0) and (slot = changes.marked));
+            if GameLit then
+            begin
+              // lo seleccionado y lo senalado, a plena luz: son avisos del editor
+              plain := (highlight <> hl_normal) or ((slot >= 0) and (slot = changes.marked));
+              flat  := (plain = False) and (dyed or (length(Data.VertexColors) = 0));
+              if flat and dyed then
+                glDisableClientState(GL_COLOR_ARRAY)
+              else if flat and (FixLight > 0) then
+              begin
+                flat := False;
+                glColor3ub(FixLight, FixLight, FixLight);
+              end;
+            end;
+            if plain or flat then
+              glPushAttrib(GL_LIGHTING_BIT);
+            if plain then
+              glDisable(GL_LIGHTING)
+            else if flat then
+            begin
+              glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, @NO_LIGHT);
+              if GameLit then
+              begin
+                glDisable(GL_LIGHT0);
+                glEnable(GAME_SHADE);
+                if (length(Data.Normal) = length(Data.Vertex)) and (FixLight = 0) then
+                begin
+                  glEnable(GAME_SUN);
+                  glEnableClientState(GL_NORMAL_ARRAY);
+                  glNormalPointer(GL_FLOAT, 0, @Data.Normal[0]);
+                end;
+              end
+              else
+                glEnable(GL_LIGHT1);
+            end;
+
+            shifted := Moving and Anim.UVMatrix(Gn, MaterialSplit.Split[i].MaterialIndex, FSeconds, shift);
+            if shifted then
+            begin
+              glMatrixMode(GL_TEXTURE);
+              glPushMatrix;
+              glLoadMatrixf(@shift);
+              glMatrixMode(GL_MODELVIEW);
+            end;
 
             if (MaterialSplit.Header.TriagleFormat = 0) then
               glDrawElements(GL_TRIANGLES, High(MaterialSplit.Split[i].Index) + 1, GL_UNSIGNED_INT, @MaterialSplit.Split[i].Index[0])
             else
               glDrawElements(GL_TRIANGLE_STRIP, High(MaterialSplit.Split[i].Index) + 1, GL_UNSIGNED_INT, @MaterialSplit.Split[i].Index[0]);
+
+            glDisableClientState(GL_NORMAL_ARRAY);
+            if plain or flat then
+              glPopAttrib;
+
+            if shifted then
+            begin
+              glMatrixMode(GL_TEXTURE);
+              glPopMatrix;
+              glMatrixMode(GL_MODELVIEW);
+            end;
 
           end;
         end;
@@ -1341,10 +1718,17 @@ begin
 end;
 
 procedure TDffLoader.DropDL;
+var
+  lit: boolean;
 begin
 
-  if DLID <> 0 then
-    glDeleteLists(DLID, 1);
+  for lit := False to True do
+  begin
+    if DLID[lit] <> 0 then
+      glDeleteLists(DLID[lit], 1);
+    DLID[lit] := 0;
+  end;
+  DropVariants;
 
 end;
 

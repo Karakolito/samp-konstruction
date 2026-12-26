@@ -2,7 +2,7 @@ unit CameraClass;
 
 interface
 
-  Uses OpenGL, vectortypes, Windows, math;
+  Uses OpenGL12, Geometry, vectortypes, Windows, math;
 
   type TCamera = Object
     Position : TVector3f;      // The camera's position
@@ -12,7 +12,6 @@ interface
 			     viewX, viewY, viewZ : glFloat;
 			     upVectorX, upVectorY, upVectorZ : glFloat);
     procedure RotateView(const X, Y, Z : glFloat);
-    procedure MoveCameraByMouse();
     procedure RotateAroundPoint(const Center : TVector3f; const X, Y, Z : glFloat);
     procedure StrafeCamera(speed : glFloat);
     procedure MoveCamera(speed : glFloat);
@@ -69,52 +68,6 @@ begin
   View[2] := View[2] + V[2] * speed;          // Add our acceleration to our view's Y
   View[1] := View[1] + V[1] * speed;          // Add our acceleration to our view's Z
 end;
-
-{-----------------------------------------------------------}
-{--- The mouse look function. Use mouse to look around   ---}
-{-----------------------------------------------------------}
-procedure TCamera.MoveCameraByMouse;
-var mousePos : TPoint;
-    middleX, middleY : Integer;
-    deltaY, rotateY : glFloat;
-    rect: Trect;
-begin
-  GetWindowRect(thispanel, rect);
-
-  middleX := rect.Left + ((rect.right - rect.left) div 2);
-  middleY := rect.top + ((rect.bottom - rect.top) div 2);
-
-  // Get the mouse's current X,Y position
-  GetCursorPos(mousePos);
-
-  // If our cursor is still in the middle, we never moved... so don't update the screen
-  if (mousePos.x = middleX) AND (mousePos.y = middleY) then
-    exit;
-
-  // Set the mouse position to the middle of our window
-  SetCursorPos(middleX, middleY);
-
-  // Get the direction the mouse moved in, but bring the number down to a reasonable amount
-  rotateY := (middleX - mousePos.x)/500;
-  deltaY  := (middleY - mousePos.y)/1000;
-
-  // Multiply the direction vVector for Y by an acceleration (The higher the faster is goes).
-  View[2] := View[2] + deltaY*5;
-
-  // Check if the distance of our view exceeds 60 from our position, if so, stop it. (UP)
-  if View[2] - Position[2] > 10 then
-     View[2] := Position[2] + 10;
-
-  // Check if the distance of our view exceeds -60 from our position, if so, stop it. (DOWN)
-  if View[2] - Position[2] < -10 then
-     View[2] := Position[2] - 10;
-
-  // Here we rotate the view along the X avis depending on the direction (Left of Right)
-  RotateView(0, rotateY, 0);
-end;
-
-
-
 
 {---------------------------------------------------------------------}
 {--- This strafes the camera left and right depending on the speed ---}

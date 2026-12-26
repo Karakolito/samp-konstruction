@@ -1,0 +1,545 @@
+{ "Editor Options" del menu: una ventana por seccion (Twnd_section), que se abren todas juntas
+  (TMenuSections en u_mainpanels).
+
+  Los controles de carga y dibujado son los del formulario principal (pnl_cam en u_edit.lfm),
+  que es quien los lee; aqui solo se colocan sobre la vista con su texto y su valor.
+
+  Para otra opcion: su control en el metodo Build de su seccion y, si no es una casilla del
+  formulario, ponerla al dia en ShowValues y guardarla en TGtaEditor.saveeditorinfo; las barras y
+  casillas del formulario se guardan en TGtaEditor.formoptions. Para otra
+  seccion: un valor en TSection, su nombre en SECTIONS y su metodo Build. }
+unit u_options;
+
+{$mode delphi}
+
+interface
+
+uses
+  Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, Trackbar_32, u_overlay, u_theme, u_hitbox, u_groups,
+  u_mainpanels;
+
+type
+  TSection = (osLoading, osWater, osLight, osObjects, osAxes, osAutosave);
+
+  Twnd_section = class(TOverlayPanel)
+  private
+    FBody: TPanel;
+    FTop: integer;               // donde va la fila siguiente
+    FSliders, FValues: TList;    // barra y TLabel con su valor, por parejas
+    FBoxes, FChecks: TList;      // casilla del formulario (oculta) y la que se ve, por parejas
+    function AddChoice(const text: string; x, w: integer; click: TNotifyEvent): TLabel;
+    function AddText(const text: string; x, y, w: integer; color: TColor): TLabel;
+    procedure AddHead(const text: string);
+    procedure PlaceBar(bar: TTrackbar_32; x, y, w: integer);
+    procedure AddSlider(const text: string; bar: TTrackbar_32; showvalue: boolean);
+    procedure AddBox(box: TCheckBox; const text: string; x: integer);
+    procedure AddTitleButton(const text: string; click: TNotifyEvent);
+    procedure Mark_(button: TLabel; active: boolean);
+    procedure CheckChange(Sender: TObject);
+    procedure BarMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure ShowValues;
+    function KeyPress_(key: word): boolean; override;   // Enter en un campo de texto lo aplica
+  end;
+
+  Twnd_options = class(TMenuSections)
+  private
+    FSections: array[TSection] of Twnd_section;
+    FSwatch: TPanel;             // muestra del color del agua
+    FNotes, FStatic, FGroups: TLabel;
+    FNames: array[TGroupNames] of TLabel;
+    FHitbox: array[THitboxMode] of TLabel;
+    FAutosave: array[0..5] of TLabel;
+    FGameLight, FWeather, FHour, FPrelight: TLabel;
+    FMinutes: TEdit;             // para otros minutos
+    procedure BuildLoading(s: Twnd_section);
+    procedure BuildWater(s: Twnd_section);
+    procedure BuildLight(s: Twnd_section);
+    procedure BuildObjects(s: Twnd_section);
+    procedure BuildAxes(s: Twnd_section);
+    procedure BuildAutosave(s: Twnd_section);
+    procedure GameLightClick(Sender: TObject);
+    procedure AutosaveClick(Sender: TObject);
+    procedure MinutesDone(Sender: TObject);
+    procedure ShowClick(Sender: TObject);
+    procedure NamesClick(Sender: TObject);
+    procedure HitboxClick(Sender: TObject);
+    procedure Refresh_(Sender: TObject);
+    procedure BoxChange(Sender: TObject);
+    procedure ReturnFocus(data: PtrInt);
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure Opening; override;
+    procedure Closed; override;
+    procedure ShowValues;        // pone al dia todas las secciones
+  end;
+
+var
+  wnd_options: Twnd_options;
+
+implementation
+
+uses
+  u_edit, u_tags, u_session, u_hotkeys, u_gamelight;
+
+const
+  PANEL_WIDTH = 330;   // de cada seccion
+  COLUMN      = 160;   // segunda columna de casillas
+
+{ ---- Twnd_section ---- }
+
+constructor Twnd_section.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FSliders := TList.Create;
+  FValues  := TList.Create;
+  FBoxes   := TList.Create;
+  FChecks  := TList.Create;
+  FBody    := TPanel.Create(Self);
+  FBody.Parent := Self;
+  FBody.Align  := alClient;
+  FBody.BevelOuter  := bvNone;
+  FBody.ParentColor := True;
+  FTop := 8;
+  NoCloseButton;
+end;
+
+destructor Twnd_section.Destroy;
+begin
+  FSliders.Free;
+  FValues.Free;
+  FBoxes.Free;
+  FChecks.Free;
+  inherited;
+end;
+
+function Twnd_section.AddText(const text: string; x, y, w: integer; color: TColor): TLabel;
+begin
+  Result := TLabel.Create(Self);
+  Result.Parent     := FBody;
+  Result.AutoSize   := False;
+  Result.Caption    := text;
+  Result.Font.Color := color;
+  Result.SetBounds(x, y, w, 16);
+end;
+
+procedure Twnd_section.AddHead(const text: string);
+begin
+  AddText(text, 2, FTop, 200, OVERLAY_TEXT).Font.Style := [fsBold];
+  Inc(FTop, 20);
+end;
+
+function Twnd_section.AddChoice(const text: string; x, w: integer; click: TNotifyEvent): TLabel;
+begin
+  Result := MakeButton(FBody, text, click);
+  Result.SetBounds(x, FTop, w, 21);
+end;
+
+procedure Twnd_section.AddTitleButton(const text: string; click: TNotifyEvent);
+begin
+  AddButton(text, click);
+end;
+
+procedure Twnd_section.Mark_(button: TLabel; active: boolean);
+begin
+  MarkButton(button, active);
+end;
+
+// w = 0: hasta el borde derecho
+procedure Twnd_section.PlaceBar(bar: TTrackbar_32; x, y, w: integer);
+begin
+  if w = 0 then
+    w := PANEL_WIDTH - 18 - x;
+  bar.Parent := FBody;
+  bar.Align  := alNone;
+  bar.SetBounds(x, y, w, 18);
+  bar.OnChange  := Twnd_options(Owner).Refresh_;
+  bar.OnMouseUp := BarMouseUp;
+end;
+
+procedure Twnd_section.AddSlider(const text: string; bar: TTrackbar_32; showvalue: boolean);
+var
+  value: TLabel;
+begin
+  AddText(text, 2, FTop, 250, OVERLAY_TEXT);
+  if showvalue then
+  begin
+    value := AddText('', PANEL_WIDTH - 80, FTop, 60, OVERLAY_DIM);
+    value.Alignment := taRightJustify;
+    FSliders.Add(bar);
+    FValues.Add(value);
+  end;
+  PlaceBar(bar, 0, FTop + 17, 0);
+  Inc(FTop, 41);
+end;
+
+// Las casillas de Windows no admiten fondo oscuro: la del formulario se queda
+// oculta, con su valor, y se ve otra unida a ella.
+procedure Twnd_section.AddBox(box: TCheckBox; const text: string; x: integer);
+var
+  check: TDarkCheck;
+begin
+  box.Visible  := False;
+  box.OnChange := Twnd_options(Owner).BoxChange;
+
+  check := TDarkCheck.Make(FBody, text, x + 2, FTop, COLUMN - 6, nil);
+  if (box = GtaEditor.cb_realrendering) then
+    check.Width := PANEL_WIDTH - 24;
+  check.TabStop  := False;
+  check.Checked  := box.Checked;
+  check.OnChange := CheckChange;
+  FBoxes.Add(box);
+  FChecks.Add(check);
+end;
+
+procedure Twnd_section.ShowValues;
+var
+  i: integer;
+begin
+  for i := 0 to FSliders.Count - 1 do
+    TLabel(FValues[i]).Caption := IntToStr(TTrackbar_32(FSliders[i]).Position);
+  for i := 0 to FBoxes.Count - 1 do
+  begin
+    TDarkCheck(FChecks[i]).Checked := TCheckBox(FBoxes[i]).Checked;
+    TDarkCheck(FChecks[i]).Enabled := TCheckBox(FBoxes[i]).Enabled;   // algunas no se pueden usar todavia
+  end;
+end;
+
+procedure Twnd_section.CheckChange(Sender: TObject);
+begin
+  TCheckBox(FBoxes[FChecks.IndexOf(Sender)]).Checked := TDarkCheck(Sender).Checked;
+end;
+
+procedure Twnd_section.BarMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
+begin
+  Application.QueueAsyncCall(Twnd_options(Owner).ReturnFocus, 0);
+end;
+
+function Twnd_section.KeyPress_(key: word): boolean;
+begin
+  Result := (key = VK_RETURN) and (GtaEditor.ActiveControl is TCustomEdit);
+  if Result then
+    Twnd_options(Owner).ReturnFocus(0);   // al salir se aplica
+end;
+
+{ ---- Twnd_options ---- }
+
+constructor Twnd_options.Create(AOwner: TComponent);
+const
+  SECTIONS: array[TSection] of string = ('Loading', 'Water', 'Light and effects', 'Objects', 'Axes', 'Autosave');
+var
+  s: TSection;
+begin
+  inherited Create(AOwner);
+  GtaEditor.pnl_cam.Visible := False;   // se queda con lo que no sale en ninguna seccion
+  for s := Low(TSection) to High(TSection) do
+  begin
+    FSections[s] := Twnd_section.Create(Self);
+    FSections[s].Title := SECTIONS[s];
+    case s of
+      osLoading:  BuildLoading(FSections[s]);
+      osWater:    BuildWater(FSections[s]);
+      osLight:    BuildLight(FSections[s]);
+      osObjects:  BuildObjects(FSections[s]);
+      osAxes:     BuildAxes(FSections[s]);
+      osAutosave: BuildAutosave(FSections[s]);
+    end;
+    AddSection(FSections[s], PANEL_WIDTH, FSections[s].FTop + 40);
+  end;
+end;
+
+destructor Twnd_options.Destroy;
+begin
+  Application.RemoveAsyncCalls(Self);
+  inherited;
+end;
+
+procedure Twnd_options.BuildLoading(s: Twnd_section);
+begin
+  s.AddTitleButton('Streamed', GtaEditor.SpeedButton2Click);
+  s.AddSlider('LOD Distance Factor (more = less LODs)', GtaEditor.lodaggresivity, True);
+  s.AddSlider('Draw Distance (more = slower)', GtaEditor.drawdistance, True);
+  s.AddSlider('Stream (objects/frame)', GtaEditor.streamlimit, True);
+  s.AddBox(GtaEditor.box_tex, 'Load Textures', 0);
+  s.AddBox(GtaEditor.cb_showlod, 'Show All Lods', COLUMN);
+  Inc(s.FTop, 24);
+  s.AddBox(GtaEditor.cb_cullzones, 'CULL zones', 0);
+  Inc(s.FTop, 28);
+end;
+
+procedure Twnd_options.BuildWater(s: Twnd_section);
+
+  procedure Channel(const name: string; bar: TTrackbar_32);
+  begin
+    s.AddText(name, 6, s.FTop, 12, OVERLAY_DIM);
+    s.PlaceBar(bar, 20, s.FTop, 0);
+    Inc(s.FTop, 20);
+  end;
+
+begin
+  s.AddText('Water Color', 2, s.FTop, 200, OVERLAY_TEXT);
+  FSwatch := TPanel.Create(Self);
+  FSwatch.Parent     := s.FBody;
+  FSwatch.BevelOuter := bvNone;
+  FSwatch.SetBounds(PANEL_WIDTH - 60, s.FTop, 40, 14);
+  Inc(s.FTop, 18);
+  Channel('R', GtaEditor.waterr);
+  Channel('G', GtaEditor.waterg);
+  Channel('B', GtaEditor.waterb);
+  Inc(s.FTop, 6);
+  s.AddSlider('Water Transparency', GtaEditor.watera, True);
+  s.AddSlider('Water Speed', GtaEditor.Trackbar_321, False);
+  s.AddBox(GtaEditor.btn_animatewater, 'Animated water', 0);
+  s.AddBox(GtaEditor.CheckBox2, 'Solid water', COLUMN);
+  Inc(s.FTop, 28);
+end;
+
+procedure Twnd_options.BuildLight(s: Twnd_section);
+const
+  VALUE_X = 86;
+  VALUE_W = 196;
+
+  // Un valor entre dos flechas; su Tag dice a GameLightClick que cambian.
+  function Stepper(const text: string; tag: integer): TLabel;
+  begin
+    s.AddText(text, 6, s.FTop + 3, 50, OVERLAY_DIM);
+    s.AddChoice('<', VALUE_X - 26, 22, GameLightClick).Tag := -tag;
+    s.AddChoice('>', VALUE_X + VALUE_W + 4, 22, GameLightClick).Tag := tag;
+    Result := s.AddText('', VALUE_X, s.FTop + 3, VALUE_W, OVERLAY_TEXT);
+    Result.Alignment := taCenter;
+    Inc(s.FTop, 25);
+  end;
+
+begin
+  FGameLight := s.AddChoice('Light of the game', 2, 124, GameLightClick);
+  FPrelight  := s.AddChoice('Walls with Prelight Fix', 130, 160, GameLightClick);
+  FPrelight.Tag := 1;
+  Inc(s.FTop, 27);
+  FWeather := Stepper('Weather', 2);
+  FHour    := Stepper('Hour', 3);
+  Inc(s.FTop, 5);
+  s.AddBox(GtaEditor.cb_effects, 'Particles animation', 0);
+  s.AddBox(GtaEditor.cb_objanim, 'Object animation', COLUMN);
+  Inc(s.FTop, 24);
+  s.AddBox(GtaEditor.cb_realrendering, 'Correct Alpha mode (slower, prettier)', 0);
+  Inc(s.FTop, 30);
+  s.AddText('Without the light of the game:', 2, s.FTop, 300, OVERLAY_DIM);
+  Inc(s.FTop, 20);
+  s.AddBox(GtaEditor.cb_ambient, 'Ambient Lighting', 0);
+  s.PlaceBar(GtaEditor.Trackbar_322, COLUMN, s.FTop, 0);
+  Inc(s.FTop, 24);
+  s.AddBox(GtaEditor.cb_mode_nolighting, 'No vertex lighting', 0);
+  s.AddBox(GtaEditor.cb_nvc, 'Night Colors Mode', COLUMN);
+  Inc(s.FTop, 28);
+end;
+
+procedure Twnd_options.BuildObjects(s: Twnd_section);
+const
+  // texto y ancho de cada boton
+  HITBOX_TEXT: array[THitboxMode] of string = ('Off', 'Selected', 'Selected + hover', 'Always');
+  HITBOX_WIDTH: array[THitboxMode] of integer = (44, 72, 116, 66);
+  NAMES_TEXT: array[TGroupNames] of string = ('Near the mouse', 'Always', 'Off');
+  NAMES_WIDTH: array[TGroupNames] of integer = (102, 60, 44);
+var
+  mode: THitboxMode;
+  names: TGroupNames;
+  x: integer;
+begin
+  s.AddHead('Show on objects');
+  FNotes  := s.AddChoice('Notes', 2, 100, ShowClick);
+  FStatic := s.AddChoice('Static objects', 106, 102, ShowClick);
+  FStatic.Tag := 1;
+  FGroups := s.AddChoice('Group colors', 212, 100, ShowClick);
+  FGroups.Tag := 2;
+  Inc(s.FTop, 32);
+  s.AddHead('Group names');
+  x := 2;
+  for names := Low(TGroupNames) to High(TGroupNames) do
+  begin
+    FNames[names] := s.AddChoice(NAMES_TEXT[names], x, NAMES_WIDTH[names], NamesClick);
+    FNames[names].Tag := Ord(names);
+    x := x + NAMES_WIDTH[names] + 4;
+  end;
+  Inc(s.FTop, 32);
+  s.AddHead('Hitbox');
+  x := 2;
+  for mode := Low(THitboxMode) to High(THitboxMode) do
+  begin
+    FHitbox[mode] := s.AddChoice(HITBOX_TEXT[mode], x, HITBOX_WIDTH[mode], HitboxClick);
+    FHitbox[mode].Tag := Ord(mode);
+    x := x + HITBOX_WIDTH[mode] + 4;
+  end;
+  Inc(s.FTop, 32);
+  s.AddHead('Collisions of the game map');
+  s.AddBox(GtaEditor.cb_showcoll, 'Show colls', 0);
+  s.AddBox(GtaEditor.cb_wire, 'Wireframe colls', COLUMN);
+  Inc(s.FTop, 28);
+end;
+
+procedure Twnd_options.BuildAxes(s: Twnd_section);
+begin
+  s.AddBox(GtaEditor.cb_axis, 'Toggle Axis', 0);
+  s.AddBox(GtaEditor.cb_axisfollow, 'Axis follows view', COLUMN);
+  Inc(s.FTop, 28);
+end;
+
+procedure Twnd_options.BuildAutosave(s: Twnd_section);
+const
+  MINUTES: array[0..5] of integer = (0, 1, 2, 5, 10, 15);
+var
+  i: integer;
+begin
+  s.AddText('Minutes. It does not change the saved map.', 2, s.FTop, 300, OVERLAY_DIM);
+  Inc(s.FTop, 22);
+  for i := 0 to High(FAutosave) do
+  begin
+    FAutosave[i] := s.AddChoice(IntToStr(MINUTES[i]), 2 + i * 42, 38, AutosaveClick);
+    FAutosave[i].Tag := MINUTES[i];
+  end;
+  FAutosave[0].Caption := 'Off';
+  FMinutes := TEdit.Create(Self);
+  FMinutes.Parent      := s.FBody;
+  FMinutes.NumbersOnly := True;
+  FMinutes.MaxLength   := 3;
+  FMinutes.TextHint    := 'Other';
+  s.StyleField(FMinutes);
+  FMinutes.SetBounds(256, s.FTop + 1, 56, 19);
+  FMinutes.OnExit := MinutesDone;
+  Inc(s.FTop, 31);
+end;
+
+procedure Twnd_options.Opening;
+begin
+  ShowValues;
+end;
+
+// Se guardan ya: si luego el programa falla, no se pierde el cambio.
+procedure Twnd_options.Closed;
+begin
+  GtaEditor.saveeditorinfo;
+end;
+
+// Una barra se ha movido.
+procedure Twnd_options.Refresh_(Sender: TObject);
+var
+  s: TSection;
+begin
+  for s := Low(TSection) to High(TSection) do
+    if FSections[s] <> nil then
+      FSections[s].ShowValues;
+  if FSwatch <> nil then
+    FSwatch.Color := RGBToColor(GtaEditor.waterr.Position, GtaEditor.waterg.Position, GtaEditor.waterb.Position);
+end;
+
+procedure Twnd_options.BoxChange(Sender: TObject);
+begin
+  if (Sender = GtaEditor.cb_axis) or (Sender = GtaEditor.cb_axisfollow) then
+    GtaEditor.axischanged;
+  Refresh_(nil);
+  Application.QueueAsyncCall(ReturnFocus, 0);
+end;
+
+// La luz del juego (u_gamelight). Tag: 0, usarla; 1, Prelight Fix; 2 y 3, clima y hora, con
+// el signo de la flecha.
+procedure Twnd_options.GameLightClick(Sender: TObject);
+var
+  step, count: integer;
+begin
+  if (Abs(TLabel(Sender).Tag) = 2) and (WeatherCount = 0) then
+    exit;   // aun no se sabe donde esta el juego
+  step  := Sign(TLabel(Sender).Tag);
+  count := Max(1, WeatherCount);
+  case Abs(TLabel(Sender).Tag) of
+    0: opt_gamelight := not opt_gamelight;
+    1: opt_prelightfix := not opt_prelightfix;
+    2: opt_weather := (Min(opt_weather, count - 1) + step + count) mod count;
+    3: opt_hour := (opt_hour + step + 24) mod 24;
+  end;
+  if Abs(TLabel(Sender).Tag) <> 2 then
+    GtaEditor.reloadmodels;   // la luz propia va guardada en sus listas de dibujado
+  ShowValues;
+  GtaEditor.saveeditorinfo;
+end;
+
+procedure Twnd_options.AutosaveClick(Sender: TObject);
+begin
+  SetAutosave(TLabel(Sender).Tag);
+  ShowValues;
+end;
+
+procedure Twnd_options.MinutesDone(Sender: TObject);
+begin
+  if StrToIntDef(FMinutes.Text, autosave_minutes) <> autosave_minutes then
+    SetAutosave(StrToInt(FMinutes.Text));
+  ShowValues;
+end;
+
+// Lo que se ve sobre los objetos: 0, las notas; 1, si son estaticos (u_tags); 2, el color
+// de su grupo (u_groups).
+procedure Twnd_options.ShowClick(Sender: TObject);
+begin
+  case TLabel(Sender).Tag of
+    0: opt_tagnotes := not opt_tagnotes;
+    1: opt_tagstatic := not opt_tagstatic;
+    2: opt_showgroups := not opt_showgroups;
+  end;
+  ShowValues;
+  GtaEditor.saveeditorinfo;
+end;
+
+procedure Twnd_options.NamesClick(Sender: TObject);
+begin
+  opt_groupnames := TGroupNames(TLabel(Sender).Tag);
+  ShowValues;
+  GtaEditor.saveeditorinfo;
+end;
+
+procedure Twnd_options.HitboxClick(Sender: TObject);
+begin
+  opt_hitbox := THitboxMode(TLabel(Sender).Tag);
+  ShowValues;
+  GtaEditor.saveeditorinfo;
+end;
+
+procedure Twnd_options.ShowValues;
+var
+  mode: THitboxMode;
+  names: TGroupNames;
+  i: integer;
+  other: boolean;
+begin
+  Refresh_(nil);
+  for mode := Low(THitboxMode) to High(THitboxMode) do
+    FSections[osObjects].Mark_(FHitbox[mode], mode = opt_hitbox);
+  for names := Low(TGroupNames) to High(TGroupNames) do
+    FSections[osObjects].Mark_(FNames[names], names = opt_groupnames);
+  FSections[osObjects].Mark_(FNotes, opt_tagnotes);
+  FSections[osLight].Mark_(FGameLight, opt_gamelight);
+  FSections[osLight].Mark_(FPrelight, opt_prelightfix);
+  PrepareGameLight(working_gta_dir);   // para saber los nombres
+  FWeather.Caption := WeatherName(opt_weather);
+  FHour.Caption    := Format('%d:00', [opt_hour]);
+  FSections[osObjects].Mark_(FStatic, opt_tagstatic);
+  FSections[osObjects].Mark_(FGroups, opt_showgroups);
+  other := True;
+  for i := 0 to High(FAutosave) do
+  begin
+    FSections[osAutosave].Mark_(FAutosave[i], FAutosave[i].Tag = autosave_minutes);
+    other := other and (FAutosave[i].Tag <> autosave_minutes);
+  end;
+  FMinutes.Text := '';   // solo si no es ninguno de los botones
+  if other then
+    FMinutes.Text := IntToStr(autosave_minutes);
+end;
+
+// Las flechas vuelven al menu, no a la ultima barra tocada.
+procedure Twnd_options.ReturnFocus(data: PtrInt);
+begin
+  if wnd_main.CanFocus then
+    wnd_main.SetFocus;
+end;
+
+end.

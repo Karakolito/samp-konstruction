@@ -18,7 +18,6 @@ Tdefragcallbackproc = procedure(const txt: pchar); stdcall;
 
 function  IMGLoadImg(const filename: pchar): integer; stdcall; external gtainterface; // loads a img file, must be called before anything else
 
-function IMGISV2: boolean; stdcall; external gtainterface; // tells you the img format version.
 
 procedure IMGReDoDir; stdcall; external gtainterface; // recreates the img directory, neccesary by some functions
 
@@ -40,8 +39,6 @@ procedure IMGSetThisFile(const index: integer; const dir: Tdirentry); stdcall; e
 
 // writes / read data ftom / to img file at any file offset, application is responsible for alocating buffer memory
 // the dll will only read it, you can also write beyond file end
-procedure IMGReadBuffer(buffer: pchar; buffsize, fileofs: longword); stdcall; external gtainterface;
-procedure IMGWriteBuffer(buffer: pchar; buffsize, fileofs: longword); stdcall; external gtainterface;
 
 // fragmenter / defragmenter functions
 function IMGHowMuchFragmented: integer; stdcall; external gtainterface;

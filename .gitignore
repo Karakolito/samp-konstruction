@@ -71,3 +71,10 @@ __recovery/
 
 # Boss dependency manager vendor folder https://github.com/HashLoad/boss
 modules/
+
+# Lazarus
+lib/
+*.lps
+editor_mod.res
+editor_mod_cameras
+editor_mod_objects

@@ -1,0 +1,363 @@
+{ Panel "Camera", que se abre con el icono de la esquina superior derecha de la
+  vista: posicion de la camara y punto al que mira, ir a una coordenada y las
+  posiciones guardadas del mapa (ver u_rawpos). }
+unit u_camerapanel;
+
+{$mode delphi}
+
+interface
+
+uses
+  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
+  LCLType, Clipbrd, u_overlay, u_theme, u_rawpos, u_Objects;
+
+type
+  Twnd_camera = class(TOverlayPanel)
+  private
+    FPosition, FTarget: TLabel;
+    FGoTo: TEdit;
+    FTitle_, FEmpty: TLabel;           // de las posiciones guardadas
+    FPlace, FPlaceCar, FCar: TLabel;   // colocar un personaje, un vehiculo, y cual
+    FList: TListBox;         // cada linea: nota, tabulador y coordenadas; en Objects, el objeto
+    FListed, FMarked: string;   // lo que hay en ella, y lo que habia elegido
+    FTimer: TTimer;          // refresca las coordenadas y la lista mientras se ve
+    procedure UpdateList;
+    procedure DrawLine(Control: TWinControl; Index: Integer; ARect: TRect; State: TOwnerDrawState);
+    function LineAt(x, y: integer): integer;
+    procedure ListDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure ListUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure ListDouble(Sender: TObject);
+    procedure PlaceClick(Sender: TObject);
+    procedure CarClick(Sender: TObject);
+    procedure CopyAllClick(Sender: TObject);
+    procedure ShowCoords(Sender: TObject);
+    procedure GoClick(Sender: TObject);
+    procedure CopyClick(Sender: TObject);
+    procedure BackToView;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure Open;
+    procedure HidePanel; override;
+    function KeyPress_(key: word): boolean; override;
+  end;
+
+var
+  wnd_camera: Twnd_camera;
+
+implementation
+
+uses
+  u_edit, u_gllabel, u_objfinder;
+
+const
+  PANEL_WIDTH  = 330;
+  PANEL_HEIGHT = 399;
+  LIST_LINE    = 34;
+  LIST_LINES   = 5;      // las que se ven a la vez
+  GO_DISTANCE  = 15;     // a la que queda la camara del punto pedido
+
+{ Twnd_camera }
+
+constructor Twnd_camera.Create(AOwner: TComponent);
+var
+  top: TPanel;
+
+  function text(const caption_: string; x, y: integer; color: TColor): TLabel;
+  begin
+    Result := TLabel.Create(Self);
+    Result.Parent     := top;
+    Result.Caption    := caption_;
+    Result.Font.Color := color;
+    Result.SetBounds(x, y, 200, 16);
+  end;
+
+  function button(const caption_: string; x, y, w: integer; click: TNotifyEvent): TLabel;
+  begin
+    Result := MakeButton(top, caption_, click);
+    Result.SetBounds(x, y, w, 21);
+  end;
+
+begin
+  inherited Create(AOwner);
+  Title := 'Camera';
+
+  top := TPanel.Create(Self);
+  top.Parent := Self;
+  top.SetBounds(0, 40, PANEL_WIDTH - 16, 359);   // debajo del titulo
+  top.Align := alTop;
+  top.BevelOuter  := bvNone;
+  top.ParentColor := True;
+
+  text('Position', 2, 8, OVERLAY_DIM);
+  FPosition := text('', 72, 8, OVERLAY_TEXT);
+  text('Looking at', 2, 28, OVERLAY_DIM);
+  FTarget := text('', 72, 28, OVERLAY_TEXT);
+  button('Copy as SA-MP code', 2, 50, 130, CopyClick);
+
+  text('Go to', 2, 86, OVERLAY_DIM);
+  FGoTo := TEdit.Create(Self);
+  FGoTo.Parent := top;
+  StyleField(FGoTo);
+  FGoTo.SetBounds(72, 85, 186, 19);
+  FGoTo.TextHint := 'X, Y, Z';
+  button('Go', 264, 84, 48, GoClick);
+
+  FTitle_ := text('Raw positions', 2, 119, OVERLAY_TEXT);
+  FTitle_.Font.Style := [fsBold];
+  button('Copy all', 240, 116, 72, CopyAllClick);
+  FPlace    := button('Character', 2, 142, 76, PlaceClick);
+  FPlaceCar := button('Vehicle', 82, 142, 66, PlaceClick);
+  FCar      := button('', 152, 142, 160, CarClick);
+  FList := TListBox.Create(Self);
+  FList.Parent      := top;
+  FList.Style       := lbOwnerDrawFixed;
+  FList.ItemHeight  := LIST_LINE;
+  FList.BorderStyle := bsNone;
+  FList.Color       := OVERLAY_FIELD;
+  FList.SetBounds(2, 169, 310, LIST_LINE * LIST_LINES);
+  FList.OnDrawItem  := DrawLine;
+  FList.OnMouseDown := ListDown;
+  FList.OnMouseUp   := ListUp;
+  FList.OnDblClick  := ListDouble;
+  FEmpty := text('None yet. Choose above what to place.', 10, 179, OVERLAY_DIM);
+  text('Click selects, double-click goes to it.', 2, 343, OVERLAY_DIM);
+
+  FListed := #0;   // para que la primera vez se ponga al dia aunque no haya ninguna
+
+  FTimer := TTimer.Create(Self);
+  FTimer.Enabled  := False;
+  FTimer.Interval := 100;
+  FTimer.OnTimer  := ShowCoords;
+end;
+
+procedure Twnd_camera.Open;
+begin
+  ShowCoords(nil);
+  ShowOver(GtaEditor.GlPanel, 0, PANEL_WIDTH, PANEL_HEIGHT);
+  FTimer.Enabled := True;
+  GtaEditor.cameraicon.Active := True;
+end;
+
+procedure Twnd_camera.HidePanel;
+begin
+  inherited;
+  FTimer.Enabled := False;
+  GtaEditor.cameraicon.Active := False;
+end;
+
+function Twnd_camera.KeyPress_(key: word): boolean;
+begin
+  Result := False;
+  if (key = VK_RETURN) and (GtaEditor.ActiveControl = FGoTo) then
+  begin
+    GoClick(nil);
+    Result := True;
+  end;
+end;
+
+procedure Twnd_camera.BackToView;
+begin
+  GtaEditor.ActiveControl := GtaEditor.GlPanel;
+end;
+
+procedure Twnd_camera.ShowCoords(Sender: TObject);
+begin
+  FPosition.Caption := Format('%.3f, %.3f, %.3f', [Camera.Position[0], Camera.Position[1], Camera.Position[2]]);
+  FTarget.Caption   := Format('%.3f, %.3f, %.3f', [Camera.View[0], Camera.View[1], Camera.View[2]]);
+  UpdateList;
+end;
+
+{ ---- Posiciones guardadas ---- }
+
+procedure Twnd_camera.PlaceClick(Sender: TObject);
+var
+  model: integer;
+begin
+  if maploaded = False then
+    exit;
+  model := SKIN_ID;
+  if Sender = FPlaceCar then
+    model := RawPlacer.Vehicle;
+  if RawPlacer.Active and (RawPlacer.Model = model) then
+    RawPlacer.Cancel
+  else
+    RawPlacer.Start(model);
+  UpdateList;
+  BackToView;
+end;
+
+// Al elegirlo en el buscador ya se empieza a colocar.
+procedure Twnd_camera.CarClick(Sender: TObject);
+begin
+  if maploaded then
+    GtaEditor.openobjfinder(False, True);
+end;
+
+// Pone la lista al dia, solo si algo ha cambiado: rehacerla parpadea y la desplaza.
+procedure Twnd_camera.UpdateList;
+var
+  lines: TStringList;
+  i, L, first: integer;
+  now_: string;
+begin
+  if (FPlace.Font.Color = OVERLAY_MARK) <> (RawPlacer.Active and (RawPlacer.Model = SKIN_ID)) then
+    MarkButton(FPlace, RawPlacer.Active and (RawPlacer.Model = SKIN_ID));
+  if (FPlaceCar.Font.Color = OVERLAY_MARK) <> (RawPlacer.Active and (RawPlacer.Model <> SKIN_ID)) then
+    MarkButton(FPlaceCar, RawPlacer.Active and (RawPlacer.Model <> SKIN_ID));
+  now_ := GtaEditor.selectionname(1, RawPlacer.Vehicle) + ' '#$E2#$96#$BC;
+  if FCar.Caption <> now_ then
+    FCar.Caption := now_;
+  if (city = nil) or (Length(city.IPL) = 0) then
+    exit;
+  L     := High(city.IPL);
+  now_  := '';
+  lines := TStringList.Create;
+  try
+    for i := 0 to High(city.IPL[L].InstObjects) do
+      if IsRawPos(city.IPL[L].InstObjects[i]) and (city.IPL[L].InstObjects[i].deleted = False) then
+        with city.IPL[L].InstObjects[i] do
+        begin
+          now_ := now_ + IntToStr(i) + ':' + IntToStr(id) + ' ';   // al recargar un mapa solo cambian los numeros
+          lines.AddObject(note + #9 + Format('%.4f, %.4f, %.4f, %.2f', [Location[0], Location[1], Location[2], ruz]), TObject(PtrInt(i)));
+        end;
+    now_ := now_ + lines.Text;
+    if now_ <> FListed then
+    begin
+      FListed := now_;
+      first   := FList.TopIndex;
+      FList.Items.Assign(lines);
+      FList.TopIndex  := first;
+      FTitle_.Caption := 'Raw positions';
+      if lines.Count > 0 then
+        FTitle_.Caption := Format('Raw positions (%d)', [lines.Count]);
+      FEmpty.Visible := lines.Count = 0;
+      FList.Visible  := lines.Count > 0;
+    end;
+  finally
+    lines.Free;
+  end;
+  if FMarked <> GtaEditor.lb_selection.Items.Text then
+  begin
+    FMarked := GtaEditor.lb_selection.Items.Text;
+    FList.Invalidate;
+  end;
+end;
+
+procedure Twnd_camera.DrawLine(Control: TWinControl; Index: Integer; ARect: TRect; State: TOwnerDrawState);
+var
+  gap, left_, item: integer;
+  words, model: string;
+begin
+  if (Index < 0) or (Index >= FList.Items.Count) then
+    exit;
+  words := FList.Items[Index];
+  gap   := Pos(#9, words);
+  with FList.Canvas do
+  begin
+    Font.Assign(FList.Font);
+    Brush.Color := OVERLAY_FIELD;
+    Font.Color  := OVERLAY_TEXT;
+    if GtaEditor.lb_selection.Items.IndexOf(Format('%d %d', [High(city.IPL), PtrInt(FList.Items.Objects[Index])])) <> -1 then
+    begin
+      Brush.Color := OVERLAY_LINE;
+      Font.Color  := OVERLAY_MARK;
+    end;
+    FillRect(ARect);
+    if gap > 1 then
+      TextRect(ARect, ARect.Left + 8, ARect.Top + 2, Copy(words, 1, gap - 1))
+    else
+      TextRect(ARect, ARect.Left + 8, ARect.Top + 2, 'No note');
+    Font.Color := OVERLAY_DIM;
+    // de los vehiculos, cual es, a la derecha de la nota
+    item := PtrInt(FList.Items.Objects[Index]);
+    if GtaEditor.objectexists(High(city.IPL), item) and city.IPL[High(city.IPL)].InstObjects[item].rawcar then
+    begin
+      model := GtaEditor.selectionname(1, city.IPL[High(city.IPL)].InstObjects[item].id);
+      left_  := ARect.Right - TextWidth(model) - 8;
+      TextRect(Rect(left_ - 8, ARect.Top, ARect.Right, ARect.Top + 17), left_, ARect.Top + 2, model);
+    end;
+    TextRect(Rect(ARect.Left, ARect.Top + 17, ARect.Right, ARect.Bottom), ARect.Left + 8, ARect.Top + 17, Copy(words, gap + 1, MaxInt));
+  end;
+end;
+
+// El objeto de la linea que hay en ese punto, o -1.
+function Twnd_camera.LineAt(x, y: integer): integer;
+begin
+  Result := FList.ItemAtPos(Point(x, y), True);
+  if Result <> -1 then
+    Result := PtrInt(FList.Items.Objects[Result]);
+end;
+
+procedure Twnd_camera.ListDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  if (Button = mbLeft) and (LineAt(X, Y) <> -1) then
+    GtaEditor.selectcreated(LineAt(X, Y), ssCtrl in Shift);
+  UpdateList;
+end;
+
+// El teclado vuelve a la vista: Supr borra lo elegido.
+procedure Twnd_camera.ListUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  BackToView;
+end;
+
+procedure Twnd_camera.ListDouble(Sender: TObject);
+var
+  p: TPoint;
+begin
+  p := FList.ScreenToClient(Mouse.CursorPos);
+  if LineAt(p.X, p.Y) = -1 then
+    exit;
+  if wnd_objfinder = nil then
+    wnd_objfinder := Twnd_objfinder.Create(GtaEditor);
+  wnd_objfinder.GoToPlaced(LineAt(p.X, p.Y));
+end;
+
+procedure Twnd_camera.CopyAllClick(Sender: TObject);
+var
+  lines: TStringList;
+  i: integer;
+begin
+  lines := TStringList.Create;
+  try
+    for i := 0 to FList.Items.Count - 1 do
+      lines.Add(RawPosText(city.IPL[High(city.IPL)].InstObjects[PtrInt(FList.Items.Objects[i])], 4));
+    if lines.Count = 0 then
+      ShowToast('There are no raw positions yet')
+    else
+    begin
+      Clipboard.AsText := lines.Text;
+      ShowToast(Format('Copied %d raw positions', [lines.Count]));
+    end;
+  finally
+    lines.Free;
+  end;
+  BackToView;
+end;
+
+// Con solo X e Y busca la altura del suelo.
+procedure Twnd_camera.GoClick(Sender: TObject);
+var
+  v: array[0..2] of double;
+  count: integer;
+begin
+  count := ReadNumbers(FGoTo.Text, v);
+  if count < 2 then
+  begin
+    ShowToast('Write the coordinates as X, Y, Z');
+    exit;
+  end;
+  if count = 2 then
+    v[2] := GtaEditor.groundheight(v[0], v[1]);
+  GtaEditor.lookat(v[0], v[1], v[2], GO_DISTANCE);
+  ShowCoords(nil);
+  BackToView;
+end;
+
+procedure Twnd_camera.CopyClick(Sender: TObject);
+begin
+  Clipboard.AsText := GtaEditor.getcameracmds;
+  ShowToast('Copied camera code');
+end;
+
+end.

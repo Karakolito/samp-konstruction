@@ -8,7 +8,7 @@ interface
 {.$Q-}
 
 uses
-  Windows, Classes, SysUtils, Dialogs, OpenGL1x, VectorTypes, VectorGeometry;
+  Windows, Classes, SysUtils, Math, Dialogs, OpenGL12, VectorTypes, Geometry;
 
 type
   TColVersion = (cvCOLL, cvCOL2, cvCOL3);
@@ -521,12 +521,12 @@ begin
   result:=false;
 
   if (ver >= cvCOL2) and not CheckMeshDimensions(0) then begin
-    if MessageBox(Handle, PChar('The collision mesh for "'+name+'"'#13#10'exceeds the dimension limits of +/- 255.99 per axis.'#13#10#13#10'Do you still want to export it? (in Col 1 format)'), 'Exporting Problem', MB_ICONQUESTION + MB_YESNO) = ID_YES then
+    if MessageBox(Handle, PChar('The collision mesh for "'+name+'"'#13#10'exceeds the dimension limits of +/- 255.99 per axis.'#13#10#13#10'Do you still want to export it? (in Col 1 format)'), 'Exporting Problem', MB_ICONQUESTION + MB_YESNO) = IDYES then
       SetVersion(cvColl)
     else
       exit;
   end else if (ver = cvCOL3) and not CheckMeshDimensions(1) then begin
-    if MessageBox(Handle, PChar('The shadow mesh for "'+name+'"'#13#10'exceeds the dimension limits of +/- 255.99 per axis.'#13#10#13#10'Do you still want to export the model? (without shadow mesh)'), 'Exporting Problem', MB_ICONQUESTION + MB_YESNO) = ID_YES then
+    if MessageBox(Handle, PChar('The shadow mesh for "'+name+'"'#13#10'exceeds the dimension limits of +/- 255.99 per axis.'#13#10#13#10'Do you still want to export the model? (without shadow mesh)'), 'Exporting Problem', MB_ICONQUESTION + MB_YESNO) = IDYES then
       SetVersion(cvColl)
     else
       exit;
@@ -555,7 +555,7 @@ begin
              + VertSize + GroupSize + FaceSize + ShadVertSize + ShadFaceSize;
 
   FillChar(cname, 20, 0);
-  Move(name[1], cname, MinInteger(length(name), 19));
+  Move(name[1], cname, Math.Min(length(name), 19));
 
   Pos := s.Position;       // backup position for later test
   s.Write(COLVER[ver], 4); // fourCC
@@ -1293,9 +1293,9 @@ begin
     k:=0;
     for i:=0 to num-1 do if vertdata[i].new_ind = -1 then begin
       for j:=i+1 to num-1 do if vertdata[j].new_ind = -1 then begin
-        v := VectorAffineSubtract(Vertex[Mesh, i].v, Vertex[Mesh, j].v);
+        v := VectorSubtract(Vertex[Mesh, i].v, Vertex[Mesh, j].v);
         if VectorNorm(v) <= Threshold then begin
-          Vertex[Mesh, i].v := VectorAffineAdd(Vertex[Mesh, i].v, Vertex[Mesh, j].v);
+          Vertex[Mesh, i].v := VectorAdd(Vertex[Mesh, i].v, Vertex[Mesh, j].v);
           inc(vertdata[i].num_pos);
           vertdata[j].new_ind := i;
           inc(k);

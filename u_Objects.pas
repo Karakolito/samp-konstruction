@@ -2,11 +2,27 @@ unit u_Objects;
 
 interface
 
-uses classes, graphics, dialogs, filectrl, geometry, gtadll, sysutils, textparser, vectortypes, windows, uHashedStringList, inifiles, math, vectorgeometry, rwtxd;
+uses classes, graphics, dialogs, filectrl, geometry, gtadll, sysutils, textparser, vectortypes, windows, uHashedStringList, inifiles, math, rwtxd;
+
+const
+  SKIN_ID = 0;   // el personaje de las posiciones guardadas; ver u_rawpos
+  SKIN_RADIUS = 1.2;
 
 type
 
   // single structures
+
+  // Un material cambiado con SetObjectMaterial o SetObjectMaterialText; ver u_materials.
+  TObjectMaterial = record
+    index, model: integer;
+    txd, texture: string;
+    color: string;          // ARGB, tal como estaba en el codigo; '0' = sin cambiar
+    // solo si es un texto; color es entonces el de la letra
+    text, font: string;     // como en el codigo, con sus comillas; '' = no es un texto
+    size, fontsize, bold, align: integer;
+    backcolor: string;
+  end;
+  TObjectMaterials = array of TObjectMaterial;   // ordenados por index
 
   TBounds = packed record
     min, max: TVector3F;
@@ -57,6 +73,7 @@ type
     ID: longword;
 
     ModelName, TextureName: string; // should even use this? could go faster with img indices
+    AnimFile: string;   // .ifp con su animacion, sin extension; '' si no se mueve
     Modelidx, Textureidx: integer; // img indices
     modelinimg, txdinimg: integer;
 
@@ -69,6 +86,7 @@ type
   end;
   Pobjs = ^Tobjs;
 
+  // Al girarlo, si es una posicion guardada solo cambia hacia donde mira.
   TINST = class
     id:   integer;
 	  LoadedModelIndex: integer;
@@ -88,8 +106,18 @@ type
 
     visibility: boolean;
 
+    newmaterials: TObjectMaterials;   // no modificar en el sitio: ver u_materials
+    // solo en los creados; se cambian en u_objprops
+    note: string;        // comentario de su linea en el codigo; UTF-8, ver CleanNote
+    isstatic: boolean;   // Streamer_ToggleItemStatic
+    rawcar: boolean;   // vehiculo que es una posicion guardada; preguntar con IsRawPos
+    group: integer;    // ver u_groups; 0, ninguno
+    prefab: integer;   // de cual es pieza: ver u_prefabs; 0, de ninguno
+
     constructor create;
     procedure SetGTARotation(x, y, z: single);
+    procedure SetQuaternion(x, y, z, w: single);
+    function Matrix: TMatrix4f;   // su giro y su sitio, para OpenGL
 
   end;
 
@@ -213,7 +241,7 @@ mainidelist: array[0..19999] of TOBJS;
 
 implementation
 
-uses u_edit;
+uses u_edit, u_theme;
 
 
 function gtarot2matrix3x3(x, y, z: single): TMatrix3f;
@@ -951,10 +979,7 @@ begin
           if Location[2] > Bounds[1][2] then
             Bounds[1][2] := Location[2];
 
-          rx  := textparser.fltindex(6);
-          ry  := textparser.fltindex(7);
-          rz  := textparser.fltindex(8);
-          rw  := textparser.fltindex(9);
+          SetQuaternion(textparser.fltindex(6), textparser.fltindex(7), textparser.fltindex(8), textparser.fltindex(9));
           lod := textparser.intindex(10);
           lodobject:= false;
 
@@ -995,48 +1020,6 @@ begin
   end;
 
 end;
-
-procedure ConvertNonNormaQuatToEuler(qw, qx, qy, qz: single; var heading, attitude, bank: single);
-var
-		sqw,
-		sqx,
-		sqy,
-		sqz,
-		unt, diagonal: single;
-begin
-		sqw := qw*qw;
-		sqx := qx*qx;
-		sqy := qy*qy;
-		sqz := qz*qz;
-		unt := sqx + sqy + sqz + sqw;
-
-		diagonal := qx*qy + qz*qw;
-
-		if (diagonal > 0.499 * unt) then begin
-				heading := 2 * ArcTan2(qx,qw);
-				attitude := 3.141592653/2;
-				bank := 0;
-				exit;
-		end;
-
-		if (diagonal < -0.499 * unt) then begin
-				heading := -2*ArcTan2(qx,qw);
-				attitude := -3.141592653/2;
-				bank := 0;
-				exit;
-		end;
-
-		heading := ArcTan2(2*qy*qw - 2*qx*qz, sqx - sqy - sqz + sqw);
-
-		if (heading < 0) then
-			heading := 0 - heading
-		else heading := 360 - heading;
-			attitude := ArcSin(2*diagonal / unt);
-			bank := ArcTan2(2*qx*qw - 2*qy*qz, -sqx + sqy - sqz + sqw);
-
-end;
-
-
 
 procedure TIPLFILE.loadfrombinfile(filen: string);
 var
@@ -1108,12 +1091,7 @@ begin
      if Location[2] > Bounds[1][2] then
        Bounds[1][2] := Location[2];
 
-     rx  := iplinst.qx;
-     ry  := iplinst.qy;
-     rz  := iplinst.qz;
-		 rw  := iplinst.qw;
-
-		 ConvertNonNormaQuatToEuler(rx, ry, rz, rw, rux, ruy, ruz);
+     SetQuaternion(iplinst.qx, iplinst.qy, iplinst.qz, iplinst.qw);
 
      lod := iplinst.lod;
      lodobject:= false;
@@ -1249,7 +1227,7 @@ begin
           if insection = 'anim' then begin
           DrawDist := textparser.intindex(4);
           Flags := textparser.intindex(5);
-          //TextureName := lowercase(textparser.indexed(3));
+          AnimFile := lowercase(textparser.indexed(3));
           end;
 
           if insection = 'tobj' then begin
@@ -1288,6 +1266,84 @@ begin
 rux:= 0;
 ruy:= 0;
 ruz:= 0;
+carcolor1:= -1; // al azar
+carcolor2:= -1;
+end;
+
+function TINST.Matrix: TMatrix4f;
+var
+  x, y, z, w: double;
+begin
+  x := rx;
+  y := ry;
+  z := rz;
+  w := -rw;
+  FillChar(Result, SizeOf(Result), 0);
+  Result[0][0] := 1 - 2 * (y * y + z * z);
+  Result[0][1] := 2 * (x * y + w * z);
+  Result[0][2] := 2 * (x * z - w * y);
+  Result[1][0] := 2 * (x * y - w * z);
+  Result[1][1] := 1 - 2 * (x * x + z * z);
+  Result[1][2] := 2 * (y * z + w * x);
+  Result[2][0] := 2 * (x * z + w * y);
+  Result[2][1] := 2 * (y * z - w * x);
+  Result[2][2] := 1 - 2 * (x * x + y * y);
+  Result[3][3] := 1;
+  Move(Location, Result[3], SizeOf(Location));
+end;
+
+// Guarda el cuaternion de un IPL y calcula sus angulos equivalentes en grados
+// (rux, ruy, ruz), que son los que usa CreateObject. Es la inversa de
+// SetGTARotation: despeja los angulos de la matriz de gtarot2matrix3x3.
+procedure TINST.SetQuaternion(x, y, z, w: single);
+
+  function degrees360(rad: double): single;
+  begin
+    Result := rad * (180 / Pi);
+    if Result < 0 then
+      Result := Result + 360;
+    // evita exportar 360.00000 o -0.00000
+    if (Result >= 359.999995) or (Result < 0.000005) then
+      Result := 0;
+  end;
+
+var
+  n, a, b, c, d, cosx: double;
+  m00, m01, m02, m10, m11, m12, m22: double;
+begin
+  rx := x;
+  ry := y;
+  rz := z;
+  rw := w;
+  rux := 0;
+  ruy := 0;
+  ruz := 0;
+
+  n := sqrt(sqr(x) + sqr(y) + sqr(z) + sqr(w));
+  if n < 1e-6 then
+    exit;
+  a := x / n;
+  b := y / n;
+  c := z / n;
+  d := w / n;
+
+  m00 := 1 - 2 * (b * b + c * c);
+  m01 := 2 * (a * b - c * d);
+  m02 := 2 * (a * c + b * d);
+  m10 := 2 * (a * b + c * d);
+  m11 := 1 - 2 * (a * a + c * c);
+  m12 := 2 * (b * c - a * d);
+  m22 := 1 - 2 * (a * a + b * b);
+
+  cosx := sqrt(m10 * m10 + m11 * m11);
+  rux := degrees360(Math.ArcTan2(m12, cosx));
+  if cosx > 1e-4 then
+  begin
+    ruy := degrees360(Math.ArcTan2(-m02, m22));
+    ruz := degrees360(Math.ArcTan2(-m10, m11));
+  end
+  else // X a +-90 grados: Y y Z giran sobre el mismo eje, basta con Z
+    ruz := degrees360(Math.ArcTan2(m01, m00));
 end;
 
 procedure TINST.SetGTARotation(x, y, z: single);
@@ -1297,6 +1353,11 @@ var
   ms: Tmemorystream;
 begin
 
+if (id = SKIN_ID) or rawcar then
+begin
+  x := 0;
+  y := 0;
+end;
 rux:= x;
 ruy:= y;
 ruz:= z;

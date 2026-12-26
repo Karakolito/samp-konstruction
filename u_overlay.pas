@@ -1,0 +1,658 @@
+{ Panel oscuro sobre la vista 3D, con el aspecto del cuadro de controles: titulo,
+  boton de cerrar y borde derecho de la vista. De el heredan los buscadores.
+
+  Uso, en la clase heredada:
+    constructor: inherited Create(AOwner), Title, y los controles con Parent := Self
+                 (StyleField da los colores a los campos de texto);
+    KeyPress_:   las teclas propias, con el foco en el panel.
+  Y desde el editor:
+    panel.ShowOver(GlPanel);   panel.HidePanel;   panel.Covers(x, y) }
+unit u_overlay;
+
+{$mode delphi}
+
+interface
+
+uses
+  Windows, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, LCLIntf;
+
+const
+  OVERLAY_BACK  = $001E1B19;   // BGR
+  OVERLAY_FIELD = $002F2B28;
+  OVERLAY_LINE  = $00504A46;
+  OVERLAY_TEXT  = $00F2F2F2;
+  OVERLAY_DIM   = $00A8A8A8;
+  OVERLAY_MARK  = $001AD9FF;   // el amarillo de las teclas activas
+  OVERLAY_HOVER = $003B3733;   // boton senalado
+  OVERLAY_FONT  = 'Segoe UI';
+  OVERLAY_FONT_PX = 12;
+  OVERLAY_GAP   = 12;          // hasta el borde de la vista
+  LOGO_SIZE     = 64;          // el del titulo, ver LogoTitle
+  OVERLAY_ICON  = 36;          // lado de los iconos de la esquina
+
+  APP_NAME      = 'SA:MP Konstruction: Map Editor';
+
+type
+  TWheelEvent = procedure(delta: integer) of object;
+
+  TOverlayPanel = class(TPanel)
+  private
+    FTop: TPanel;
+    FTitle, FClose: TLabel;
+    FView: TWinControl;
+    procedure CloseClick(Sender: TObject);
+    procedure CloseEnter(Sender: TObject);
+    procedure CloseLeave(Sender: TObject);
+    procedure ButtonEnter(Sender: TObject);
+    procedure ButtonLeave(Sender: TObject);
+    procedure SwallowWheel(Sender: TObject; Shift: TShiftState; WheelDelta: integer; MousePos: TPoint; var Handled: boolean);
+    function GetTitle: string;
+    procedure SetTitle(const value: string);
+  protected
+    procedure Paint; override;
+    procedure StyleField(field: TCustomEdit);
+    // Queda unido a otro panel, que lo abre y lo cierra: sin boton de cerrar ni Esc.
+    procedure Attach;
+    function MakeButton(where: TWinControl; const text: string; click: TNotifyEvent): TLabel;
+    // Boton a la derecha del titulo; MarkButton lo resalta mientras esta activo.
+    function AddButton(const text: string; click: TNotifyEvent): TLabel;
+    procedure MarkButton(button: TLabel; active: boolean);
+    procedure BigTitle;
+    procedure NoCloseButton;
+    // El logo y el nombre del programa en lugar del titulo.
+    function LogoTitle: TWinControl;
+    // Texto a la derecha del titulo, hasta el borde.
+    function AddDetail: TLabel;
+  public
+    Attached: boolean;   // ver Attach
+    OnHidden: TNotifyEvent;   // despues de cerrarse, por lo que sea
+    OnWheel: TWheelEvent;     // la rueda, con el raton encima
+    TopGap: integer;   // hasta el borde superior; de fabrica, debajo del icono de la camara
+    constructor Create(AOwner: TComponent); override;
+    // Lo muestra sobre view, a offset pixeles de su borde derecho. Con h = 0 llega
+    // de arriba a abajo.
+    procedure ShowOver(view: TWinControl; offset: integer = 0; w: integer = 460; h: integer = 0);
+    // Lo muestra en ese sitio de la vista, aunque una parte quede fuera.
+    procedure ShowAt(view: TWinControl; x, y, w, h: integer);
+    // Lo muestra en el centro de view.
+    procedure ShowCentered(view: TWinControl; w, h: integer);
+    procedure HidePanel; virtual;
+    // Tecla pulsada con el foco en el panel; True si la ha usado.
+    function KeyPress_(key: word): boolean; virtual;
+    function HasFocus: boolean;
+    // x, y: punto de la vista
+    function Covers(x, y: integer): boolean;
+    property Title: string read GetTitle write SetTitle;
+  end;
+
+  TIconKind = (ikCamera, ikAxis, ikCar);
+
+  // Icono en la esquina superior derecha de la vista (Place) o dentro de un panel.
+  TOverlayIcon = class(TCustomControl)
+  private
+    FKind: TIconKind;
+    FActive, FHover: boolean;
+    FView: TWinControl;
+    procedure SetActive(value: boolean);
+  protected
+    procedure Paint; override;
+    procedure MouseEnter; override;
+    procedure MouseLeave; override;
+    procedure DblClick; override;
+  public
+    constructor Create(AOwner: TComponent; kind: TIconKind); reintroduce;
+    // Lo coloca; hay que repetirlo si cambia el tamano de la vista. slot: 0 es la
+    // esquina, 1 a su izquierda...
+    procedure Place(view: TWinControl; slot: integer);
+    function Covers(x, y: integer): boolean;
+    property Active: boolean read FActive write SetActive; // su panel esta abierto
+    property OnClick;
+  end;
+
+  // Logo y nombre del programa. El logo es el icono del ejecutable (ver logo.py).
+  TLogoHeader = class(TCustomControl)
+  protected
+    procedure Paint; override;
+  public
+    constructor Make(where: TWinControl; x, y: integer);
+  end;
+
+  // Recuadro con un nombre apagado y un texto, dentro de un panel.
+  TOverlayText = class(TCustomControl)
+  private
+    FName, FText: string;
+  protected
+    procedure Paint; override;
+  public
+    procedure Show_(const name_, text: string);
+    property Text: string read FText;
+    property OnMouseUp;
+  end;
+
+// Numeros que hay en un texto, sea cual sea el separador: '1.5, -2; 3'.
+function ReadNumbers(const text: string; out values: array of double): integer;
+
+implementation
+
+// Barras de desplazamiento oscuras; en Windows antiguos quedan como siempre.
+function SetWindowTheme(wnd: THandle; app, ids: PWideChar): longint; stdcall; external 'uxtheme.dll';
+
+function ReadNumbers(const text: string; out values: array of double): integer;
+var
+  i, start, code: integer;
+  value: double;
+begin
+  Result := 0;
+  i := 1;
+  while (i <= Length(text)) and (Result <= High(values)) do
+  begin
+    start := i;
+    if text[i] in ['-', '+'] then
+      Inc(i);
+    while (i <= Length(text)) and (text[i] in ['0'..'9', '.']) do
+      Inc(i);
+    Val(Copy(text, start, i - start), value, code);
+    if (i > start) and (code = 0) then
+    begin
+      values[Result] := value;
+      Inc(Result);
+    end
+    else if i = start then
+      Inc(i);
+  end;
+end;
+
+procedure DarkBars(control: TWinControl);
+var
+  i: integer;
+begin
+  if (control is TCustomMemo) or (control is TCustomListBox) or (control is TScrollBar) then
+    SetWindowTheme(control.Handle, 'DarkMode_Explorer', nil);
+  for i := 0 to control.ControlCount - 1 do
+    if control.Controls[i] is TWinControl then
+      DarkBars(TWinControl(control.Controls[i]));
+end;
+
+{ ---- TLogoHeader ---- }
+
+constructor TLogoHeader.Make(where: TWinControl; x, y: integer);
+begin
+  inherited Create(where);
+  Parent         := where;
+  DoubleBuffered := True;
+  SetBounds(x, y, 300, LOGO_SIZE);
+end;
+
+procedure TLogoHeader.Paint;
+const
+  NAME: array[0..2] of string = ('SA:MP ', 'K', 'onstruction');
+var
+  logo: HICON;
+  i, x: integer;
+begin
+  Canvas.Brush.Color := OVERLAY_BACK;
+  Canvas.FillRect(ClientRect);
+  logo := LoadImage(HInstance, 'MAINICON', IMAGE_ICON, LOGO_SIZE, LOGO_SIZE, 0);
+  if logo <> 0 then
+  begin
+    DrawIconEx(Canvas.Handle, 0, 0, logo, LOGO_SIZE, LOGO_SIZE, 0, 0, DI_NORMAL);
+    DestroyIcon(logo);
+  end;
+
+  Canvas.Font.Name   := OVERLAY_FONT;
+  Canvas.Font.Style  := [fsBold];
+  Canvas.Font.Height := -21;
+  x := LOGO_SIZE + 14;
+  for i := 0 to High(NAME) do
+  begin
+    Canvas.Font.Color := OVERLAY_TEXT;
+    if i = 1 then
+      Canvas.Font.Color := OVERLAY_MARK;
+    Canvas.TextOut(x, 7, NAME[i]);
+    Inc(x, Canvas.TextWidth(NAME[i]));
+  end;
+  Canvas.Font.Style  := [];
+  Canvas.Font.Height := -14;
+  Canvas.Font.Color  := OVERLAY_DIM;
+  Canvas.TextOut(LOGO_SIZE + 14, 35, 'Map Editor');
+end;
+
+{ ---- TOverlayPanel ---- }
+
+constructor TOverlayPanel.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Visible     := False;
+  TopGap      := 2 * OVERLAY_GAP + OVERLAY_ICON;
+  Width       := 460;
+  BevelOuter  := bvNone;
+  Color       := OVERLAY_BACK;
+  Font.Color  := OVERLAY_TEXT;
+  BorderWidth := 8;
+  DoubleBuffered := True;
+  OnMouseWheel   := SwallowWheel;
+
+  FTop := TPanel.Create(Self);
+  FTop.Parent      := Self;
+  FTop.Align       := alTop;
+  FTop.Height      := 24;
+  FTop.BevelOuter  := bvNone;
+  FTop.ParentColor := True;
+
+  FTitle := TLabel.Create(Self);
+  FTitle.Parent     := FTop;
+  FTitle.Font.Style := [fsBold];
+  FTitle.SetBounds(2, 2, 200, 16);
+
+  FClose := TLabel.Create(Self);
+  FClose.Parent      := FTop;
+  FClose.AutoSize    := False;
+  FClose.Alignment   := taCenter;
+  FClose.Layout      := tlCenter;
+  FClose.Caption     := #$C3#$97; // signo de multiplicar, en UTF-8
+  FClose.Font.Size   := 13;
+  FClose.Font.Color  := OVERLAY_DIM;
+  FClose.Cursor      := crHandPoint;
+  FClose.SetBounds(FTop.ClientWidth - 24, 0, 24, 20);
+  FClose.Anchors      := [akTop, akRight];
+  FClose.OnClick      := CloseClick;
+  FClose.OnMouseEnter := CloseEnter;
+  FClose.OnMouseLeave := CloseLeave;
+end;
+
+procedure TOverlayPanel.Paint;
+begin
+  Canvas.Brush.Color := Color;
+  Canvas.Pen.Color   := OVERLAY_LINE;
+  Canvas.Rectangle(0, 0, Width, Height);
+end;
+
+procedure TOverlayPanel.BigTitle;
+begin
+  FTitle.Font.Height := -17;
+  FTop.Height := 30;
+end;
+
+procedure TOverlayPanel.NoCloseButton;
+begin
+  FClose.Visible := False;
+end;
+
+function TOverlayPanel.LogoTitle: TWinControl;
+begin
+  FTop.Height := LOGO_SIZE + 10;
+  Result := TLogoHeader.Make(FTop, 6, 6);
+end;
+
+procedure TOverlayPanel.StyleField(field: TCustomEdit);
+begin
+  field.BorderStyle := bsNone;
+  field.Color       := OVERLAY_FIELD;
+  field.Font.Color  := OVERLAY_TEXT;
+end;
+
+function TOverlayPanel.MakeButton(where: TWinControl; const text: string; click: TNotifyEvent): TLabel;
+begin
+  Result := TLabel.Create(Self);
+  Result.Parent      := where;
+  Result.AutoSize    := False;
+  Result.Alignment   := taCenter;
+  Result.Layout      := tlCenter;
+  Result.Transparent := False;
+  Result.Caption     := text;
+  Result.Cursor      := crHandPoint;
+  Result.OnClick     := click;
+  Result.OnDblClick  := click;   // dos clics seguidos cuentan como dos
+  Result.OnMouseEnter := ButtonEnter;
+  Result.OnMouseLeave := ButtonLeave;
+  Result.SetBounds(0, 0, 64, 20);
+  MarkButton(Result, False);
+end;
+
+procedure TOverlayPanel.ButtonEnter(Sender: TObject);
+begin
+  if TLabel(Sender).Color = OVERLAY_FIELD then
+    TLabel(Sender).Color := OVERLAY_HOVER;
+end;
+
+procedure TOverlayPanel.ButtonLeave(Sender: TObject);
+begin
+  if TLabel(Sender).Color = OVERLAY_HOVER then
+    TLabel(Sender).Color := OVERLAY_FIELD;
+end;
+
+procedure TOverlayPanel.Attach;
+begin
+  Attached := True;
+  NoCloseButton;
+end;
+
+function TOverlayPanel.AddButton(const text: string; click: TNotifyEvent): TLabel;
+begin
+  Result := MakeButton(FTop, text, click);
+  Result.AnchorSideLeft.Control := FTitle;
+  Result.AnchorSideLeft.Side    := asrRight;
+  Result.BorderSpacing.Left     := 12;
+end;
+
+function TOverlayPanel.AddDetail: TLabel;
+begin
+  Result := TLabel.Create(Self);
+  Result.Parent        := FTop;
+  Result.ShowAccelChar := False;
+  Result.Font.Color    := OVERLAY_MARK;
+  Result.Top           := FTitle.Top;
+  Result.AnchorSideLeft.Control := FTitle;
+  Result.AnchorSideLeft.Side    := asrRight;
+  Result.BorderSpacing.Left     := 10;
+end;
+
+procedure TOverlayPanel.MarkButton(button: TLabel; active: boolean);
+begin
+  if active then
+  begin
+    button.Color      := OVERLAY_LINE;
+    button.Font.Color := OVERLAY_MARK;
+  end
+  else
+  begin
+    button.Color      := OVERLAY_FIELD;
+    button.Font.Color := OVERLAY_TEXT;
+  end;
+end;
+
+procedure TOverlayPanel.ShowOver(view: TWinControl; offset, w, h: integer);
+var
+  corner: TPoint;
+  full: boolean;
+  wanted: integer;
+begin
+  FView  := view;
+  Parent := GetParentForm(view);
+  corner := Parent.ScreenToClient(view.ClientToScreen(Point(0, 0)));
+  full   := h = 0;
+  wanted := h;
+  h      := view.Height - TopGap - OVERLAY_GAP;
+  if full = False then
+    h := Min(wanted, h);
+  w := Max(200, Min(w, view.Width - offset - 2 * OVERLAY_GAP));
+  Anchors := [];
+  SetBounds(corner.x + view.Width - offset - w - OVERLAY_GAP, corner.y + TopGap, w, h);
+  if full then
+    Anchors := [akTop, akRight, akBottom]
+  else
+    Anchors := [akTop, akRight];
+  Visible := True;
+  BringToFront;
+  DarkBars(Self);
+end;
+
+procedure TOverlayPanel.ShowAt(view: TWinControl; x, y, w, h: integer);
+var
+  corner: TPoint;
+begin
+  FView   := view;
+  Parent  := GetParentForm(view);
+  corner  := Parent.ScreenToClient(view.ClientToScreen(Point(0, 0)));
+  Anchors := [akLeft, akTop];
+  SetBounds(corner.x + x, corner.y + y, w, h);
+  Visible := True;
+  BringToFront;
+  DarkBars(Self);
+end;
+
+procedure TOverlayPanel.ShowCentered(view: TWinControl; w, h: integer);
+begin
+  TopGap := Max(OVERLAY_GAP, (view.Height - h) div 2);
+  ShowOver(view, Max(0, (view.Width - w) div 2 - OVERLAY_GAP), w, h);
+end;
+
+procedure TOverlayPanel.HidePanel;
+var
+  form: TCustomForm;
+begin
+  if Visible = False then
+    exit;
+  form := GetParentForm(Self);
+  if HasFocus and (form <> nil) and (FView <> nil) then
+    form.ActiveControl := FView; // el teclado vuelve a la vista
+  Visible := False;
+  if Assigned(OnHidden) then
+    OnHidden(Self);
+end;
+
+function TOverlayPanel.KeyPress_(key: word): boolean;
+begin
+  Result := False;
+end;
+
+function TOverlayPanel.HasFocus: boolean;
+var
+  form: TCustomForm;
+begin
+  form   := GetParentForm(Self);
+  Result := Visible and (form <> nil) and (form.ActiveControl <> nil) and
+    ((form.ActiveControl = Self) or ContainsControl(form.ActiveControl));
+end;
+
+function TOverlayPanel.Covers(x, y: integer): boolean;
+begin
+  Result := Visible and (FView <> nil) and
+    PtInRect(BoundsRect, Parent.ScreenToClient(FView.ClientToScreen(Point(x, y))));
+end;
+
+procedure TOverlayPanel.CloseClick(Sender: TObject);
+begin
+  HidePanel;
+end;
+
+procedure TOverlayPanel.CloseEnter(Sender: TObject);
+begin
+  FClose.Font.Color := OVERLAY_MARK;
+end;
+
+procedure TOverlayPanel.CloseLeave(Sender: TObject);
+begin
+  FClose.Font.Color := OVERLAY_DIM;
+end;
+
+// La rueda sobre el panel no debe mover la camara.
+procedure TOverlayPanel.SwallowWheel(Sender: TObject; Shift: TShiftState; WheelDelta: integer; MousePos: TPoint; var Handled: boolean);
+begin
+  Handled := True;
+  if Assigned(OnWheel) then
+    OnWheel(WheelDelta);
+end;
+
+function TOverlayPanel.GetTitle: string;
+begin
+  Result := FTitle.Caption;
+end;
+
+procedure TOverlayPanel.SetTitle(const value: string);
+begin
+  FTitle.Caption := value;
+end;
+
+{ TOverlayIcon }
+
+constructor TOverlayIcon.Create(AOwner: TComponent; kind: TIconKind);
+begin
+  inherited Create(AOwner);
+  FKind := kind;
+end;
+
+procedure TOverlayIcon.Place(view: TWinControl; slot: integer);
+var
+  corner: TPoint;
+begin
+  FView  := view;
+  Parent := GetParentForm(view);
+  Cursor := crHandPoint;
+  corner := Parent.ScreenToClient(view.ClientToScreen(Point(0, 0)));
+  SetBounds(corner.x + view.Width - OVERLAY_GAP - OVERLAY_ICON - slot * (OVERLAY_ICON + 6), corner.y + OVERLAY_GAP, OVERLAY_ICON, OVERLAY_ICON);
+  BringToFront;
+end;
+
+function TOverlayIcon.Covers(x, y: integer): boolean;
+begin
+  Result := Visible and (FView <> nil) and
+    PtInRect(BoundsRect, Parent.ScreenToClient(FView.ClientToScreen(Point(x, y))));
+end;
+
+// Se dibuja al cuadruple y se reduce, para que los bordes queden suaves.
+procedure TOverlayIcon.Paint;
+const
+  K = 4;
+var
+  big: TBitmap;
+
+  // Una flecha desde el centro de los ejes, con la punta en x, y.
+  procedure Arrow(x, y: integer; color: TColor);
+  const
+    CX = 15;
+    CY = 21;
+  var
+    len, ux, uy: double;
+  begin
+    if FActive or FHover then
+      color := OVERLAY_MARK;
+    len := Sqrt(Sqr(x - CX) + Sqr(y - CY));
+    ux  := (x - CX) / len * K;
+    uy  := (y - CY) / len * K;
+    with big.Canvas do
+    begin
+      Pen.Color   := color;
+      Pen.Width   := 2 * K;
+      Line(CX * K, CY * K, Round(x * K - 4 * ux), Round(y * K - 4 * uy));
+      Pen.Width   := 1;
+      Brush.Color := color;
+      Polygon([Point(x * K, y * K),
+        Point(Round(x * K - 6 * ux - 3.5 * uy), Round(y * K - 6 * uy + 3.5 * ux)),
+        Point(Round(x * K - 6 * ux + 3.5 * uy), Round(y * K - 6 * uy - 3.5 * ux))]);
+    end;
+  end;
+
+  procedure DrawCamera;
+  begin
+    with big.Canvas do
+    begin
+      Pen.Width   := 1;
+      Brush.Color := OVERLAY_TEXT;
+      if FActive or FHover then
+        Brush.Color := OVERLAY_MARK;
+      Pen.Color := Brush.Color;
+      // de cine: los dos rollos, el cuerpo y el objetivo a la derecha
+      Ellipse(6 * K, 7 * K, 15 * K, 16 * K);
+      Ellipse(15 * K, 6 * K, 25 * K, 16 * K);
+      RoundRect(7 * K, 17 * K, 24 * K, 28 * K, 4 * K, 4 * K);
+      Polygon([Point(25 * K, 22 * K), Point(31 * K, 18 * K), Point(31 * K, 27 * K), Point(25 * K, 23 * K)]);
+      Brush.Color := OVERLAY_BACK;
+      Pen.Color   := OVERLAY_BACK;
+      Ellipse(9 * K, 10 * K, 12 * K, 13 * K);
+      Ellipse(18 * K, 9 * K, 22 * K, 13 * K);
+    end;
+  end;
+
+  procedure DrawCar;
+  begin
+    with big.Canvas do
+    begin
+      Pen.Width   := 1;
+      Brush.Color := OVERLAY_TEXT;
+      if FActive or FHover then
+        Brush.Color := OVERLAY_MARK;
+      Pen.Color := Brush.Color;
+      Polygon([Point(10 * K, 17 * K), Point(13 * K, 10 * K), Point(22 * K, 10 * K), Point(26 * K, 17 * K)]); // techo
+      RoundRect(5 * K, 16 * K, 31 * K, 24 * K, 4 * K, 4 * K);  // carroceria
+      Pen.Color := OVERLAY_BACK;     // ruedas, separadas por un borde
+      Pen.Width := 2 * K;
+      Ellipse(8 * K, 19 * K, 16 * K, 27 * K);
+      Ellipse(20 * K, 19 * K, 28 * K, 27 * K);
+      Pen.Width   := 1;              // ventanas
+      Brush.Color := OVERLAY_BACK;
+      Polygon([Point(13 * K, 16 * K), Point(15 * K, 12 * K), Point(17 * K, 12 * K), Point(17 * K, 16 * K)]);
+      Polygon([Point(19 * K, 16 * K), Point(19 * K, 12 * K), Point(21 * K, 12 * K), Point(23 * K, 16 * K)]);
+    end;
+  end;
+
+begin
+  big := TBitmap.Create;
+  try
+    big.PixelFormat := pf24bit;
+    big.SetSize(Width * K, Height * K);
+    with big.Canvas do
+    begin
+      Brush.Color := OVERLAY_BACK;
+      Pen.Color   := OVERLAY_LINE;
+      Pen.Width   := 2 * K - 1;
+      Rectangle(0, 0, big.Width, big.Height);
+    end;
+    if FKind = ikCamera then
+      DrawCamera
+    else if FKind = ikCar then
+      DrawCar
+    else
+    begin
+      Arrow(15, 6, $00FF9040);    // Z, X e Y con los colores de los ejes
+      Arrow(30, 21, $004040F0);
+      Arrow(6, 30, $0040D040);
+    end;
+    SetStretchBltMode(Canvas.Handle, HALFTONE);
+    StretchBlt(Canvas.Handle, 0, 0, Width, Height, big.Canvas.Handle, 0, 0, big.Width, big.Height, SRCCOPY);
+  finally
+    big.Free;
+  end;
+end;
+
+procedure TOverlayIcon.SetActive(value: boolean);
+begin
+  FActive := value;
+  Invalidate;
+end;
+
+procedure TOverlayIcon.MouseEnter;
+begin
+  inherited;
+  FHover := True;
+  Invalidate;
+end;
+
+// Dos clics seguidos cuentan como dos.
+procedure TOverlayIcon.DblClick;
+begin
+  Click;
+end;
+
+procedure TOverlayIcon.MouseLeave;
+begin
+  inherited;
+  FHover := False;
+  Invalidate;
+end;
+
+{ TOverlayText }
+
+procedure TOverlayText.Show_(const name_, text: string);
+begin
+  if (FText = text) and (FName = name_ + '  ') then
+    exit;
+  FName := name_ + '  ';
+  FText := text;
+  Invalidate;
+end;
+
+procedure TOverlayText.Paint;
+begin
+  Canvas.Brush.Color := OVERLAY_BACK;
+  Canvas.Pen.Color   := OVERLAY_LINE;
+  Canvas.Pen.Width   := 2;
+  Canvas.Rectangle(1, 1, Width, Height);
+  Canvas.Font.Assign(Font);
+  Canvas.Font.Color := OVERLAY_DIM;
+  Canvas.TextOut(10, (Height - Canvas.TextHeight(FText)) div 2, FName);
+  Canvas.Font.Color := OVERLAY_TEXT;
+  Canvas.TextOut(10 + Canvas.TextWidth(FName), (Height - Canvas.TextHeight(FText)) div 2, FText);
+end;
+
+end.

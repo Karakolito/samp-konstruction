@@ -69,8 +69,9 @@ for i:= 1 to length(str) do begin
 
 end;
 
+// No usar 'i' aqui: tras un for su valor es indefinido (Delphi y FPC difieren).
 if (isspacer = false) then // it ended with a character, add last item.
-  foo.Add(copy(str, facts, i - facts));
+  foo.Add(copy(str, facts, length(str) - facts + 1));
 
 end;
 
