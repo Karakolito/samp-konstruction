@@ -71,7 +71,7 @@ procedure TogglePrefab(which: integer);             // lo suma a la seleccion, o
 procedure SelectPiece(ipl, item: integer);
 function PieceSelected: boolean;                    // si lo elegido es una pieza sola
 function PrefabOf(ipl, item: integer): integer;     // 0: ninguno, o es esa pieza
-procedure SelectPrefabs(const name: string);        // todos los de ese nombre
+procedure SelectPrefabs(const name: string);        // suma todos los de ese nombre
 procedure Unpack(which: integer);                   // vuelven a ser objetos sueltos
 // Una textura es de una pieza y no del prefab: con uno elegido, solo para la activa.
 function OtherPiece(ipl, item: integer): boolean;
@@ -607,10 +607,20 @@ end;
 procedure SelectPrefabs(const name: string);
 var
   list: TStringList;
-  i: integer;
+  i, ipl, item: integer;
+  inst: TINST;
 begin
+  piece := '';
   list := TStringList.Create;
   try
+    // lo que ya estaba elegido se queda; los de ese nombre se anaden enteros abajo
+    with GtaEditor.lb_selection do
+      for i := 0 to Items.Count - 1 do
+      begin
+        inst := ReadPiece(Items[i], ipl, item);   // nil si es del mapa del juego: no se mezclan
+        if (inst <> nil) and (UTF8CompareText(PlacedName(inst.prefab), name) <> 0) then
+          list.Add(Items[i]);
+      end;
     for i := 0 to High(placed) do
       if UTF8CompareText(placed[i], name) = 0 then
         AddPieces(list, i + 1);

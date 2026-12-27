@@ -254,7 +254,8 @@ se ve: con todo lo de "Show" apagado sigue funcionando.
 Para seleccionar varios, mantén Shift y el botón izquierdo fuera de los ejes y pasa el cursor por encima. Si lo
 seleccionado son objetos creados, solo se añaden creados; si son del mapa, solo del mapa.
 
-Shift + doble clic en un objeto selecciona todos los de su mismo ID, estén o no a la vista, con esa misma separación.
+Shift + doble clic en un objeto suma a la selección todos los de su mismo ID, estén o no a la vista, con esa misma separación.
+En un prefab, suma todos los de su nombre.
 
 El cuadro de abajo a la izquierda recuerda los controles y permite elegir si se pega a los objetos
 creados, a los del mapa o a ambos.
