@@ -29,6 +29,7 @@ interface
 const
   MENU_H = 26;   // alto del boton Menu, que va encima de DrawCorner
   MAX_SIDES = 80;
+  MAX_RULES = 12;
 
 procedure DrawLabel(x, y, vieww, viewh: integer; const text: string);
 
@@ -50,6 +51,10 @@ procedure DrawToast(vieww, viewh: integer; low: boolean);   // low: abajo; con e
 procedure DrawCorner(vieww, viewh: integer; const text, detail: string);
 // Etiqueta a la izquierda de x, centrada en y. n: cual de ellas es, de 0 a MAX_SIDES - 1.
 procedure DrawSide(n, x, y, vieww, viewh: integer; const text: string; alpha: single);
+// Una medida de u_ruler, centrada en x, y y con el texto de ese color. n: de 0 a MAX_RULES - 1.
+// Si pisa a otra, baja. StartRules, en cada imagen antes de la primera, con un sitio que hay que dejar libre.
+procedure StartRules(x, y, w, h: integer);
+procedure DrawRule(n, x, y, vieww, viewh: integer; const text: string; r, g, b: single);
 // Oscurece lo dibujado hasta ahora: el menu esta abierto.
 procedure DrawDim(vieww, viewh: integer);
 procedure DrawNote(vieww, viewh: integer; const note, props, group: string; groupcolor: longword);
@@ -79,6 +84,7 @@ const
   DETAIL_SLOT = 49;
   GROUP_SLOT  = 50;
   SIDE_SLOT   = 51;        // y las siguientes, una por etiqueta de DrawSide
+  RULE_SLOT   = SIDE_SLOT + MAX_SIDES;   // y las siguientes, las de DrawRule
   SMALL_PX   = 11;
   TOAST_MS   = 1600;
   FADE_MS    = 350;
@@ -96,10 +102,11 @@ var
   bits: PByte;             // lienzo de GDI, 4 bytes por pixel
   hintx, hinty, hintw, hinth: integer;   // ultimo cuadro dibujado
   toast: string;
+  taken: array of TRect;   // donde estan ya las medidas de esta imagen
   toaststart: QWord;
   // 0: la etiqueta; TOAST_SLOT: el aviso; CORNER_SLOT: la esquina; NOTE_SLOT: la nota; PROPS_SLOT: las propiedades; GROUP_SLOT: el grupo; el
   // resto, los controles
-  slots: array[0..SIDE_SLOT + MAX_SIDES - 1] of TSlot;
+  slots: array[0..RULE_SLOT + MAX_RULES - 1] of TSlot;
   small: HFONT = 0;        // la letra de DETAIL_SLOT
 
 procedure Prepare;
@@ -298,6 +305,41 @@ begin
   DrawPanel(x - w, y - h div 2, w, h, alpha);
   glColor4f(1, 1, 1, 0.95 * alpha);
   DrawSlot(n, x - w + PAD_X, y - h div 2 + PAD_Y);
+  End2D;
+end;
+
+procedure StartRules(x, y, w, h: integer);
+begin
+  SetLength(taken, 1);
+  SetRect(taken[0], x, y, x + w, y + h);
+end;
+
+procedure DrawRule(n, x, y, vieww, viewh: integer; const text: string; r, g, b: single);
+var
+  w, h, i: integer;
+begin
+  Begin2D(vieww, viewh);
+  n := n + RULE_SLOT;
+  SetText(n, text);
+  w := slots[n].w + 2 * PAD_X;
+  h := slots[n].h + 2;
+  x := EnsureRange(x - w div 2, 4, Max(4, vieww - w - 4));
+  y := y - h div 2;
+  i := 0;
+  while i <= High(taken) do   // cada vez que baja se vuelve a mirar desde la primera
+    if (x < taken[i].Right) and (x + w > taken[i].Left) and (y < taken[i].Bottom) and (y + h > taken[i].Top) then
+    begin
+      y := taken[i].Bottom + 2;
+      i := 0;
+    end
+    else
+      Inc(i);
+  y := EnsureRange(y, 4, Max(4, viewh - h - 4));
+  SetLength(taken, Length(taken) + 1);
+  SetRect(taken[High(taken)], x, y, x + w, y + h);
+  DrawPanel(x, y, w, h);
+  glColor4f(r, g, b, 1);
+  DrawSlot(n, x + PAD_X, y + 1);
   End2D;
 end;
 

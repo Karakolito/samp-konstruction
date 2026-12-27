@@ -13,6 +13,9 @@
     Snapper.Draw;                                  // marca donde se ha pegado
     Snapper.Release;                               // sin Shift o al soltar
 
+  SetFrame, antes de Start, cambia los ejes del mapa por los del pivote: las cajas, los suelos y los
+  ejes de Apply son entonces los suyos.
+
   Mine y Map eligen a que objetos se pega: los creados por el usuario y los
   originales del mapa. Solo cuentan los que tienen el modelo cargado. }
 unit u_snap;
@@ -61,6 +64,10 @@ type
     snapped: TSnapAxes;
     place: array[0..2] of single;       // donde se ha pegado en cada eje
     pos: TVector3f;
+    framed: boolean;                    // si no, los ejes del mapa
+    frame: TAxes;
+    start_: TVector3f;                  // el punto del mapa desde el que se mide con frame
+    here: TVector3f;                    // lo que se mueve, en el mapa
     function Measure(L, i: integer; const from: TVector3f; wantfaces: boolean; out target: TSnapTarget;
       upright: boolean = False): boolean;
     function Moving(L, i: integer): boolean;
@@ -68,15 +75,19 @@ type
     function Find(L, i: integer): integer;
   public
     Mine, Map: boolean;
+    WantAll: boolean;                   // Triangles los da todos, no solo los rectos y los suelos
     Tilted: boolean;                    // se ha pegado a un suelo
     TiltAxis: TVec;
     TiltAngle: double;                  // en radianes
+    procedure SetFrame(on_: boolean; const axes: TAxes; const from: TVector3f);
     procedure Start(const objects: array of TMapItem; const at: TVector3f);
     procedure Apply(var p: TVector3f; axes: TSnapAxes; reach: single);
     procedure Release;
     procedure Draw;
     // caja del modelo de un objeto, sin girar; False si no esta cargado
     function ModelBox(L, i: integer; out box: TSnapBox): boolean;
+    // sus triangulos, en el mapa; para u_ruler
+    function Triangles(L, i: integer; out target: TSnapTarget): boolean;
   end;
 
 // Ejes de un objeto en el mundo, segun su giro.
@@ -92,6 +103,7 @@ const
   EDGE_SIZE = 60;       // los bordes de algo mayor (terreno) no son utiles
   FACE_GAP  = 0.25;     // margen a los lados al buscar caras
   SLOPE     = 3;
+  ANY_FACE  = 4;        // con WantAll
   WALKABLE  = 0.5;      // hasta 60 grados de pendiente cuenta como suelo
 
 function Overlaps(const a, b: TSnapBox; axis: integer; gap: single): boolean;
@@ -127,6 +139,13 @@ begin
   Result[2][2] := 1 - 2 * (x * x + y * y);
 end;
 
+procedure TSnapper.SetFrame(on_: boolean; const axes: TAxes; const from: TVector3f);
+begin
+  framed := on_;
+  frame  := axes;
+  start_ := from;
+end;
+
 function TSnapper.ModelBox(L, i: integer; out box: TSnapBox): boolean;
 var
   me: TSnapTarget;
@@ -137,6 +156,14 @@ begin
   box    := me.box;
 end;
 
+function TSnapper.Triangles(L, i: integer; out target: TSnapTarget): boolean;
+var
+  zero: TVector3f;
+begin
+  FillChar(zero, SizeOf(zero), 0);
+  Result := Measure(L, i, zero, True, target);
+end;
+
 { Caja y caras de un objeto, con las coordenadas medidas desde from. Coloca cada
   pieza del modelo igual que al dibujarlo. Sin wantfaces es el objeto que se
   mueve, y calcula standing y base. Con upright, como si estuviera en el origen y sin girar. }
@@ -145,8 +172,7 @@ function TSnapper.Measure(L, i: integer; const from: TVector3f; wantfaces: boole
 var
   inst: TINST;
   model: TDffLoader;
-  m: array[0..3, 0..2] of double;     // ejes del objeto en el mundo y posicion
-  t, n: array[0..3, 0..2] of double;
+  m, t, n: array[0..3, 0..2] of double;   // m: ejes del objeto en el mundo y posicion
   points: array of TVector3f;
   a, f, g, k, j, v, steps, count: integer;
   idx: array[0..2] of integer;
@@ -184,6 +210,13 @@ begin
   if upright = False then
     for k := 0 to 2 do
       m[3, k] := inst.Location[k] - from[k];
+  if framed and (upright = False) then
+  begin
+    n := m;
+    for j := 0 to 3 do
+      for k := 0 to 2 do
+        m[j, k] := n[j, 0] * frame[k][0] + n[j, 1] * frame[k][1] + n[j, 2] * frame[k][2];
+  end;
 
   if wantfaces = False then
   begin
@@ -268,9 +301,9 @@ begin
             if len < 1e-6 then
               continue;
             // 0..2: cara recta en ese eje; SLOPE: suelo inclinado
-            for k := 0 to SLOPE do
-              if ((k < SLOPE) and (abs(nor[Min(k, 2)]) >= FLAT * len)) or
-                ((k = SLOPE) and (abs(nor[2]) < FLAT * len) and (abs(nor[2]) >= WALKABLE * len)) then
+            for k := 0 to ANY_FACE do
+              if (WantAll and (k = ANY_FACE)) or ((WantAll = False) and (k < SLOPE) and (abs(nor[Min(k, 2)]) >= FLAT * len)) or
+                ((WantAll = False) and (k = SLOPE) and (abs(nor[2]) < FLAT * len) and (abs(nor[2]) >= WALKABLE * len)) then
               begin
                 if count = Length(target.faces) then
                   SetLength(target.faces, 32 + count * 2);
@@ -358,7 +391,12 @@ begin
     if (targets[Result].item = i) and (targets[Result].ipl = L) then
       exit;
   Result := -1;
-  if Measure(L, i, zero, True, t) = False then
+  if framed then
+  begin
+    if Measure(L, i, start_, True, t) = False then
+      exit;
+  end
+  else if Measure(L, i, zero, True, t) = False then
     exit;
   Result := Length(targets);
   SetLength(targets, Result + 1);
@@ -367,6 +405,10 @@ end;
 
 { Ajusta p en los ejes indicados si hay algo a menos de reach. }
 procedure TSnapper.Apply(var p: TVector3f; axes: TSnapAxes; reach: single);
+var
+  before, q: TVector3f;
+  tilt: TVec;
+  i, k: integer;
 begin
   snapped := [];
   Tilted  := False;
@@ -375,9 +417,28 @@ begin
   if (ready = False) or not (Mine or Map) then
     exit;
   // la altura al final: el suelo depende de donde quede el objeto
-  Pull(p, axes * [0, 1], reach);
-  Pull(p, axes * [2], reach);
-  pos := p;
+  here := p;
+  q    := p;
+  if framed then
+    for k := 0 to 2 do
+      q[k] := (p[0] - start_[0]) * frame[k][0] + (p[1] - start_[1]) * frame[k][1] + (p[2] - start_[2]) * frame[k][2];
+  before := q;
+  Pull(q, axes * [0, 1], reach);
+  Pull(q, axes * [2], reach);
+  pos := q;
+  if framed = False then
+    p := q
+  else
+  begin
+    for k := 0 to 2 do
+      p[k] := p[k] + (q[0] - before[0]) * frame[0][k] + (q[1] - before[1]) * frame[1][k] + (q[2] - before[2]) * frame[2][k];
+    if Tilted then
+    begin
+      tilt := TiltAxis;
+      for i := 0 to 2 do
+        TiltAxis[i] := tilt[0] * frame[0][i] + tilt[1] * frame[1][i] + tilt[2] * frame[2][i];
+    end;
+  end;
 end;
 
 procedure TSnapper.Pull(var p: TVector3f; axes: TSnapAxes; reach: single);
@@ -485,7 +546,7 @@ begin
     for i := 0 to High(city.IPL[L].InstObjects) do
     begin
       inst := city.IPL[L].InstObjects[i];
-      if inst.deleted or inst.lodobject or (inst.LoadedModelIndex < 0) then
+      if inst.deleted or inst.unseen or inst.lodobject or (inst.LoadedModelIndex < 0) then
         continue;
       if inst.added then
       begin
@@ -504,8 +565,8 @@ begin
           radius := EnsureRange(2 * bounds, 20, 300);
       end;
       radius := radius + size + near + reach;
-      if (abs(inst.Location[0] - p[0]) > radius) or (abs(inst.Location[1] - p[1]) > radius) or
-        (abs(inst.Location[2] - p[2]) > radius) or Moving(L, i) then
+      if (abs(inst.Location[0] - here[0]) > radius) or (abs(inst.Location[1] - here[1]) > radius) or
+        (abs(inst.Location[2] - here[2]) > radius) or Moving(L, i) then
         continue;
 
       t := Find(L, i);
@@ -567,13 +628,20 @@ var
 
   procedure Corner(a, b: single);
   var
-    c: array[0..2] of single;
+    c, q: array[0..2] of single;
+    i: integer;
   begin
     c[k] := place[k];
     c[u] := pos[u] + a;
     c[v] := pos[v] + b;
     if Tilted and (k = 2) then
       c[2] := c[2] + slopex * a + slopey * b;
+    if framed then
+    begin
+      q := c;
+      for i := 0 to 2 do
+        c[i] := start_[i] + q[0] * frame[0][i] + q[1] * frame[1][i] + q[2] * frame[2][i];
+    end;
     glVertex3f(c[0], c[1], c[2]);
   end;
 

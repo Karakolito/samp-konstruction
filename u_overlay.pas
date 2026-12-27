@@ -98,7 +98,7 @@ type
     property Title: string read GetTitle write SetTitle;
   end;
 
-  TIconKind = (ikCamera, ikAxis, ikCar);
+  TIconKind = (ikCamera, ikAxis, ikCar, ikHidden, ikBrush);
 
   // Icono en la esquina superior derecha de la vista (Place) o dentro de un panel.
   TOverlayIcon = class(TCustomControl)
@@ -106,7 +106,9 @@ type
     FKind: TIconKind;
     FActive, FHover: boolean;
     FView: TWinControl;
+    FCount: integer;
     procedure SetActive(value: boolean);
+    procedure SetCount(value: integer);
   protected
     procedure Paint; override;
     procedure MouseEnter; override;
@@ -119,6 +121,8 @@ type
     procedure Place(view: TWinControl; slot: integer);
     function Covers(x, y: integer): boolean;
     property Active: boolean read FActive write SetActive; // su panel esta abierto
+    property Count: integer read FCount write SetCount;    // numero debajo; 0, sin el
+    property ShowHint;
     property OnClick;
   end;
 
@@ -144,6 +148,9 @@ type
 
 // Numeros que hay en un texto, sea cual sea el separador: '1.5, -2; 3'.
 function ReadNumbers(const text: string; out values: array of double): integer;
+
+// Oscurece las barras de desplazamiento de control y de lo que tiene dentro.
+procedure DarkBars(control: TWinControl);
 
 implementation
 
@@ -646,6 +653,47 @@ var
     end;
   end;
 
+  // En diagonal: el mango arriba a la derecha y las cerdas, en punta, abajo a la izquierda.
+  procedure DrawBrush;
+  begin
+    with big.Canvas do
+    begin
+      Brush.Color := OVERLAY_TEXT;
+      if FActive or FHover then
+        Brush.Color := OVERLAY_MARK;
+      Pen.Color := Brush.Color;
+      Pen.Width := 1;
+      Polygon([Point(16 * K, 17 * K), Point(27 * K, 6 * K), Point(30 * K, 6 * K), Point(30 * K, 9 * K), Point(19 * K, 20 * K)]);
+      PolyBezier([Point(14 * K, 18 * K), Point(8 * K, 18 * K), Point(11 * K, 25 * K), Point(5 * K, 28 * K),
+        Point(11 * K, 32 * K), Point(19 * K, 29 * K), Point(18 * K, 22 * K), Point(17 * K, 20 * K), Point(16 * K, 19 * K), Point(14 * K, 18 * K)], True, True);
+    end;
+  end;
+
+  // Un ojo tachado; debajo va el numero.
+  procedure DrawHidden;
+  begin
+    with big.Canvas do
+    begin
+      Brush.Color := OVERLAY_BACK;
+      Pen.Color   := OVERLAY_TEXT;
+      if FActive or FHover then
+        Pen.Color := OVERLAY_MARK;
+      Pen.Width := 2 * K;
+      PolyBezier([Point(7 * K, 13 * K), Point(12 * K, 5 * K), Point(24 * K, 5 * K), Point(29 * K, 13 * K),
+        Point(24 * K, 21 * K), Point(12 * K, 21 * K), Point(7 * K, 13 * K)]);
+      Brush.Color := Pen.Color;
+      Ellipse(15 * K, 10 * K, 21 * K, 16 * K);
+      Pen.Color := OVERLAY_BACK;   // el borde que separa la raya del ojo
+      Pen.Width := 6 * K;
+      Line(10 * K, 21 * K, 26 * K, 5 * K);
+      Pen.Color := Brush.Color;
+      Pen.Width := 2 * K;
+      Line(10 * K, 21 * K, 26 * K, 5 * K);
+    end;
+  end;
+
+var
+  text: string;
 begin
   big := TBitmap.Create;
   try
@@ -662,6 +710,10 @@ begin
       DrawCamera
     else if FKind = ikCar then
       DrawCar
+    else if FKind = ikHidden then
+      DrawHidden
+    else if FKind = ikBrush then
+      DrawBrush
     else
     begin
       Arrow(15, 6, $00FF9040);    // Z, X e Y con los colores de los ejes
@@ -670,9 +722,27 @@ begin
     end;
     SetStretchBltMode(Canvas.Handle, HALFTONE);
     StretchBlt(Canvas.Handle, 0, 0, Width, Height, big.Canvas.Handle, 0, 0, big.Width, big.Height, SRCCOPY);
+    if FCount > 0 then
+    begin
+      text := IntToStr(FCount);
+      Canvas.Font.Name   := OVERLAY_FONT;
+      Canvas.Font.Height := -10;
+      Canvas.Font.Color  := OVERLAY_TEXT;
+      Canvas.Brush.Style := bsClear;
+      Canvas.TextOut((Width - Canvas.TextWidth(text)) div 2, Height - Canvas.TextHeight(text) - 1, text);
+      Canvas.Brush.Style := bsSolid;
+    end;
   finally
     big.Free;
   end;
+end;
+
+procedure TOverlayIcon.SetCount(value: integer);
+begin
+  if value = FCount then
+    exit;
+  FCount := value;
+  Invalidate;
 end;
 
 procedure TOverlayIcon.SetActive(value: boolean);

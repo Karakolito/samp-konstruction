@@ -87,6 +87,8 @@ type
   Pobjs = ^Tobjs;
 
   // Al girarlo, si es una posicion guardada solo cambia hacia donde mira.
+  TGroupIds = array of integer;
+
   TINST = class
     id:   integer;
 	  LoadedModelIndex: integer;
@@ -105,16 +107,20 @@ type
     carcolor1,carcolor2: integer;
 
     visibility: boolean;
+    unseen: boolean;     // oculto para trabajar con otros: ver hideselection. No se guarda
 
     newmaterials: TObjectMaterials;   // no modificar en el sitio: ver u_materials
+    lookcache: TObject;               // lo que se deduce de ellos: MaterialsLook, en u_materials
+    selectstamp: longword;            // elegido, si es la de la ultima imagen: ver glDraw
     // solo en los creados; se cambian en u_objprops
     note: string;        // comentario de su linea en el codigo; UTF-8, ver CleanNote
     isstatic: boolean;   // Streamer_ToggleItemStatic
     rawcar: boolean;   // vehiculo que es una posicion guardada; preguntar con IsRawPos
-    group: integer;    // ver u_groups; 0, ninguno
+    groupids: TGroupIds;   // en cuales esta; no modificar en el sitio: ver u_groups
     prefab: integer;   // de cual es pieza: ver u_prefabs; 0, de ninguno
 
     constructor create;
+    destructor Destroy; override;
     procedure SetGTARotation(x, y, z: single);
     procedure SetQuaternion(x, y, z, w: single);
     function Matrix: TMatrix4f;   // su giro y su sitio, para OpenGL
@@ -154,7 +160,7 @@ type
     Bounds: array[0..1] of TVector3f;
     Cars: array of RCARS;
     procedure loadfromfile(filen: string);
-    procedure loadfrombinfile(filen: string);
+    procedure loadfromstream(f: TMemoryStream);
     procedure processlodinfo;
   end;
 
@@ -224,6 +230,7 @@ end;
 
     procedure loadcolldata(collfileidx: integer; inimg: integer);
     procedure loadfile(typ, filen: string; secondarybinipl: boolean);
+    procedure loadbinary(binary: TMemoryStream);   // un .ipl de los .img
     procedure loadimg(filen, filen2, filen3, filen4, filen5, filen6: string);
     procedure loadcolors(colorfile: string);
     procedure loadwater(filen: string);
@@ -241,7 +248,7 @@ mainidelist: array[0..19999] of TOBJS;
 
 implementation
 
-uses u_edit, u_theme;
+uses u_edit, u_theme, u_objfinder;
 
 
 function gtarot2matrix3x3(x, y, z: single): TMatrix3f;
@@ -641,12 +648,20 @@ begin
 
 end;
 
+procedure TGTAMAP.loadbinary(binary: TMemoryStream);
+begin
+  setlength(ipl, length(ipl) + 1);
+  ipl[high(ipl)] := TIPLFILE.Create;
+  ipl[high(ipl)].loadfromstream(binary);
+end;
+
 procedure TGTAMAP.loadfile(typ, filen: string; secondarybinipl: boolean);
 var
 binipl: integer;
 z: integer;
 streamname: string;
 newtex: Ttxdunit;
+binary: TMemoryStream;
 begin
   if typ = 'IPL' then
   begin
@@ -668,13 +683,9 @@ begin
 
         u_edit.GtaEditor.imgipls.lines.add(streamname);
 
-        IMGLoadImg(pchar(city.imgfile[0]));
-        // todo: should IMGExportBuffer() for speed..
-        IMGExportFile(binipl, PChar(GetTempDir + '\' + streamname));
-
-        ipl[high(ipl)].loadfrombinfile(PChar(GetTempDir + '\' + streamname));
-
-        deletefile(PChar(GetTempDir + '\' + streamname));
+        binary:= ReadImgFile(0, binipl);
+        ipl[high(ipl)].loadfromstream(binary);
+        binary.free;
         end;// else break;
       end;
 
@@ -690,17 +701,11 @@ begin
 
         u_edit.GtaEditor.imgipls.lines.add(streamname);
 
-        IMGLoadImg(pchar(city.imgfile[1]));
-        IMGExportFile(binipl, PChar(GetTempDir + '\' + streamname));
-
-        ipl[high(ipl)].loadfrombinfile(PChar(GetTempDir + '\' + streamname));
-
-        deletefile(PChar(GetTempDir + '\' + streamname));
+        binary:= ReadImgFile(1, binipl);
+        ipl[high(ipl)].loadfromstream(binary);
+        binary.free;
         end else break;
       end;
-
-    end else begin
-      ipl[high(ipl)].loadfrombinfile(filen);
 
     end;
 
@@ -1021,19 +1026,18 @@ begin
 
 end;
 
-procedure TIPLFILE.loadfrombinfile(filen: string);
+// Los .ipl binarios que hay dentro de los .img.
+procedure TIPLFILE.loadfromstream(f: TMemoryStream);
 var
   ipllist: TStrings;
   i: integer;
   insection: string;
-  f: Tmemorystream;
   iplstruct: Tiplstruct;
   iplinst: Tiplinst;
   iplcars: Tiplcars;
 begin
 
-  f:= Tmemorystream.create;
-  f.loadfromfile(filen);
+  f.position:= 0;
   f.read(iplstruct, sizeof(iplstruct));
 
   if iplstruct.instptr <> 0 then begin
@@ -1125,28 +1129,20 @@ if iplstruct.multptr <> 0 then ipltext.lines.add('mult found but don''t know how
 if iplstruct.U1 <> 0 then ipltext.lines.add('additionally this file contains unknown data.');
 }
 
-f.free;
-
 end;
 
 procedure TIPLFILE.processlodinfo;
 var
-  i:   integer;
-
-  function anylods(cid: integer): boolean;
-  var j: integer;
-  begin
-  result:= false;
-
-    for j:= 0 to high(InstObjects) do begin
-    if InstObjects[j].lod = cid then begin result:= true; break; end;
-    end;
-  end;
-
+  i: integer;
 begin
 
+for i:= 0 to high(InstObjects) do
+  InstObjects[i].haslod:= false;
+for i:= 0 to high(InstObjects) do
+  if (InstObjects[i].lod >= 0) and (InstObjects[i].lod <= high(InstObjects)) then
+    InstObjects[InstObjects[i].lod].haslod:= true; // that object is a sub-lod
+
 for i:= 0 to high(InstObjects) do begin
-InstObjects[i].haslod:= anylods(i); // this object is a sub-lod
 InstObjects[i].rootlod:= not InstObjects[i].haslod; // this object has no sub-lods and is alone
 
 if InstObjects[i].lod <> -1 then
@@ -1220,12 +1216,12 @@ begin
           //u_edit.GtaEditor.Memo1.lines.add(TextureName);
 
           if insection = 'objs' then begin
-          DrawDist := textparser.intindex(3);
+          DrawDist := StrToFloatDef(textparser.indexed(3), 0);   // algunas llevan decimales
           Flags := textparser.intindex(4);
           end;
 
           if insection = 'anim' then begin
-          DrawDist := textparser.intindex(4);
+          DrawDist := StrToFloatDef(textparser.indexed(4), 0);
           Flags := textparser.intindex(5);
           AnimFile := lowercase(textparser.indexed(3));
           end;
@@ -1268,6 +1264,12 @@ ruy:= 0;
 ruz:= 0;
 carcolor1:= -1; // al azar
 carcolor2:= -1;
+end;
+
+destructor TINST.Destroy;
+begin
+  lookcache.Free;
+  inherited;
 end;
 
 function TINST.Matrix: TMatrix4f;

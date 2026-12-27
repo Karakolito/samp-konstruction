@@ -49,7 +49,7 @@ uses
   Geometry,
   VectorTypes,
   RenderWareDFF,
-  CameraClass, u_freecamera, u_gizmo, u_snap, u_axisspot,
+  CameraClass, u_freecamera, u_gizmo, u_snap, u_ruler, u_axisspot,
   rwtxd,
   u_txdrecords,
   OpenGL12, Menus, ImgList,
@@ -86,7 +86,7 @@ type
     materials: TObjectMaterials;
     note: string;
     isstatic, rawcar: boolean;
-    group: integer;   // solo si se copio entero: ver u_groups
+    groupids: TGroupIds;   // solo los que se copiaron enteros: ver u_groups
     prefab: integer;  // las piezas del mismo numero serian un prefab con ese nombre: ver u_prefabs
     prefabname: string;
   end;
@@ -220,6 +220,7 @@ type
     procedure btn_editoroptionsClick(Sender: TObject);
     procedure closepanels(keep: TObject);
     procedure cameraiconClick(Sender: TObject);
+    procedure brushiconClick(Sender: TObject);
     procedure axisiconClick(Sender: TObject);
     procedure cariconClick(Sender: TObject);
     procedure updateicons;
@@ -230,7 +231,12 @@ type
     procedure nudgeselection(dx, dy, dz, turnx, turny, turnz: single);
     procedure turnselection(angle: integer; around: integer = 2);
     procedure turnbykey(hk: THotkey);
+    procedure switchpivot(remove: boolean);
     procedure bringselection;
+    procedure hideselection;
+    procedure showhidden;
+    procedure hiddeniconClick(Sender: TObject);
+    procedure drawruler;
     function seenahead(const without: array of TMapItem; out place: TVector3f): boolean;
     procedure resetrotation;
     function vehicleselected: boolean;
@@ -268,6 +274,17 @@ type
     function openmap(filename: string): boolean;
     function choosemap: boolean;
     function newmap: boolean;
+    procedure placefloor(id: integer; x, y, z: single; const low, high: array of single);
+    // Tumba el objeto y lo centra, con su cara de arriba en Location.
+    procedure settlefloor(inst: TINST; const low, high: array of single);
+    // Dibuja en el lienzo en uso, de w x h, el juego sin nada de lo que se ha creado o
+    // borrado, visto desde cam; ground es un objeto mas, o nil. Ver u_placeview.
+    procedure drawplace(const cam: TCamera; w, h: integer; ground: TINST);
+    // Dibuja, en el lienzo y con la proyeccion en uso, solo lo que cuenta como suelo para el
+    // pincel: sin sus objetos, ni agua, ni lo borrado u oculto. Lo que importa es la profundidad.
+    procedure drawground(const view: TMatrix4d);
+    // Crea un objeto como look sin seleccionarlo, en el paso de deshacer que este abierto.
+    procedure addpainted(look: TINST; group: integer; x, y, z, rx, ry, rz: single);
     function importmapfile: boolean;
     procedure lookat(x, y, z, distance: single);
     procedure lookatnew(first: integer);
@@ -297,6 +314,7 @@ type
     procedure formoptions(reg: TRegistry; save: boolean);
     procedure reloadmodels;
 		procedure addrecent(id: integer);
+    function recentselected(first: integer): string;
     procedure FormShow(Sender: TObject);
     procedure insertobject(ide: integer; px, py, pz: single);
     procedure selectcreated(item: integer; more: boolean);
@@ -345,6 +363,7 @@ type
     function axisready: boolean;
     function cleanview: boolean;
     procedure trackaxis(x, y: integer);
+    procedure alignruler(axes: TSnapAxes; reach: double);
     procedure moveaxisobjects;
     procedure drawaxishelp;
     procedure undolast;
@@ -383,19 +402,21 @@ type
 		 procedure WMNCHitTest(var Msg: TWMNCHitTest) ; message WM_NCHitTest; 
   public
     { Public declarations }
-    cameraicon, axisicon, caricon: TOverlayIcon;
+    cameraicon, brushicon, axisicon, caricon, hiddenicon: TOverlayIcon;
     coordstext, rotationtext: TOverlayText;   // del objeto activo
     loadcard: TLoadingCard;
     materials: TStrings;         // donde TDFFLoader escribe sus materiales
     logger: TMemo;               // el de wnd_log
     wantcolls: boolean;          // cargar tambien las colisiones
     gamemissing: boolean;        // no se encuentra el juego
-    recents: TStringList;   // ID de los objetos colocados, sin repetir; el ultimo, al final
+    recents: TStringList;   // ID de los objetos colocados o elegidos en la vista, sin repetir; el ultimo, al final
     DC: hdc;
     rc: HGLRC;
     procedure Idle(Sender: TObject; var Done: boolean);
 	procedure glDraw();
-	procedure StreamView(budget: integer = 0);
+	procedure StreamView(budget: integer = 0; limit: integer = 0);
+    procedure loadmodel(modelid: integer);
+    procedure loadahead;
 	function loadcoll(fobj: Pobjs): integer;
 	procedure coll2newton(fname: string; coll: TColObject);
 
@@ -694,7 +715,7 @@ $F1AB07
   cyclecam:     TCamera;
   notehover:    string;            // nota del objeto que hay bajo el puntero, o ''
   propshover:   string;            // y sus propiedades (PropertiesText)
-  grouphover:   integer;           // y su grupo, o 0: ver u_groups
+  grouphover:   TGroupIds;         // y sus grupos: ver u_groups
   prefabhover:  integer;           // y su prefab, o 0: ver u_prefabs
   notetime:     QWord;             // hora, punto y camara de la ultima vez que se miro
   notepos:      TPoint;
@@ -704,6 +725,7 @@ $F1AB07
   sweepcam:     TCamera;           // camara y hora de la imagen de IdView en uso
   sweeptime:    QWord;
   sweepchanged: boolean = False;   // falta mostrar en el panel lo seleccionado
+  sweepfirst:   integer = 0;       // cuantos habia elegidos al empezar
 
   FreeCamera: TFreeCamera;
   selection_now: TStringList; // copia de lb_selection para la imagen en curso
@@ -724,6 +746,8 @@ $F1AB07
   pasteheld:  boolean = False;   // V sigue pulsada: no se repite el pegado
   axisobjs:   array of TAxisObject;     // los que mueven los ejes
   axispos, axisstart: TVector3f;        // posicion de esos objetos, ahora y al agarrarlos
+  hiddencount: integer = 0;             // cuantos ha ocultado hideselection
+  Ruler:      TRuler;                   // medidas y guias de lo seleccionado
   AxisSpot:   TAxisSpot;                // en que punto de ellos se ven los ejes
   axisrot:    array[0..2] of single;    // con un objeto, sus angulos; si no, lo girado
   clickmoved: boolean = False;          // el ultimo clic movio un eje
@@ -839,12 +863,14 @@ function GetOpenGLPos(X, Y: integer): Tvector3f;   // el punto del mapa dibujado
 
 implementation
 
-uses LazFileUtils, u_showcode, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro;
+uses LazFileUtils, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups;
 
 {$R *.lfm}
 
 const
   CLICK_SLACK = 4;   // pixeles que puede moverse el raton en un clic
+
+  RULER_TEXTS: array[TRulerMode] of string = ('off', 'while moving', 'always');
 
 function CreateGlRotateMatrix(angle, x, y, z: single): TMatrix;
 var
@@ -1190,23 +1216,48 @@ begin
 
 end;
 
+var
+  // Donde esta cada cosa, para no recorrer listas de miles en cada imagen. Lo que dicen
+  // unitat y texat se comprueba al usarlo: puede haberse descargado.
+  ideat: array of Pobjs;       // por ID, en los .ide
+  idecity: TGTAMAP = nil;      // de quien es ideat
+  unitat: array of integer;    // por ID, el TDFFUnit en GtaObject, mas 1; 0 si nunca se cargo
+  texat: TStringList;          // por nombre, el TTxdUnit en GtaObject; ordenada
+  freetexs: array of integer;  // los TTxdUnit descargados, para usarlos otra vez
+
 function IsTextureLoaded(Texname: string): integer;
 var
   i: integer;
 begin
-
   Result := -1;
+  if texat.Find(Texname, i) = False then
+    exit;
+  i := integer(PtrUInt(texat.Objects[i]));
+  if (TTxdUnit(GtaObject.Components[i]).filename = Texname) and (TTxdUnit(GtaObject.Components[i]).texture <> nil) then
+    Result := i;
+end;
 
-  for i := 0 to GtaObject.ComponentCount - 1 do
-    if GtaObject.Components[i] <> nil then
-      if GtaObject.Components[i] is TTxdUnit then
-        if (GtaObject.Components[i] as TTxdUnit).filename = Texname then
-          if (GtaObject.Components[i] as TTxdUnit).texture <> nil then
-          begin
-            Result := i;
-            exit;
-          end;
+// Apunta donde esta una textura recien cargada; ya con su filename.
+procedure TextureLoaded(which: TTxdUnit);
+var
+  i: integer;
+begin
+  if texat.Find(which.filename, i) then
+    texat.Objects[i] := TObject(PtrUInt(which.ComponentIndex))
+  else
+    texat.AddObject(which.filename, TObject(PtrUInt(which.ComponentIndex)));
+end;
 
+// Un TTxdUnit vacio: uno descargado, que ya nadie usa, o uno nuevo.
+function EmptyTexture: TTxdUnit;
+begin
+  if length(freetexs) > 0 then
+  begin
+    Result := TTxdUnit(GtaObject.Components[freetexs[high(freetexs)]]);
+    setlength(freetexs, high(freetexs));
+  end
+  else
+    Result := TTxdUnit.Create(GtaObject);
 end;
 
 function IsCollLoaded(ColName: string): integer;
@@ -1229,28 +1280,22 @@ begin
 end;
 
 function rendermodel(idenum: integer): integer;
-var
-  i:   integer;
-  dff: TDFFUnit;
 begin
   Result := -1;
-  if idenum = -1 then
+  if (idenum < 0) or (idenum >= length(unitat)) or (unitat[idenum] = 0) then
     exit;
+  if TDFFUnit(GtaObject.Components[unitat[idenum] - 1]).model <> nil then
+    Result := unitat[idenum] - 1;
+end;
 
-  for i := 0 to GtaObject.ComponentCount - 1 do
-    if GtaObject.Components[i] <> nil then
-      if GtaObject.Components[i] is TDFFUnit then
-		if (GtaObject.Components[i] as TDFFUnit).IDE = idenum then
-          if (GtaObject.Components[i] as TDFFUnit).model <> nil then
-          begin
-
-            //            dff:= GtaObject.Components[i] as TDFFUnit;
-            //            outputdebugstring(pchar(dff.model));
-
-            Result := i;
-            exit;
-          end;
-
+// El TDFFUnit de un modelo que se va a cargar. Si ya se cargo y se descargo es el mismo.
+function EmptyUnit(id: integer): TDFFUnit;
+begin
+  if id >= length(unitat) then
+    setlength(unitat, id + 1000);
+  if unitat[id] = 0 then
+    unitat[id] := TDFFUnit.Create(GtaObject).ComponentIndex + 1;
+  Result := TDFFUnit(GtaObject.Components[unitat[id] - 1]);
 end;
 
 function GetTempDir: string;
@@ -1271,6 +1316,22 @@ var
   needdff:  string;
   needtxd:  string;
 
+  // El primero de cada ID; ninguno se anade ni se quita con el juego ya cargado.
+  procedure indexall;
+  var
+    a, b: integer;
+  begin
+    ideat := nil;
+    for a := high(city.IDE) downto 0 do
+      for b := high(city.IDE[a].Objects) downto 0 do
+      begin
+        if integer(city.IDE[a].Objects[b].ID) >= length(ideat) then
+          setlength(ideat, city.IDE[a].Objects[b].ID + 1000);
+        ideat[city.IDE[a].Objects[b].ID] := @city.IDE[a].Objects[b];
+      end;
+    idecity := city;
+  end;
+
   procedure lookupfile(findthis: string; imgidx: integer; var outidx: integer; var outimg: integer);
 	begin
 
@@ -1285,6 +1346,15 @@ var
 
 begin
   Result := nil;
+
+  if (wantindex = False) and city.loaded then
+  begin
+    if idecity <> city then
+      indexall;
+    if ide < longword(length(ideat)) then
+      Result := ideat[ide];
+    exit;
+  end;
 
   for iide := 0 to high(city.IDE) do
   begin
@@ -1356,6 +1426,8 @@ begin
             (GtaObject.Components[i] as TTxdUnit).texture.Free;
             (GtaObject.Components[i] as TTxdUnit).texture := nil;
             (GtaObject.Components[i] as TTxdUnit).filename := '';
+            setlength(freetexs, length(freetexs) + 1);
+            freetexs[high(freetexs)] := i;
 
             // don't delete it - improper referencing by INDEX from tdffunit will make a rather nice crash, this might be connected to threading'n stuff..
             //            (GtaObject.Components[i] as TTxdUnit).Free;
@@ -1680,6 +1752,10 @@ begin
   Gizmo.Follow(Camera, framescale / 60); // antes de arrastrar: el objeto va con la camara
   dragobject;
   updatefreecamera;
+  if Painter.Painting and (keys[VK_LBUTTON] <= 13) then
+    Painter.Release    // se solto con otra ventana delante y no llego el aviso
+  else
+    Painter.Update;
   axiscursor;
   updateicons;
   hovernote;
@@ -1688,14 +1764,223 @@ begin
 
   // Pocos milisegundos por imagen al moverse, para que cargar no de tirones.
   if FreeCamera.Moving then
-    StreamView(6)
+    StreamView(6, streamlimit.Position)
   else
-    StreamView(40);
+    StreamView(40, streamlimit.Position);
+  loadahead;
 
   application.Tag := application.Tag + 1;
   glDraw;
   Inc(fpsclock);
   SwapBuffers(DC);
+end;
+
+type
+  TWanted = record
+    id: integer;
+    away: single;
+    place: TVector3f;
+  end;
+  // Modelos que faltan, sin repetir y con la distancia del mas cercano de cada uno.
+  TWantedList = record
+    items: array of TWanted;
+    count: integer;
+    at: array of record stamp: longword; index: integer; end;   // por ID; vale si stamp es el de la lista
+    stamp: longword;
+  end;
+
+  TNearby = record
+    inst: TINST;
+    ipl, item: integer;
+  end;
+
+var
+  { Objetos del juego que pueden verse desde donde esta la camara. Son unos 50 000 en todo
+    el mapa: se apartan estos y se vuelven a buscar al alejarse NEAR_MARGIN. De ellos si se
+    mira todo en cada imagen: donde estan, si se han borrado... Los del mapa que se edita,
+    el ultimo IPL, no estan aqui. nearby[True] es el de drawplace, con otra camara. }
+  nearby: array[boolean] of record
+    items: array of TNearby;
+    count: integer;
+    x, y: single;
+    reach, ipls: integer;
+    stamp: longword;
+    age: integer;
+    hidden: integer;    // de los que no estan en items, cuantos ha ocultado hideselection
+  end;
+  nearstamp: longword = 1;   // al cambiarlo se vuelven a buscar: ver forgetnearby
+
+  missing: TWantedList;      // de la imagen que se dibuja
+  ahead: TWantedList;        // de loadahead
+  aheadnext: integer = 0;    // el siguiente de ahead
+  aheadfrom, stillat: TVector3f;
+  aheadstamp: longword = 0;
+  stillsince: double = 0;
+
+  // Como se dibujo la ultima imagen normal; para compilemodel
+  drawnlit, drawnnight: boolean;
+  drawnlook: integer = hl_normal;
+  unittextures: TList = nil;
+  selectstamp: longword = 0;
+
+const
+  NEAR_MARGIN = 80;
+  NEAR_AGE    = 60;     // imagenes; por si algo ha cambiado sin avisar
+
+function Clock: double;   // en milisegundos
+var
+  now, freq: int64;
+begin
+  QueryPerformanceCounter(now);
+  QueryPerformanceFrequency(freq);
+  Result := now * 1000 / freq;
+end;
+
+// Hay que llamarlo si aparece, se mueve de golpe o se oculta un objeto del juego.
+procedure forgetnearby;
+begin
+  Inc(nearstamp);
+end;
+
+procedure findnearby(place: boolean; reach: integer);
+var
+  L, i: integer;
+begin
+  with nearby[place] do
+  begin
+    Inc(age);
+    if (stamp = nearstamp) and (ipls = length(city.IPL)) and (reach = nearby[place].reach) and (age < NEAR_AGE) and
+      (abs(Camera.Position[0] - x) < NEAR_MARGIN) and (abs(Camera.Position[1] - y) < NEAR_MARGIN) then
+      exit;
+    stamp  := nearstamp;
+    ipls   := length(city.IPL);
+    age    := 0;
+    x      := Camera.Position[0];
+    y      := Camera.Position[1];
+    count  := 0;
+    hidden := 0;
+  end;
+  nearby[place].reach := reach;
+  reach := reach + NEAR_MARGIN;
+  for L := 0 to high(city.IPL) - 1 do
+    for i := 0 to high(city.IPL[L].InstObjects) do
+      with city.IPL[L].InstObjects[i] do
+        if (abs(Location[0] - nearby[place].x) <= reach) and (abs(Location[1] - nearby[place].y) <= reach) then
+          with nearby[place] do
+          begin
+            if count = length(items) then
+              setlength(items, count + 4096);
+            items[count].inst := city.IPL[L].InstObjects[i];
+            items[count].ipl  := L;
+            items[count].item := i;
+            Inc(count);
+          end
+        else if unseen and (deleted = False) and (lodobject = False) then
+          Inc(nearby[place].hidden);
+end;
+
+// Apunta un modelo que falta. Antes de empezar una lista: count := 0 y otro stamp.
+procedure want(var list: TWantedList; id: integer; away: single; const place: TVector3f);
+begin
+  if (id < 0) or (findIDE(id, False) = nil) then
+    exit;
+  if id >= length(list.at) then
+    setlength(list.at, id + 1000);
+  if list.at[id].stamp = list.stamp then
+  begin
+    if away >= list.items[list.at[id].index].away then
+      exit;
+  end
+  else
+  begin
+    if list.count = length(list.items) then
+      setlength(list.items, list.count + 256);
+    list.at[id].stamp := list.stamp;
+    list.at[id].index := list.count;
+    list.items[list.count].id := id;
+    Inc(list.count);
+  end;
+  list.items[list.at[id].index].away  := away;
+  list.items[list.at[id].index].place := place;
+end;
+
+// De cerca a lejos.
+procedure sortwanted(var list: TWantedList);
+
+  procedure sort(lo, hi: integer);
+  var
+    i, j: integer;
+    middle: single;
+    swap: TWanted;
+  begin
+    i := lo;
+    j := hi;
+    middle := list.items[(lo + hi) div 2].away;
+    repeat
+      while list.items[i].away < middle do Inc(i);
+      while list.items[j].away > middle do Dec(j);
+      if i <= j then
+      begin
+        swap := list.items[i];
+        list.items[i] := list.items[j];
+        list.items[j] := swap;
+        Inc(i);
+        Dec(j);
+      end;
+    until i > j;
+    if lo < j then sort(lo, j);
+    if i < hi then sort(i, hi);
+  end;
+
+begin
+  if list.count > 1 then
+    sort(0, list.count - 1);
+end;
+
+{ Pide los modelos que han faltado en la imagen, los cercanos antes. Sustituye a lo que
+  aun estaba pendiente: si ya no se ve no hace falta. }
+procedure askmissing;
+var
+  k: integer;
+begin
+  if missing.count = 0 then
+    exit;
+  sortwanted(missing);
+  loadnext.Clear;
+  for k := 0 to missing.count - 1 do
+    loadnext.Add(IntToStr(missing.items[k].id));
+end;
+
+// Las texturas de un modelo cargado. La lista es siempre la misma: no hay que liberarla.
+function texturesof(model: TDFFUnit): TList;
+var
+  i: integer;
+begin
+  if unittextures = nil then
+    unittextures := TList.Create;
+  Result       := unittextures;
+  Result.Count := 0;
+  if model.txdref <> -1 then
+    Result.Add(TTxdUnit(GtaObject.Components[model.txdref]).texture);
+  Result.Add(TTxdUnit(GtaObject.Components[vehicletxd]).texture);
+  if city.globaltextures <> nil then
+    for i := 0 to city.globaltextures.Count - 1 do
+      Result.Add(TTxdUnit(city.globaltextures[i]).texture);
+end;
+
+// Prepara la lista de dibujo de un modelo, para que la primera vez que se vea no cueste mas.
+procedure compilemodel(model: TDFFUnit);
+begin
+  if (model.model = nil) or (model.model.loaded = False) or (model.IDE <= 611) then
+    exit;
+  model.model.FixLight  := FixedLight(model.IDE);
+  model.model.OnlyClear := False;
+  GameLit := drawnlit;
+  try
+    model.model.Compile(texturesof(model), drawnlook, drawnnight);
+  finally
+    GameLit := False;
+  end;
 end;
 
 type
@@ -1707,10 +1992,17 @@ type
   end;
 
 var
+  placing: boolean = False;    // en drawplace
+  probing: boolean = False;    // en drawground
+  probeview: TMatrix4d;        // su view
+  placeground: TINST;          // su ground
+  placewidth, placeheight: integer;
   pickskip: array of gluint;   // objetos que pickobject no ve; los pone pickbehind
 
 const
   PICK_ALPHA = 40;   // lo menos opaco no se puede elegir: casi no se ve
+  SOLID_     = 1000; // para setalpha, en glDraw
+  INSIDE_CUT = 2;    // lo que recorta el juego en un interior
 
 function skipped(id: gluint): boolean;
 var
@@ -1753,32 +2045,96 @@ begin
   end;
 end;
 
+procedure markselected(ipl, item: integer);
+begin
+  if (ipl >= 0) and (ipl <= high(city.IPL)) and (item >= 0) and (item <= high(city.IPL[ipl].InstObjects)) then
+    city.IPL[ipl].InstObjects[item].selectstamp := selectstamp;
+end;
+
 procedure TGtaEditor.glDraw();
 var
   hovername: string;
   hovercolor: longword;
   i, l:     integer;
   x, y, z, w, s: single;
-  Axis, temp: Tvector3f;
+  Axis:     Tvector3f;
   Angle:    single;
   //  tobj:     Tobjs;
-  distance: single;
 
-  lodinfo: Tlodarray;
   fobj:    Pobjs;
-  realvis: integer;
 
   // Copia de las opciones del panel, leidas una vez por imagen: en la LCL cada
   // lectura pregunta a Windows, y por objeto eso costaba mas que dibujar.
   opt_realrendering, opt_nolighting, opt_showcoll, opt_showlod, opt_wire, opt_effects, opt_objanim: boolean;
-  opt_lodaggresivity, opt_drawdistance, opt_streamlimit: integer;
+  opt_lodaggresivity, opt_drawdistance: integer;
 
   // Objetos con partes transparentes, para la segunda pasada.
   deferred: array of TDeferred;
   deferredcount: integer;
 
+  drawtime: longword;
   gamelight: boolean;    // con la luz del juego (u_gamelight)
   darkcolors: boolean;   // con los colores de noche de los modelos
+  inside: boolean;       // con la regla de los interiores (GameInside)
+  early: array of array of boolean;   // lo que ha dibujado ya drawfaint
+  unseencount: integer;
+  near_: boolean;        // cual de nearby
+
+  // Lo que ya tiene puesto OpenGL: repetirlo para cada objeto costaba mas que dibujarlo.
+  culling: integer;      // 0, 1 o -1, no se sabe
+  alphacut: integer;     // el de AlphaAbove, SOLID_ o -1, no se sabe
+  prelit: boolean;       // con PrelitLight
+
+  procedure setculling(on_: boolean);
+  begin
+    if culling = Ord(on_) then
+      exit;
+    culling := Ord(on_);
+    if on_ then
+      glEnable(GL_CULL_FACE)
+    else
+      glDisable(GL_CULL_FACE);
+  end;
+
+  // cut: lo que se recorta, o SOLID_, solo lo opaco
+  procedure setalpha(cut: integer);
+  begin
+    if alphacut = cut then
+      exit;
+    alphacut := cut;
+    if cut = SOLID_ then
+      AlphaSolid
+    else
+      AlphaAbove(cut);
+  end;
+
+  // Con la luz de los modelos o, para lo demas, sin ella.
+  procedure setprelit(on_: boolean);
+  begin
+    if prelit = on_ then
+      exit;
+    prelit := on_;
+    if on_ then
+      PrelitLight(opt_light + Ord(gamelight))
+    else
+      PrelitLight(0);
+  end;
+
+  // No se dibuja: borrado u oculto; en drawplace, creado; en drawground, del pincel.
+  function absent(inst: TINST): boolean;
+  var
+    i: integer;
+  begin
+    if placing then
+      exit(inst.added and (inst <> placeground));
+    Result := inst.deleted or inst.unseen;
+    if probing and (Result = False) then
+    begin
+      Result := inst.id = SKIN_ID;
+      for i := 0 to High(Painter.Kinds) do
+        Result := Result or (Painter.Kinds[i].id = inst.id);
+    end;
+  end;
 
   procedure defer(iplfile, IplItem: integer);
   begin
@@ -2069,14 +2425,11 @@ var
   procedure drawthisobject(iplfile, IplItem: integer; var distance: single; nightcolors: boolean; order: integer);
   var
     hilitemodel: integer;
-    alphatrickery: boolean;
     rotang:  vectortypes.Tmatrix4f;
-    i, j, k: integer;
-    normal:  TVector3f;
-    verts:   array[0..3] of TVector3f;
     textures: TList;
+    unit3d: TDFFUnit;
+    look: TMaterialLook;
     marked: integer;
-    gtxdidx: integer;
     model: TDffLoader;
     translucent, faint, twopass: boolean;
     limit: integer;
@@ -2087,40 +2440,37 @@ var
 
     if is_picking and skipped(MakeLong(iplfile, IplItem)) then
       exit;
+    if order = 0 then
+      if (iplfile < length(early)) and (IplItem < length(early[iplfile])) and early[iplfile][IplItem] then
+        exit;
 
     if iplfile > high(city.IPL) then
       exit; //showmessage('screwed #1');
     if IplItem > high(city.IPL[iplfile].InstObjects) then
       exit; //showmessage('screwed #2');
+    if absent(city.IPL[iplfile].InstObjects[IplItem]) then
+      exit;
 
     // en su lugar se ve el objeto por el que se cambiaria
     if (is_picking = False) and (wnd_objfinder <> nil) and wnd_objfinder.HidesSelection and
-      (selection_now.IndexOf(format('%d %d', [iplfile, IplItem])) <> -1) then
+      (city.IPL[iplfile].InstObjects[IplItem].selectstamp = selectstamp) then
       exit;
 
     if (order = 0) and (is_picking = False) and (IdView.Active = False) and (cleanview = False) then
       HitboxSeen(iplfile, IplItem);
 
     with city.IPL[iplfile].InstObjects[IplItem] do
-      if deleted = False then
+      if placing or (deleted = False) then
       begin
 
         if LoadedModelIndex <> -1 then
         begin // if the model is loaded & ready
 
-          if (GtaObject.Components[LoadedModelIndex] as TDFFUnit).IDE = id then
-			if (GtaObject.Components[LoadedModelIndex] as TDFFUnit).markclear = False then
+          unit3d := TDFFUnit(GtaObject.Components[LoadedModelIndex]);
+          if (unit3d.IDE = id) and (unit3d.markclear = False) then
             begin
 
-			  if (bitunit.IsBitSet((GtaObject.Components[LoadedModelIndex] as TDFFUnit).copyflags, 21) = True) or (bitunit.IsBitSet((GtaObject.Components[LoadedModelIndex] as TDFFUnit).copyflags, 2) = True) or (bitunit.IsBitSet((GtaObject.Components[LoadedModelIndex] as TDFFUnit).copyflags, 3) = True) then
-                alphatrickery := True
-              else
-                alphatrickery := False;
-
-              if alphatrickery then
-                GlDisable(GL_CULL_FACE)
-              else
-                Glenable(GL_CULL_FACE);
+              setculling((bitunit.IsBitSet(unit3d.copyflags, 21) or bitunit.IsBitSet(unit3d.copyflags, 2) or bitunit.IsBitSet(unit3d.copyflags, 3)) = False);
 
               {
               0000000000000000000000000000100 = ALPHA Transparency 1
@@ -2163,8 +2513,8 @@ var
               else if is_picking = True then
                 glPushName(MakeLong(iplfile, IplItem));
 
-              model := (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model;
-              if (order = 0) and (model <> nil) and (model.Anim <> nil) then
+              model := unit3d.model;
+              if (order = 0) and (probing = False) and (model <> nil) and (model.Anim <> nil) then
               begin
                 if opt_objanim then
                   Effects.Animate(model, id)
@@ -2174,7 +2524,12 @@ var
                   if IdView.Active or is_picking then
                   begin
                     if OnlyEffect(id) then   // y por sus particulas: Effects.DrawPick
+                    begin
+                      setprelit(False);
                       DrawPickCube;
+                      culling  := -1;
+                      alphacut := -1;
+                    end;
                   end
                   else if opt_effects then
                   begin
@@ -2185,10 +2540,9 @@ var
                   end;
               end;
 
-			  if (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model <> nil then
-					hilitemodel := hl_normal;
+			  hilitemodel := hl_normal;
 
-			  if ((selection_now.Count > 0) and (selection_now.IndexOf(format('%d %d', [iplfile, iplitem])) <> -1)) or ((selipl = iplfile) and (IplItem = selitem)) then
+			  if (selectstamp = u_edit.selectstamp) or ((selipl = iplfile) and (IplItem = selitem)) then
 //			  if (selipl = iplfile) and (IplItem = selitem) then
 					hilitemodel := hl_selected;
 
@@ -2196,27 +2550,30 @@ var
 			  if (hilitemodel = hl_selected) and (wnd_carcolors <> nil) and wnd_carcolors.Visible and (id >= 400) and (id <= 611) then
 				hilitemodel := hl_normal;
 
-			  if (hilitemodel = hl_selected) and (wnd_materials <> nil) and wnd_materials.Visible and ((id < 400) or (id > 611)) then
+			  if (hilitemodel = hl_selected) and (wnd_materials <> nil) and wnd_materials.Visible and (wnd_materials.Guest = nil) and ((id < 400) or (id > 611)) then
 				hilitemodel := hl_normal;
 
 			  if (opt_nolighting = True) and (hilitemodel <> 1) then
 				hilitemodel := hl_novertexl;
+              if hilitemodel <> hl_selected then
+                drawnlook := hilitemodel;
 
               if carcolor1 = -1 then
-                (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model.primcolor := city.colors.colors[1]
+                model.primcolor := city.colors.colors[1]
               else
-                (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model.primcolor := city.colors.colors[carcolor1];
+                model.primcolor := city.colors.colors[carcolor1];
 
               if carcolor2 = -1 then
-                (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model.seccolor := city.colors.colors[1]
+                model.seccolor := city.colors.colors[1]
               else
-                (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model.seccolor := city.colors.colors[carcolor2];
+                model.seccolor := city.colors.colors[carcolor2];
 
 
 			  if opt_showcoll = True then
               begin
-				if (order = 0) and ((GtaObject.Components[LoadedModelIndex] as TDFFUnit).collref <> nil) then
+				if (order = 0) and (unit3d.collref <> nil) then
 				begin
+				  setprelit(False);
 				  // do it now
 
 									glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -2230,26 +2587,26 @@ var
 									if (hilitemodel > 0) then
 									begin
 
-										rendercoll((GtaObject.Components[LoadedModelIndex] as TDFFUnit).collref, True);
+										rendercoll(unit3d.collref, True);
 
 									end
 									else
 									begin
 
-										if ((GtaObject.Components[LoadedModelIndex] as TDFFUnit).colllist = -1) then
+										if (unit3d.colllist = -1) then
 										begin
 
-											(GtaObject.Components[LoadedModelIndex] as TDFFUnit).colllist := glGenLists(1);
-											glNewList((GtaObject.Components[LoadedModelIndex] as TDFFUnit).colllist, GL_COMPILE);
+											unit3d.colllist := glGenLists(1);
+											glNewList(unit3d.colllist, GL_COMPILE);
 
-											rendercoll((GtaObject.Components[LoadedModelIndex] as TDFFUnit).collref, False);
+											rendercoll(unit3d.collref, False);
 
 											glEndList;
 
 										end
 										else
 										begin
-											glCallList((GtaObject.Components[LoadedModelIndex] as TDFFUnit).colllist);
+											glCallList(unit3d.colllist);
 										end;
 									end;
 
@@ -2259,16 +2616,20 @@ var
               end
               else
               begin
-                textures := modeltextures(GtaObject.Components[LoadedModelIndex]);
+                textures := texturesof(unit3d);
+                look     := MaterialsLook(city.IPL[iplfile].InstObjects[IplItem]);
 
                 // el material senalado en el cuadro de index, solo en el objeto activo
                 marked := -1;
-                if (wnd_materials <> nil) and (selipl = iplfile) and (IplItem = selitem) then
+                if (wnd_materials <> nil) and (wnd_materials.Guest = nil) and (selipl = iplfile) and (IplItem = selitem) then
                   marked := wnd_materials.Hover;
 
-                MaterialsAlpha(newmaterials, translucent, faint);
+                translucent := (look <> nil) and look.Translucent;
+                faint       := (look <> nil) and look.Faint;
                 limit := AlphaLimit(id);
-                if faint then
+                if probing then
+                  limit := Max(limit, PICK_ALPHA)
+                else if faint then
                 begin
                   limit := 0;
                   if IdView.Active then
@@ -2279,29 +2640,37 @@ var
                   IdView.SetCut(limit > 0);
                   limit := Max(limit, PICK_ALPHA);
                 end;
+                if inside and (limit = ALPHA_CUT) and (faint = False) and (model.Faint or (look <> nil) and look.Dim) and (IdView.Active = False) and (is_picking = False) then
+                begin
+                  setalpha(INSIDE_CUT);
+                  twopass := False;
+                end
+                else
+                begin
                 // Los modelos sin marca de transparencia van enteros en la primera pasada,
                 // recortados: el juego lo hace asi, y por eso sus bordes se mezclan con el cielo.
-                twopass := opt_realrendering and (limit < ALPHA_CUT) and (IdView.Active = False) and (is_picking = False);
+                twopass := opt_realrendering and (limit < ALPHA_CUT) and (IdView.Active = False) and (is_picking = False) and (probing = False);
                 if twopass and (order = 0) then
-                  AlphaSolid
+                  setalpha(SOLID_)
                 else
-                  AlphaAbove(limit);
+                  setalpha(limit);
+                end;
 
-                model.FixLight := FixedLight(id);
-                PrelitLight(opt_light + Ord(gamelight));
-                if (length(newmaterials) > 0) or (marked >= 0) then
-                  DrawWithMaterials((GtaObject.Components[LoadedModelIndex] as TDFFUnit).model, newmaterials, marked, textures, hilitemodel, nightcolors)
+                model.FixLight  := FixedLight(id);
+                model.OnlyClear := order = 1;
+                setprelit(True);
+                if (look <> nil) or (marked >= 0) then
+                  DrawLook(model, look, marked, textures, hilitemodel, nightcolors)
                 else
-                  (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model.glDraw(textures, False, hilitemodel, nightcolors, id <= 611);
-                PrelitLight(0);
+                  model.glDraw(textures, False, hilitemodel, nightcolors, id <= 611);
+                model.OnlyClear := False;   // tambien lo dibujan otros: grupos, texturas usadas
                 if twopass and (order = 0) and (translucent or model.Translucent) then
                   defer(iplfile, IplItem);
-                textures.Free;
               end;
 
-              (GtaObject.Components[LoadedModelIndex] as TDFFUnit).lastdrawn := GetTickCount;
-              (GtaObject.Components[LoadedModelIndex] as TDFFUnit).lastframe := fpsframes;
-              (GtaObject.Components[LoadedModelIndex] as TDFFUnit).lastrendercoords := Location;
+              unit3d.lastdrawn := drawtime;
+              unit3d.lastframe := fpsframes;
+              unit3d.lastrendercoords := Location;
 
               if (is_picking = True) and (IdView.Active = False) then
                 glPopName;
@@ -2315,7 +2684,10 @@ var
         begin
 
           LoadedModelIndex := rendermodel(id); // finds model (if loaded)
+          if probing then
+            exit;
 
+          setprelit(False);
           if IdView.Active then
             IdView.SetObject(0);
           gldisable(gl_texture_2d);
@@ -2327,18 +2699,220 @@ var
 
           if ((distance < 0.0) or (distance < opt_drawdistance) and (LoadedModelIndex = -1)) then
           begin
-            if loadnext.Count < opt_streamlimit then
-              if loadnext.indexof(IntToStr(id)) = -1 then
-              begin
-				// logger.lines.add('adding to streamer: ' + inttostr(id));
-                pleaseloadmethis(id);
-              end;
+            if is_picking = False then
+              want(missing, id, geometry.VectorDistance(Camera.Position, Location), Location);
 		  end;
 
         end;
 
       end;
 
+  end;
+
+  // En los interiores, lo muy tenue antes que lo demas y sobre el cielo: ver u_gamelight.
+  procedure drawfaint;
+  const
+    FAR_FIRST = 300;   // lo que se ve desde mas lejos lo dibuja el juego antes que nada
+  var
+    i, map: integer;
+    inmap: boolean;   // si hay algo tenue en el mapa que se edita
+    found: array of gluint;
+    sizes: array of single;
+
+    function ready(ipl, item: integer): boolean;
+    var
+      seen: TDFFUnit;
+    begin
+      Result := False;
+      with city.IPL[ipl].InstObjects[item] do
+      begin
+        if (LoadedModelIndex < 0) or absent(city.IPL[ipl].InstObjects[item]) or lodobject or
+          (abs(Camera.Position[0] - Location[0]) > opt_drawdistance) or (abs(Camera.Position[1] - Location[1]) > opt_drawdistance) then
+          exit;
+        if LoadedModelIndex >= GtaObject.ComponentCount then
+          exit;
+        seen   := TDFFUnit(GtaObject.Components[LoadedModelIndex]);
+        Result := (seen.IDE = id) and (seen.model <> nil) and seen.model.loaded and
+          (geometry.VectorDistance(Camera.Position, Location) <= opt_drawdistance);
+      end;
+    end;
+
+    // ya con ready
+    function faint(ipl, item: integer): boolean;
+    var
+      look: TMaterialLook;
+    begin
+      with city.IPL[ipl].InstObjects[item] do
+      begin
+        Result := TDFFUnit(GtaObject.Components[LoadedModelIndex]).model.Faint;
+        if Result = False then
+        begin
+          look   := MaterialsLook(city.IPL[ipl].InstObjects[item]);
+          Result := (look <> nil) and look.Dim;
+        end;
+        Result := Result and (AlphaLimit(id) = ALPHA_CUT);
+      end;
+    end;
+
+    procedure paint(ipl, item: integer);
+    var
+      away: single;
+    begin
+      if length(early[ipl]) = 0 then
+        setlength(early[ipl], length(city.IPL[ipl].InstObjects));
+      if early[ipl][item] then
+        exit;
+      away := geometry.VectorDistance(Camera.Position, city.IPL[ipl].InstObjects[item].Location);
+      drawthisobject(ipl, item, away, darkcolors, 0);
+      early[ipl][item] := True;
+    end;
+
+    procedure add(L, item: integer);
+    var
+      k: integer;
+      size: single;
+    begin
+      if ready(L, item) and faint(L, item) then
+      begin
+        inmap := inmap or (L = map);
+        // de menor a mayor: el edificio donde esta una lampara no puede quedar tras su haz
+        size := TDFFUnit(GtaObject.Components[city.IPL[L].InstObjects[item].LoadedModelIndex]).model.Clump[0].RadiusSphere;
+        k    := length(found);
+        setlength(found, k + 1);
+        setlength(sizes, k + 1);
+        while (k > 0) and (sizes[k - 1] > size) do
+        begin
+          found[k] := found[k - 1];
+          sizes[k] := sizes[k - 1];
+          Dec(k);
+        end;
+        found[k] := MakeLong(L, item);
+        sizes[k] := size;
+      end;
+    end;
+
+  begin
+    found := nil;
+    sizes := nil;
+    inmap := False;
+    map   := high(city.IPL);   // el ultimo es el mapa que se edita
+    for i := 0 to nearby[near_].count - 1 do
+      with nearby[near_].items[i] do
+        add(ipl, item);
+    for i := 0 to high(city.IPL[map].InstObjects) do
+      add(map, i);
+    if found = nil then
+      exit;
+    if backgroundtxd <> -1 then
+    begin
+      glPushAttrib(GL_COLOR_BUFFER_BIT);
+      glClearColor(GameSky[0], GameSky[1], GameSky[2], 0);
+      glClear(GL_COLOR_BUFFER_BIT);
+      glPopAttrib;
+    end;
+
+    setlength(early, map + 1);
+    if inmap then
+    begin
+      // el juego dibuja antes lo que se ve desde muy lejos y los objetos sin texturas
+      // cambiadas, del ultimo creado al primero: eso si se ve detras de lo tenue
+      for i := 0 to high(city.IPL[map].InstObjects) do
+        if ready(map, i) and (mainidelist[city.IPL[map].InstObjects[i].id] <> nil) and
+          (mainidelist[city.IPL[map].InstObjects[i].id].DrawDist > FAR_FIRST) then
+          paint(map, i);
+      for i := high(city.IPL[map].InstObjects) downto 0 do
+        if ready(map, i) and (length(city.IPL[map].InstObjects[i].newmaterials) = 0) and
+          (AlphaLimit(city.IPL[map].InstObjects[i].id) = ALPHA_CUT) then   // los demas van al final
+          paint(map, i);
+    end;
+    for i := 0 to high(found) do
+      paint(loword(found[i]), hiword(found[i]));
+    if backgroundtxd = -1 then
+      exit;
+    setprelit(False);
+    // donde no han caido, otra vez el fondo del editor
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    AlphaAbove(0);
+    glDisable(GL_ALPHA_TEST);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthRange(1, 1);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    renderbackground;
+    glPopAttrib;
+  end;
+
+  // Dibuja un objeto del mapa, o el LOD que lo sustituye de lejos, si puede verse.
+  procedure visit(L, i: integer; inst: TINST);
+  var
+    unit3d: TDFFUnit;
+    distance: single;
+    realvis: integer;
+    lodinfo: Tlodarray;
+  begin
+    with inst do
+    begin
+      visibility := False;
+      if placing then
+      begin
+        if absent(inst) then
+          exit;
+      end
+      else if unseen and (deleted = False) then
+      begin
+        if lodobject = False then
+          Inc(unseencount);
+        exit;
+      end;
+
+      // casi todos caen aqui: se descartan sin calcular la distancia exacta
+      if (abs(Camera.Position[0] - Location[0]) > opt_drawdistance) or (abs(Camera.Position[1] - Location[1]) > opt_drawdistance) then
+        exit;
+      distance := geometry.VectorDistance(Camera.Position, Location);
+      if distance > opt_drawdistance then
+        exit; // too far
+      if probing and absent(inst) then
+        exit;
+
+      unit3d := nil;
+      if LoadedModelIndex <> -1 then
+      begin
+        unit3d := TDFFUnit(GtaObject.Components[LoadedModelIndex]);
+        if unit3d.model = nil then
+        begin
+          LoadedModelIndex := -1;
+          unit3d := nil;
+        end
+        else if unit3d.model.loaded = False then
+          exit; // broken dff
+      end;
+
+      if added then
+        measurebounds(L, i);
+
+      if id = SKIN_ID then
+        visibility := Frustum.IsSphereWithin(Location, SKIN_RADIUS)   // no tiene colision que lo diga
+      else if city.idemapping[id] <> nil then
+        with TIDEinforecord(city.idemapping[id]).collbounds do
+          visibility := Frustum.IsSphereWithin(Location, radius + geometry.VectorLength(center))
+      else if unit3d <> nil then
+        visibility := Frustum.IsSphereWithin(Location, unit3d.model.Clump[0].RadiusSphere * 2)
+      else
+        visibility := Frustum.IsPointWithin(Location);
+      if visibility = False then
+        exit;
+
+      if opt_showlod then
+      begin
+        distance := -1;
+        drawthisobject(L, i, distance, darkcolors, 0);
+      end
+      else if haslod = False then
+      begin
+        realvis := lookuplods(L, i, distance, 0, lodinfo);
+        drawthisobject(L, realvis, distance, darkcolors, 0);
+      end;
+    end;
   end;
 
   // La segunda pasada: de lejos a cerca, para que cada cosa se mezcle con lo de detras.
@@ -2375,6 +2949,16 @@ begin
   if pnl_addide.Visible = True then
     exit;
 
+  // tras el panel de inicio, el mismo fondo liso tambien si el juego ya esta cargado
+  if starting and (is_picking = False) and (placing = False) then
+  begin
+    glPushAttrib(GL_COLOR_BUFFER_BIT);
+    glClearColor(GetRValue(OVERLAY_BACK) / 255, GetGValue(OVERLAY_BACK) / 255, GetBValue(OVERLAY_BACK) / 255, 1);
+    glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT);
+    glPopAttrib;
+    exit;
+  end;
+
   opt_realrendering  := cb_realrendering.Checked;
   opt_nolighting     := cb_mode_nolighting.Checked;
   opt_showcoll       := cb_showcoll.Checked;
@@ -2382,24 +2966,50 @@ begin
   opt_wire           := cb_wire.Checked;
   opt_effects        := cb_effects.Checked;
   opt_objanim        := cb_objanim.Checked;
-  if (is_picking = False) and (opt_effects or opt_objanim) then
-    Effects.BeginFrame(working_gta_dir);
-  if opt_effects = False then
-    Effects.Clear;
+  if probing then
+  begin
+    opt_showcoll := False;
+    opt_effects  := False;
+    opt_objanim  := False;
+  end
+  else
+  begin
+    if (is_picking = False) and (opt_effects or opt_objanim) then
+      Effects.BeginFrame(working_gta_dir);
+    if opt_effects = False then
+      Effects.Clear;
+  end;
   opt_lodaggresivity := lodaggresivity.Position;
   opt_drawdistance   := drawdistance.Position;
-  opt_streamlimit    := streamlimit.Position;
   opt_light          := Trackbar_322.position / 255;
   deferredcount      := 0;
   CompleteSelection(lb_selection.Items);   // al deshacer puede volver a haber un prefab a medias
   selection_now.Assign(lb_selection.Items);
-  if (is_picking = False) and (wnd_objfinder <> nil) then
+  if placing then
+    selection_now.Clear;
+  // cada objeto elegido lleva la marca de esta imagen
+  Inc(selectstamp);
+  for i := 0 to selection_now.Count - 1 do
+  begin
+    l := pos(' ', selection_now[i]);
+    markselected(StrToIntDef(copy(selection_now[i], 1, l - 1), -1), StrToIntDef(copy(selection_now[i], l + 1, 20), -1));
+  end;
+  drawtime := GetTickCount;
+  culling  := -1;
+  alphacut := -1;
+  prelit   := False;
+  near_    := placing;
+  findnearby(near_, opt_drawdistance);
+  missing.count := 0;
+  Inc(missing.stamp);
+  if (is_picking = False) and (placing = False) and (probing = False) and (wnd_objfinder <> nil) then
     wnd_objfinder.UpdatePreview;
 
   glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT);  // Clear The Screen And The Depth Buffer
   glLoadIdentity;                                       // Reset The View
 
-  renderbackground();
+  if probing = False then
+    renderbackground();
 
   if cb_ambient.Checked = True then
   begin
@@ -2445,15 +3055,20 @@ begin
 
   glmatrixmode(GL_MODELVIEW);
 
-  fpsframes := fpsframes + 1;
+  if probing = False then
+    fpsframes := fpsframes + 1;
 
 
   // Give OpenGL our camera position, then camera view, then camera up vector
   gluLookAt(Camera.Position[0], Camera.Position[1], Camera.Position[2],
     Camera.View[0], Camera.View[1], Camera.View[2],
     Camera.UpVector[0], Camera.UpVector[1], Camera.UpVector[2]);
+  if probing then
+    glLoadMatrixd(@probeview);
 
-  gamelight  := PrepareGameLight(working_gta_dir);
+  gamelight  := (probing = False) and PrepareGameLight(working_gta_dir);
+  inside     := gamelight and GameInside(Camera.Position[2]) and (is_picking = False) and (IdView.Active = False);
+  early      := nil;
   darkcolors := nightmode;
   if gamelight then
   begin
@@ -2544,7 +3159,9 @@ begin
 
 
 
-if is_picking = false then begin
+if probing then
+  glPushAttrib(GL_ALL_ATTRIB_BITS)   // lo quita el final
+else if is_picking = false then begin
   // draw water
 
 	glPushAttrib(GL_ALL_ATTRIB_BITS);
@@ -2733,118 +3350,31 @@ end; // not picking: water.
 
 	//  glPolygonMode(GL_FRONT, GL_LINE);
 
-	for L := 0 to high(city.IPL) do
-	begin
-		for i := 0 to high(city.IPL[L].instobjects) do
-		begin
+	if inside then
+		drawfaint;
+	unseencount := nearby[near_].hidden;
 
-			with city.IPL[L].InstObjects[i] do
-			begin
-				visibility := False;
+  for i := 0 to nearby[near_].count - 1 do
+    with nearby[near_].items[i] do
+      visit(ipl, item, inst);
+  L := high(city.IPL);
+  for i := 0 to high(city.IPL[L].InstObjects) do
+    visit(L, i, city.IPL[L].InstObjects[i]);
 
-				// casi todo el mapa cae aqui: se descarta sin calcular la distancia exacta
-				if (abs(Camera.Position[0] - Location[0]) > opt_drawdistance) or (abs(Camera.Position[1] - Location[1]) > opt_drawdistance) then
-					continue;
-
-				temp     := geometry.VectorSubtract(Camera.Position, city.IPL[L].InstObjects[i].Location);
-				distance := geometry.VectorLength(temp);
-
-        if distance > opt_drawdistance then
-          continue; // too far
-
-        if LoadedModelIndex <> -1 then
-          if (GtaObject.Components[LoadedModelIndex] is TDFFUnit) then
-            if (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model <> nil then
-              if (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model.loaded = False then
-              begin
-                // logger.lines.add('broken dff');
-                continue;
-              end;
-
-				if (LoadedModelIndex <> -1) then
-					if GtaObject.Components[LoadedModelIndex] is TDFFUnit then
-						if (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model = nil then
-						begin
-							LoadedModelIndex := -1;
-	          end;
-
-        if (LoadedModelIndex <> -1) then
-          if GtaObject.Components[LoadedModelIndex] <> nil then
-						if LoadedModelIndex <> -1 then
-							if GtaObject.Components[LoadedModelIndex] is TDFFUnit then
-								if (Frustum.IsSphereWithin(Location, (GtaObject.Components[LoadedModelIndex] as TDFFUnit).model.Clump[0].RadiusSphere * 2)) = True then
-									visibility := True; // we have model, try it's bounding sphere
-
-        if LoadedModelIndex = -1 then
-          if (Frustum.IsPointWithin(Location)) = True then
-            visibility := True;
-
-        if added then
-          measurebounds(L, i);
-
-        if id = SKIN_ID then
-          visibility := Frustum.IsSphereWithin(Location, SKIN_RADIUS)   // no tiene colision que lo diga
-        else if (city.idemapping[city.IPL[L].InstObjects[i].id] <> nil) then
-        begin
-          visibility := Frustum.IsSphereWithin(Location, (city.idemapping[city.IPL[L].InstObjects[i].id] as TIDEinforecord).collbounds.radius +
-
-            geometry.VectorLength((city.idemapping[city.IPL[L].InstObjects[i].id] as TIDEinforecord).collbounds.center)
-
-            );
-        end;
-
-//		todo: draw distance for samp oobjects here.
-
-        if visibility = True then
-        begin
-          if opt_showlod = True then
-          begin
-
-            distance := -1;
-            drawthisobject(L, i, distance, darkcolors, 0);
-
-          end
-          else
-          begin
-            // find lods AND STUFF
-
-            fillchar(lodinfo, sizeof(lodinfo), 0);
-
-            if (city.IPL[L].InstObjects[I].haslod = False) {or (city.IPL[L].InstObjects[I].lod = -1)} then
-            begin
-
-              if opt_showlod = False then
-              begin
-                realvis := lookuplods(L, i, distance, 0, lodinfo);
-
-                if (realvis <> i) then
-                begin
-                  visibility := False; // we are rendering the lod, not this one.
-                  city.IPL[L].InstObjects[I].visibility := True; // lod is visible.
-                end;
-              end
-              else
-              begin
-
-                realvis := i;
-
-                visibility := True; // we are rendering the lod, not this one.
-                city.IPL[L].InstObjects[I].visibility := True; // lod is visible.
-              end;
-
-              drawthisobject(L, realvis, distance, darkcolors, 0);
-            end;
-
-          end; // checker: has any lods
-        end;
-
-      end;
-    end;
-
-  end;
-
+  if (placing or probing) = False then
+    hiddencount := unseencount;
   drawdeferred;
+  setprelit(False);
   AlphaAbove(0);
+  if (is_picking = False) and (IdView.Active = False) and (probing = False) then
+  begin
+    askmissing;
+    if placing = False then
+    begin
+      drawnlit   := gamelight;
+      drawnnight := darkcolors;
+    end;
+  end;
 
   DebugShowCollision_POLY();
 
@@ -2856,9 +3386,14 @@ end; // not picking: water.
       GameLit := False
     else
     begin
-      if wnd_objfinder <> nil then
-        wnd_objfinder.DrawPreview;
-      EndGameLight(GlPanel.Width, GlPanel.Height);
+      if placing then
+        EndGameLight(placewidth, placeheight)
+      else
+      begin
+        if wnd_objfinder <> nil then
+          wnd_objfinder.DrawPreview;
+        EndGameLight(GlPanel.Width, GlPanel.Height);
+      end;
     end;
 
   if is_picking then
@@ -2867,9 +3402,15 @@ end; // not picking: water.
     IdView.EndScene
   else if is_picking = True then
     endpicking
+  else if placing or probing then
+  begin
+    if opt_effects then
+      Effects.Draw;
+  end
   else
   begin
     RawPlacer.Draw;   // antes que nada que tape el suelo
+    Painter.Draw;
     if cleanview = False then
     begin
       DrawGroupTints;
@@ -2881,8 +3422,11 @@ end; // not picking: water.
       Effects.Draw;
     if cleanview = False then
       DrawTags(GlPanel.Width, GlPanel.Height);
+    if (cleanview = False) and (Painter.Active = False) then
+      Pivot.Draw;
     if axisready then
     begin
+      drawruler;
       if Gizmo.Dragging then
         Snapper.Draw;
       Gizmo.Draw;
@@ -2909,7 +3453,7 @@ end; // not picking: water.
       DrawMenuLogo(GlPanel.Width, GlPanel.Height, wnd_main.RightEdge, wnd_main.BottomEdge);
     end;
     DrawToast(GlPanel.Width, GlPanel.Height, inmenu);
-    hovername := GroupName(grouphover, hovercolor);
+    hovername := GroupNames(grouphover, hovercolor);
     if (PlacedName(prefabhover) <> '') and (hovername <> '') then
       hovername := PlacedName(prefabhover) + '  '#$C2#$B7'  ' + hovername
     else if PlacedName(prefabhover) <> '' then
@@ -2923,6 +3467,91 @@ end; // not picking: water.
 
 end;
 
+procedure TGtaEditor.drawplace(const cam: TCamera; w, h: integer; ground: TINST);
+var
+  mine: TCamera;
+  ipl, item, count: integer;
+begin
+  mine  := Camera;
+  ipl   := selipl;
+  item  := selitem;
+  count := length(city.IPL[high(city.IPL)].InstObjects);
+  if ground <> nil then
+  begin
+    // en el mapa solo mientras se dibuja
+    setlength(city.IPL[high(city.IPL)].InstObjects, count + 1);
+    city.IPL[high(city.IPL)].InstObjects[count] := ground;
+  end;
+  Camera      := cam;
+  selipl      := -1;
+  selitem     := -1;
+  placing     := True;
+  placeground := ground;
+  placewidth  := w;
+  placeheight := h;
+  glPushAttrib(GL_ALL_ATTRIB_BITS);
+  glMatrixMode(GL_PROJECTION);
+  glPushMatrix;
+  glLoadIdentity;
+  gluPerspective(60, w / h, 0.2, 10000);
+  glMatrixMode(GL_MODELVIEW);
+  glPushMatrix;
+  try
+    glViewport(0, 0, w, h);
+    glDraw;
+  finally
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix;
+    glMatrixMode(GL_MODELVIEW);
+    glPopMatrix;
+    glPopAttrib;
+    placing := False;
+    Camera  := mine;
+    selipl  := ipl;
+    selitem := item;
+    setlength(city.IPL[high(city.IPL)].InstObjects, count);
+  end;
+end;
+
+procedure TGtaEditor.drawground(const view: TMatrix4d);
+begin
+  probeview := view;
+  probing   := True;
+  try
+    glDraw;
+  finally
+    probing := False;
+  end;
+end;
+
+procedure TGtaEditor.addpainted(look: TINST; group: integer; x, y, z, rx, ry, rz: single);
+var
+  inst: TINST;
+  L: integer;
+begin
+  inst := TINST.Create;
+  inst.id      := look.id;
+  CopyLook(look, inst);
+  inst.groupids := WithAround(group);
+  inst.Name    := 'added object!';
+  inst.LoadedModelIndex := -1;
+  inst.lod     := -1;
+  inst.rootlod := True;
+  inst.added   := True;
+  inst.Location[0] := Round(x * 1E3) / 1E3;
+  inst.Location[1] := Round(y * 1E3) / 1E3;
+  inst.Location[2] := Round(z * 1E3) / 1E3;
+  inst.SetGTARotation(rx, ry, rz);
+  L := high(city.IPL);
+  setlength(city.IPL[L].InstObjects, length(city.IPL[L].InstObjects) + 1);
+  city.IPL[L].InstObjects[high(city.IPL[L].InstObjects)] := inst;
+  redostates.Clear;
+  redosteps.Clear;
+  // sin makeundo, que antes busca si ya estaba: con cientos seguidos se notaria
+  undostack.Items.Add(format('0,%d,%d,%d,added object', [undogroup, L, high(city.IPL[L].InstObjects)]));
+  mapedited;
+end;
+
 // Carga el juego: sus modelos, texturas y objetos originales.
 procedure TGtaEditor.loadworld;
 var
@@ -2933,6 +3562,9 @@ var
   //  txd:      Ttxdloader;
   DefaultDatDataList: TStrings;
   GtaDatDataList: TStrings;
+  done, log: TStringList;
+  binary: TMemoryStream;
+  drawn: longword;
   //  tmpstr:   string;
   newtex:   Ttxdunit;
   canopen:  boolean;
@@ -2940,6 +3572,15 @@ var
 
   Reg:    TRegistry;
   TmpStr: string;
+
+  // La ventana se atiende de vez en cuando: hacerlo por cada archivo tardaba mas que leerlos.
+  procedure breathe;
+  begin
+    if GetTickCount - drawn < 40 then
+      exit;
+    application.ProcessMessages;
+    drawn := GetTickCount;
+  end;
 
   procedure buildidetable(idefile, ideitem: integer);
   var
@@ -3036,7 +3677,8 @@ begin
   GtaDatDataList := TStringList.Create;
   GtaDatDataList.loadfromfile(working_gta_dir + '\data\gta.dat');
 
-  City := TGTAMAP.Create;
+  drawn := GetTickCount;
+  City  := TGTAMAP.Create;
   city.loaded := False;
 
   city.idetable := TurboHashedStringList.Create;
@@ -3092,7 +3734,7 @@ begin
     if trim(textparser.indexed(0)) <> '' then
     begin
       loadcard.Detail := 'Section: ' + textparser.indexed(0) + ' File: ' + textparser.indexed(1);
-			application.ProcessMessages;
+			breathe;
       city.loadfile(textparser.indexed(0), working_gta_dir + '\' + textparser.indexed(1), False);
     end;
 
@@ -3106,13 +3748,16 @@ begin
     if trim(textparser.indexed(0)) <> '' then
     begin
       loadcard.Detail := 'Section: ' + textparser.indexed(0) + ' File: ' + textparser.indexed(1);
-			application.ProcessMessages;
+			breathe;
       city.loadfile(textparser.indexed(0), working_gta_dir + '\' + textparser.indexed(1), False);
     end;
 
     loadcard.Position := i;
   end;
 
+  done := TStringList.Create;
+  done.Assign(imgipls.Lines);
+  log  := TStringList.Create;
   for j := high(City.imglist) downto 0 do
   begin
     if (City.imgfile[j] = '') then
@@ -3132,19 +3777,19 @@ begin
     for i := 0 to City.imglist[j].Count - 1 do
     begin
       if pos('.ipl', City.imglist[j][i]) <> 0 then
-      if imgipls.Lines.IndexOf(City.imglist[j][i]) = -1 then
+      if done.IndexOf(City.imglist[j][i]) = -1 then
       begin
         loadcard.Detail := 'Loading IPL info from: ' + extractfilename(City.imgfile[j]) + ', parsing IPL: ' + City.imglist[j].Strings[i];
-        logger.Lines.Add(loadcard.Detail);
-        application.ProcessMessages;
-        
-        tmpname := GetTempDir + '\' + City.imglist[j][i];
-        IMGExportFile(i, PChar(tmpname));
-        city.loadfile('IPL', tmpname, True);
-        deletefile(tmpname);
+        log.Add(loadcard.Detail);
+        breathe;
+
+        binary := ReadImgFile(j, i);
+        city.loadbinary(binary);
+        binary.Free;
       end;
     end;
   end;
+  done.Free;
 
   IMGLoadImg(PChar(city.imgfile[0]));
   lastimg := 0;
@@ -3198,30 +3843,36 @@ begin
       if lowercase(extractfileext(City.imglist[j].Strings[i])) = '.col' then
       begin
         loadcard.Detail := 'Loading COLL info from: ' + extractfilename(City.imgfile[j]) + ', parsing collection: ' + City.imglist[j].Strings[i];
-        logger.Lines.Add(loadcard.Detail);
-        application.ProcessMessages;
+        log.Add(loadcard.Detail);
+        breathe;
         city.loadcolldata(i, j);
       end;
 
     end;
   end;
 
+  logger.Lines.AddStrings(log);
+  log.Free;
+
   newtex := Ttxdunit.Create(GtaObject);
   newtex.texture := Ttxdloader.Create;
   newtex.texture.loadfromfile(working_gta_dir + '\models\generic\vehicle.txd');
   newtex.filename := 'vehicle';
+  TextureLoaded(newtex);
   newtex.refcount := 1;// always at least 1 so it doesnt get unloaded.
 
   newtex := Ttxdunit.Create(GtaObject);
   newtex.texture := Ttxdloader.Create;
   newtex.texture.loadfromfile(working_gta_dir + '\models\particle.txd');
   newtex.filename := 'particle';
+  TextureLoaded(newtex);
   newtex.refcount := 1;// always at least 1 so it doesnt get unloaded.
 
   newtex := Ttxdunit.Create(GtaObject);
   newtex.texture := Ttxdloader.Create;
   newtex.texture.loadfromfile(extractfilepath(application.ExeName) + '\background.txd');
   newtex.filename := 'background';
+  TextureLoaded(newtex);
   newtex.refcount := 1;// always at least 1 so it doesnt get unloaded.
 
   vehicletxd    := IsTextureLoaded('vehicle');
@@ -3321,12 +3972,21 @@ begin
   cameraicon.OnClick := cameraiconClick;
   cameraicon.Place(GlPanel, 0);
   cameraicon.Visible := False;
+  brushicon := TOverlayIcon.Create(Self, ikBrush);
+  brushicon.OnClick := brushiconClick;
+  brushicon.Place(GlPanel, 1);
+  brushicon.Visible := False;
+  hiddenicon := TOverlayIcon.Create(Self, ikHidden);
+  hiddenicon.OnClick := hiddeniconClick;
+  hiddenicon.ShowHint := True;
+  hiddenicon.Place(GlPanel, 2);
+  hiddenicon.Visible := False;
   axisicon := TOverlayIcon.Create(Self, ikAxis);
   axisicon.OnClick := axisiconClick;   // Twnd_objtools lo coloca, y los dos textos
   caricon := TOverlayIcon.Create(Self, ikCar);
   caricon.Visible := False;
   caricon.OnClick := cariconClick;
-  caricon.Place(GlPanel, 1);
+  caricon.Place(GlPanel, 2);
   placemenubutton;
   coordstext := TOverlayText.Create(Self);
   coordstext.OnMouseUp := coordsMouseUp;
@@ -3338,6 +3998,9 @@ begin
 
   GtaObject := Tmediastoreparent.Create(application);
   loadnext  := TStringList.Create;
+  texat     := TStringList.Create;
+  texat.CaseSensitive := True;
+  texat.Sorted        := True;
   selection_now := TStringList.Create;
   selection_now.Sorted := True;   // se busca en ella por cada objeto dibujado
 
@@ -3356,7 +4019,9 @@ begin
   if caricon <> nil then
   begin
     cameraicon.Place(GlPanel, 0);
-    caricon.Place(GlPanel, 1);
+    brushicon.Place(GlPanel, 1);
+    hiddenicon.Place(GlPanel, 2);
+    caricon.Place(GlPanel, 2);
     placemenubutton;
   end;
   if wnd_start <> nil then
@@ -3391,195 +4056,300 @@ begin
   fpsclock := 0;
 end;
 
-{ Carga los modelos pendientes, del mas antiguo al mas reciente. Con budget > 0
-  se detiene al pasar esos milisegundos y deja el resto para la proxima vez. }
-procedure TGtaEditor.StreamView(budget: integer = 0);
+// Carga un modelo, con sus texturas y, si se piden, su colision. Nada si ya lo esta.
+procedure TGtaEditor.loadmodel(modelid: integer);
 var
-  started: longword;
-  modelid: integer;
   texname: string;
   fobj:   Pobjs;
   newobj: TDFFUnit;
-  newcoll: TColObject;
   newtex: Ttxdunit;
   filebuff: Tmemorystream;
   texbuff: Tmemorystream;
-  stuff:  Tdirentry;
   collindex: integer;
+begin
+  if rendermodel(modelid) <> -1 then
+    exit;
+  fobj := findIDE(modelid, True);
+  if fobj = nil then
+    exit;
+
+  newobj     := EmptyUnit(fobj.ID);
+  newobj.IDE := fobj.ID;
+  newobj.txdref := -1;
+  newobj.markclear := False;
+  newobj.lastdrawn := gettickcount + 5000;
+  newobj.lastframe := fpsframes + 5;
+  newobj.model := TDffLoader.Create;
+
+  //      if Pos('fence', lowercase(fobj.ModelName)) > 0 then logger.lines.add(fobj.ModelName);
+  //      if fobj.ID >= 1411 then if fobj.id <= 1413 then logger.lines.add(fobj.ModelName + ' - ' + fobj.TextureName);
+
+  texname := fobj.TextureName;
+  if modelid = SKIN_ID then
+  begin
+    texname := SKIN_NAME;
+    newobj.copyflags := 0;
+    newobj.colllist  := -1;
+    newobj.model.filenint := SKIN_NAME;
+    try
+      filebuff := SkinModel(working_gta_dir);
+      newobj.model.LoadFromStream(filebuff);
+      filebuff.Free;
+    except
+      on e: Exception do
+        logger.Lines.Add('Raw positions: ' + e.Message);
+    end;
+  end
+  else if (fobj.Modelidx <> -1) and (fobj.modelinimg <> -1) then
+  begin
+
+			try
+
+      filebuff := ReadImgFile(fobj.modelinimg, fobj.Modelidx);
+      newobj.copyflags := fobj.Flags;
+      newobj.model.filenint := GetTempDir + fobj.ModelName + '.dff';
+      newobj.model.LoadFromStream(filebuff);
+      newobj.colllist := -1;
+
+      //        outputdebugstring(pchar(fobj.ModelName + ' ide ' + inttostr(fobj.ID) + ' size ' +  inttostr(IMGGetThisFile(fobj.Modelidx).sizeblocks * 2048) + ' txds ' + inttostr(IMGGetThisFile(fobj.Textureidx).sizeblocks * 2048  )));
+      //        outputdebugstring(pchar(GetTempDir + fobj.ModelName + '.dff'));
+      //        outputdebugstring(pchar(fobj.ModelName + ' is ' + inttostr(fobj.ID)));
+
+      filebuff.Free;
+
+      if wantcolls then
+      begin
+
+			collindex:= loadcoll(fobj);
+
+        if collindex <> -1 then
+          newobj.collref := TColObject(gtaobject.Components[collindex])
+        else
+        begin
+			//            showmessage('could not load: ' + fobj.ModelName + ' in file: ' + (city.idemapping[ fobj.ID ] as TIDEinforecord).collectionname);
+        end;
+
+      end; // want colls loaded
+
+
+    except
+      ShowMessage('You probably tried to use the editor while game locked the files in background - this doesn''t work, it can''t work so don''t try it again.');
+    end;
+
+    //      if newobj.model.loaded = False then
+    //        logger.Lines.add(fobj.ModelName + '.dff');
+
+    //deletefile(PChar(GetTempDir + '\' + fobj.ModelName + '.dff'));
+  end; // object
+
+  // load texture
+  if box_tex.Checked = True then
+  begin
+    newobj.txdref := IsTextureLoaded(texname); // try to find existing texture
+
+    if (newobj.txdref = -1) then
+    begin // load new texture
+
+      if modelid = SKIN_ID then
+      begin
+        try
+          texbuff := SkinTextures(working_gta_dir);
+          newtex  := EmptyTexture;
+          newtex.refcount := 1;
+          newtex.texture  := Ttxdloader.Create;
+          newtex.texture.loadfromstream(texbuff, texname + '.txd');
+          texbuff.Free;
+          newtex.filename := texname;
+          TextureLoaded(newtex);
+          newobj.txdref   := newtex.ComponentIndex;
+        except
+          on e: Exception do
+            logger.Lines.Add('Raw positions: ' + e.Message);
+        end;
+      end
+      else if (fobj.Textureidx <> -1) then
+      begin
+
+        newtex := EmptyTexture;
+        newtex.refcount := 1;
+        newtex.texture  := Ttxdloader.Create;
+        texbuff := ReadImgFile(fobj.txdinimg, fobj.Textureidx);
+        newtex.texture.loadfromstream(texbuff, fobj.TextureName + '.txd');
+
+        //        if newtex.texture.is_loaded = False then
+        //          logger.Lines.add(fobj.TextureName + '.txd');
+
+        texbuff.Free;
+
+        newtex.filename := fobj.TextureName;
+        TextureLoaded(newtex);
+        newobj.txdref   := newtex.ComponentIndex;
+
+      end;
+
+    end
+    else
+    begin
+      (GtaObject.Components[newobj.txdref] as TTxdUnit).refcount :=
+        (GtaObject.Components[newobj.txdref] as TTxdUnit).refcount + 1;
+    end;
+  end; // texture loader
+end;
+
+{ Carga los modelos pendientes, en el orden de loadnext: ver askmissing. Se detiene al
+  pasar budget milisegundos o limit modelos, si no son 0, y deja el resto para la
+  proxima vez. }
+procedure TGtaEditor.StreamView(budget: integer = 0; limit: integer = 0);
+var
+  started: double;
+  modelid, done: integer;
 begin
 
   if is_picking = True then
     exit;
 
-  if loadnext = nil then
+  if (loadnext = nil) or (loadnext.Count = 0) then
     exit;
 
-  //  if (loadnext.Count > 0) then
-  //    outputdebugstring( loadnext.GetText);
-
-  started := GetTickCount;
-
-  while loadnext.Count > 0 do
+  started := Clock;
+  done    := 0;
+  HoldImgFiles(True);   // sin abrir y cerrar el .img por cada modelo
+  try
+    while (done < loadnext.Count) and ((limit = 0) or (done < limit)) do
+    begin
+      if (budget > 0) and (Clock - started >= budget) then
+        break;
+      modelid := StrToIntDef(loadnext[done], -1);
+      Inc(done);
+      if modelid >= 0 then
+        loadmodel(modelid);
+    end;
+  finally
+    HoldImgFiles(False);
+  end;
+  while done > 0 do
   begin
-
-    if (budget > 0) and (GetTickCount - started >= longword(budget)) then
-      break;
-
-    modelid := StrToIntDef(loadnext[0], -1);
+    Dec(done);
     loadnext.Delete(0);
-    if modelid < 0 then
-      continue;
+  end;
 
-    fobj := findIDE(modelid, True);
-    if fobj = nil then
-      continue;
+end;
 
-    newobj     := TDFFUnit.Create(GtaObject);
-    newobj.IDE := fobj.ID;
-    newobj.txdref := -1;
-    newobj.markclear := False;
-    newobj.lastdrawn := gettickcount + 5000;
-    newobj.lastframe := fpsframes + 5;
-    newobj.model := TDffLoader.Create;
+{ Con la camara quieta y todo lo que se ve ya cargado, carga tambien lo que hay alrededor,
+  de cerca a lejos: asi esta listo al girarla. Se llama en cada imagen; usa poco tiempo
+  de cada una, y nada mientras se hace otra cosa. }
+procedure TGtaEditor.loadahead;
+const
+  WAIT     = 400;    // milisegundos quieta antes de empezar
+  BUDGET   = 3;      // milisegundos por imagen
+  AGAIN    = 40;     // lo que se mueve la camara para volver a mirar que falta
+  RESERVE  = 700;    // MB de direcciones libres que se dejan: el programa es de 32 bits
+var
+  started: double;
+  k: integer;
+  memory: TMemoryStatus;
+  coming: TDFFUnit;
 
-    //      if Pos('fence', lowercase(fobj.ModelName)) > 0 then logger.lines.add(fobj.ModelName);
-    //      if fobj.ID >= 1411 then if fobj.id <= 1413 then logger.lines.add(fobj.ModelName + ' - ' + fobj.TextureName);
+  // Los que faltan de los que se verian desde aqui, con los mismos LOD que glDraw.
+  procedure lookaround;
+  var
+    reach, detail: integer;
 
-    texname := fobj.TextureName;
-    if modelid = SKIN_ID then
+    procedure look(L, item: integer);
+    var
+      inst: TINST;
+      obj: Pobjs;
+      away: single;
+      steps: integer;
     begin
-      texname := SKIN_NAME;
-      newobj.copyflags := 0;
-      newobj.colllist  := -1;
-      newobj.model.filenint := SKIN_NAME;
-      try
-        filebuff := SkinModel(working_gta_dir);
-        newobj.model.LoadFromStream(filebuff);
-        filebuff.Free;
-      except
-        on e: Exception do
-          logger.Lines.Add('Raw positions: ' + e.Message);
-      end;
-    end
-    else if (fobj.Modelidx <> -1) and (fobj.modelinimg <> -1) then
-    begin
-
-			try
-
-				switch2img(fobj.modelinimg);
-
-				filebuff      := Tmemorystream.Create;
-        filebuff.size := IMGGetThisFile(fobj.Modelidx).sizeblocks * 2048;
-        newobj.copyflags := fobj.Flags;
-
-        IMGExportBuffer(fobj.Modelidx, filebuff.Memory);
-        newobj.model.filenint := GetTempDir + fobj.ModelName + '.dff';
-        newobj.model.LoadFromStream(filebuff);
-        newobj.colllist := -1;
-
-        //        outputdebugstring(pchar(fobj.ModelName + ' ide ' + inttostr(fobj.ID) + ' size ' +  inttostr(IMGGetThisFile(fobj.Modelidx).sizeblocks * 2048) + ' txds ' + inttostr(IMGGetThisFile(fobj.Textureidx).sizeblocks * 2048  )));
-        //        outputdebugstring(pchar(GetTempDir + fobj.ModelName + '.dff'));
-        //        outputdebugstring(pchar(fobj.ModelName + ' is ' + inttostr(fobj.ID)));
-
-        filebuff.Free;
-
-        if wantcolls then
-        begin
-
-			collindex:= loadcoll(fobj);
-
-          if collindex <> -1 then
-            newobj.collref := TColObject(gtaobject.Components[collindex])
-          else
-          begin
-			//            showmessage('could not load: ' + fobj.ModelName + ' in file: ' + (city.idemapping[ fobj.ID ] as TIDEinforecord).collectionname);
-          end;
-
-        end; // want colls loaded
-
-
-      except
-        ShowMessage('You probably tried to use the editor while game locked the files in background - this doesn''t work, it can''t work so don''t try it again.');
-      end;
-
-      //      if newobj.model.loaded = False then
-      //        logger.Lines.add(fobj.ModelName + '.dff');
-
-      //deletefile(PChar(GetTempDir + '\' + fobj.ModelName + '.dff'));
-    end; // object
-
-    // load texture
-    if box_tex.Checked = True then
-    begin
-      newobj.txdref := IsTextureLoaded(texname); // try to find existing texture
-
-      if (newobj.txdref = -1) then
-      begin // load new texture
-
-        if modelid = SKIN_ID then
-        begin
-          try
-            texbuff := SkinTextures(working_gta_dir);
-            newtex  := Ttxdunit.Create(GtaObject);
-            newtex.refcount := 1;
-            newtex.texture  := Ttxdloader.Create;
-            newtex.texture.loadfromstream(texbuff, texname + '.txd');
-            texbuff.Free;
-            newtex.filename := texname;
-            newobj.txdref   := newtex.ComponentIndex;
-          except
-            on e: Exception do
-              logger.Lines.Add('Raw positions: ' + e.Message);
-          end;
-        end
-        else if (fobj.Textureidx <> -1) then
-        begin
-
-          newtex := Ttxdunit.Create(GtaObject);
-          newtex.refcount := 1;
-          newtex.texture := Ttxdloader.Create;
-
-					switch2img(fobj.txdinimg);
-
-					//        logger.Lines.add(fobj.TextureName + '.txd');
-{
-					if fobj.TextureName + '.txd' = 'balloon_texts.txd' then begin
-						showmessage(format('lastimg is %s. file index %d. ofs %d size %d img %s', [lastimg, fobj.Textureidx, IMGGetThisFile(fobj.Textureidx).startblock * 2048, IMGGetThisFile(fobj.Textureidx).sizeblocks * 2048, city.imgfile[fobj.txdinimg]]));
-					end;
-}
-					texbuff      := Tmemorystream.Create;
-					texbuff.size := IMGGetThisFile(fobj.Textureidx).sizeblocks * 2048;
-
-          IMGExportBuffer(fobj.Textureidx, texbuff.Memory);
-          newtex.texture.loadfromstream(texbuff, fobj.TextureName + '.txd');
-
-          //        if newtex.texture.is_loaded = False then
-          //          logger.Lines.add(fobj.TextureName + '.txd');
-
-          texbuff.Free;
-
-          newtex.filename := fobj.TextureName;
-          newobj.txdref   := newtex.ComponentIndex;
-
-        end;
-
-      end
-      else
+      inst := city.IPL[L].InstObjects[item];
+      if inst.haslod or inst.deleted or inst.unseen or (inst.LoadedModelIndex <> -1) and (inst.lod = -1) then
+        exit;
+      away := geometry.VectorDistance(Camera.Position, inst.Location);
+      if away > reach then
+        exit;
+      for steps := 0 to 9 do
       begin
-        (GtaObject.Components[newobj.txdref] as TTxdUnit).refcount :=
-          (GtaObject.Components[newobj.txdref] as TTxdUnit).refcount + 1;
+        if inst.lod = -1 then
+          break;
+        obj := findIDE(inst.id, False);
+        if (obj = nil) or (away <= obj.DrawDist * (detail + 1)) then
+          break;
+        inst := city.IPL[L].InstObjects[inst.lod];
       end;
-    end; // texture loader
+      if inst.deleted or inst.unseen or (rendermodel(inst.id) <> -1) then
+        exit;
+      want(ahead, inst.id, away, inst.Location);
+    end;
 
-  end; // instreaming
+  var
+    k: integer;
+  begin
+    reach  := drawdistance.Position;
+    detail := lodaggresivity.Position;
+    ahead.count := 0;
+    Inc(ahead.stamp);
+    findnearby(False, reach);
+    for k := 0 to nearby[False].count - 1 do
+      look(nearby[False].items[k].ipl, nearby[False].items[k].item);
+    for k := 0 to high(city.IPL[high(city.IPL)].InstObjects) do
+      look(high(city.IPL), k);
+    sortwanted(ahead);
+    aheadnext  := 0;
+    aheadfrom  := Camera.Position;
+    aheadstamp := nearstamp;
+  end;
 
+begin
+  if (geometry.VectorDistance(Camera.Position, stillat) > 0.01) or (loadnext.Count > 0) or cb_showlod.Checked or
+    (keys[VK_LBUTTON] > 13) or (keys[VK_RBUTTON] > 13) or (keys[VK_MBUTTON] > 13) or Gizmo.Dragging then
+  begin
+    stillat    := Camera.Position;
+    stillsince := Clock;
+    exit;
+  end;
+  if Clock - stillsince < WAIT then
+    exit;
+  if (aheadstamp <> nearstamp) or (geometry.VectorDistance(Camera.Position, aheadfrom) > AGAIN) then
+    lookaround;
+  if aheadnext >= ahead.count then
+    exit;
+  memory.dwLength := SizeOf(memory);
+  GlobalMemoryStatus(memory);
+  if memory.dwAvailVirtual < RESERVE * 1024 * 1024 then
+  begin
+    aheadnext := ahead.count;
+    exit;
+  end;
+
+  started := Clock;
+  HoldImgFiles(True);
+  try
+    while (aheadnext < ahead.count) and (Clock - started < BUDGET) do
+    begin
+      if rendermodel(ahead.items[aheadnext].id) = -1 then
+      begin
+        loadmodel(ahead.items[aheadnext].id);
+        k := rendermodel(ahead.items[aheadnext].id);
+        if k <> -1 then
+        begin
+          coming := TDFFUnit(GtaObject.Components[k]);
+          coming.lastrendercoords := ahead.items[aheadnext].place;   // cerca: no se descarga
+          compilemodel(coming);
+        end;
+      end;
+      Inc(aheadnext);
+    end;
+  finally
+    HoldImgFiles(False);
+  end;
 end;
 
 // Los atajos no se usan con el menu abierto ni mientras se escribe en una casilla o se arrastra.
 function TGtaEditor.shortcutsallowed(typing: boolean): boolean;
 begin
   Result := maploaded and (inmenu = False) and (starting = False) and (pnl_addide.Visible = False) and (Gizmo.Dragging = False) and
-    (typing or not ((ActiveControl is TCustomEdit) or (ActiveControl is TCustomComboBox)));
+    (Painter.Painting = False) and (typing or not ((ActiveControl is TCustomEdit) or (ActiveControl is TCustomComboBox)));
 end;
 
 // Deja de mirar con el raton, que vuelve a donde estaba.
@@ -3817,9 +4587,25 @@ begin
         deleteselection;
       end;
       hkCamera:   cameraiconClick(nil);
+      hkBrush:    brushiconClick(nil);
       hkObjects:  openobjfinder;
       hkTextures: opentexfinder;
       hkWorldMap: openworldmap;
+      hkRuler:
+      begin
+        if Ruler.Mode = High(TRulerMode) then
+          Ruler.Mode := rmOff
+        else
+          Ruler.Mode := Succ(Ruler.Mode);
+        ShowToast('Ruler: ' + RULER_TEXTS[Ruler.Mode]);
+        saveeditorinfo;
+      end;
+      hkPivot:
+      begin
+        if turnheld = False then
+          switchpivot(Pivot.Active);
+        turnheld := True;
+      end;
       hkTurnLeft..hkTurnYRight:
       begin
         if (turnheld = False) and (lb_selection.Items.Count > 0) then
@@ -3832,6 +4618,8 @@ begin
           bringselection;
         turnheld := True;
       end;
+      hkHide:   hideselection;
+      hkUnhide: showhidden;
       hkMode1..hkMode5:
         if (ActiveControl is TListBox) = False then
           setmousemode(Ord(hk) - Ord(hkMode1));
@@ -3847,7 +4635,7 @@ begin
 
 end;
 
-// Si el objeto es de un grupo o de un prefab, suma el grupo o el prefab entero a la
+// Si el objeto es de algun grupo o de un prefab, suma el grupo o el prefab entero a la
 // seleccion, o lo quita.
 function TGtaEditor.pickgroup(picked: gluint): boolean;
 begin
@@ -3855,8 +4643,7 @@ begin
   if Result = False then
     exit;
   with city.IPL[loword(picked)].InstObjects[hiword(picked)] do
-    if LiveGroup(group) then
-      ToggleGroup(group)
+    if ToggleGroupsOf(city.IPL[loword(picked)].InstObjects[hiword(picked)]) then
     else if PlacedName(prefab) <> '' then
       TogglePrefab(prefab)
     else
@@ -3943,6 +4730,10 @@ begin
         Snapper.Mine := not Snapper.Mine;
       if HintAt(X, Y) = optionrow + 1 then
         Snapper.Map := not Snapper.Map;
+      if (HintAt(X, Y) = optionrow + 2) and (Ruler.Mode <> rmOff) then   // si no, ahi va otra fila
+        Ruler.SwitchMagnet;
+      if (HintAt(X, Y) = optionrow + 2 + Ord(Ruler.Mode <> rmOff)) and Pivot.Active then
+        Pivot.Around := not Pivot.Around;
     end;
     exit;
   end;
@@ -3965,6 +4756,13 @@ begin
   if (Sender <> nil) and (button = mbLeft) and RawPlacer.Active then
   begin
     RawPlacer.Drop(ssCtrl in Shift);
+    exit;
+  end;
+
+  if (Sender <> nil) and (button = mbLeft) and Painter.Active then
+  begin
+    if gcp = False then
+      Painter.Press;
     exit;
   end;
 
@@ -4008,6 +4806,7 @@ begin
         SetLength(moving, Length(axisobjs));
         for i := 0 to High(axisobjs) do
           moving[i] := axisobjs[i].item;
+        Snapper.SetFrame(Gizmo.Framed, Gizmo.Frame, axispos);
         Snapper.Start(moving, axispos);
         if single and not double_ then
           clickrepeat := ckHandle;
@@ -4124,6 +4923,13 @@ StartV[2]
 
   if lb_selection.items.count > 0 then
     refreshselectedobjectineditors();
+  // si no se ha quitado, es la ultima linea
+  if (Sender <> nil) and (lb_selection.Items.IndexOf(stupidtext) <> -1) then
+  begin
+    stupidtext := recentselected(lb_selection.Items.IndexOf(stupidtext));
+    if stupidtext <> '' then
+      ShowToast('Added to Recent: ' + stupidtext);
+  end;
 
 end;
 
@@ -4137,6 +4943,7 @@ end;
 
 procedure TGtaEditor.FormShow(Sender: TObject);
 var
+  part: TRulerPart;
   old: TStringList;
 	i: integer;
 	TempDC: HDC;
@@ -4152,6 +4959,19 @@ begin
 
 	Snapper.Mine := not Reg.ValueExists('snap_created') or Reg.readbool('snap_created');
 	Snapper.Map  := not Reg.ValueExists('snap_map') or Reg.readbool('snap_map');
+
+	Pivot.Around := not Reg.ValueExists('pivot_turn') or Reg.readbool('pivot_turn');
+
+	Ruler.Mode   := rmMoving;
+	if Reg.ValueExists('ruler') then
+		Ruler.Mode := TRulerMode(EnsureRange(Reg.readinteger('ruler'), 0, Ord(High(TRulerMode))));
+	Ruler.Magnet := not Reg.ValueExists('ruler_magnet') or Reg.readbool('ruler_magnet');
+	// se guarda lo apagado, una parte por bit: todo lo demas, encendido
+	Ruler.Parts  := RULER_SHOW + RULER_PULL;
+	if Reg.ValueExists('ruler_off') then
+		for part := Low(TRulerPart) to High(TRulerPart) do
+			if Reg.readinteger('ruler_off') and (1 shl Ord(part)) <> 0 then
+				Exclude(Ruler.Parts, part);
 
 	if Reg.ValueExists('show_axis') then
 		cb_axis.checked:= Reg.readbool('show_axis');
@@ -4170,13 +4990,33 @@ begin
 		opt_prelightfix := Reg.readbool('prelight_fix');
 		opt_weather     := Max(0, Reg.readinteger('game_weather'));
 		opt_hour        := EnsureRange(Reg.readinteger('game_hour'), 0, 23);
+		opt_inside      := not Reg.ValueExists('game_inside') or Reg.readbool('game_inside');
 	end;
+	if Reg.ValueExists('world_map') then
+		opt_worldmap := TWorldMapStyle(EnsureRange(Reg.readinteger('world_map'), 0, Ord(High(TWorldMapStyle))));
+	if Reg.ValueExists('place_view') then
+		opt_placeview := Reg.readbool('place_view');
 	if Reg.ValueExists('show_groups') then
 		opt_showgroups := Reg.readbool('show_groups');
 	if Reg.ValueExists('group_names') then
 		opt_groupnames := TGroupNames(EnsureRange(Reg.readinteger('group_names'), 0, Ord(High(TGroupNames))));
 	if Reg.ValueExists('show_hitbox') then
 		opt_hitbox := THitboxMode(EnsureRange(Reg.readinteger('show_hitbox'), 0, Ord(High(THitboxMode))));
+	if Reg.ValueExists('brush_objects') then
+	begin
+		Painter.ReadKinds(Reg.readstring('brush_objects'));
+		Painter.Radius      := EnsureRange(Reg.readinteger('brush_size'), MIN_RADIUS, MAX_RADIUS);
+		Painter.Strength    := EnsureRange(Reg.readinteger('brush_strength'), 1, 100);
+		Painter.RandomTurn  := Reg.readbool('brush_turn');
+		Painter.FollowSlope := Reg.readbool('brush_slope');
+	end;
+	if Reg.ValueExists('brush_keep') then
+	begin
+		Painter.KeepAdding := Reg.readbool('brush_keep');
+		Painter.Rate       := EnsureRange(Reg.readinteger('brush_rate'), 1, MAX_RATE);
+	end;
+	if Reg.ValueExists('brush_group') and Reg.readbool('brush_group') then
+		Painter.Group := NEW_GROUP;
 	if Reg.ValueExists('raw_vehicle') then
 		RawPlacer.Vehicle := EnsureRange(Reg.readinteger('raw_vehicle'), 400, 611);
 	if Reg.ValueExists('autosave_minutes') then
@@ -4205,8 +5045,6 @@ begin
 		showmessage('Change desktop color depth to 32 bits. Your current settings are: ' + inttostr(i) + ' bits. (THAT IS NOT ENOUGH POWER FOR MAP EDITOR!)');
 		halt;
 	end;
-
-  SetProcessAffinityMask(GetCurrentProcess(), 1); // use just the first core (workaround for amd desynced timers in different cores issue).
 
 {
   nworld:= NewtonCreate(nil, nil);
@@ -4259,7 +5097,7 @@ procedure TGtaEditor.GlPanelDblClick(Sender: TObject);
 var
   pt: TPoint;
 begin
-  if inmenu or starting then
+  if inmenu or starting or Painter.Active then
     exit;
   GetCursorPos(pt);
   pt := GlPanel.ScreenToClient(pt);
@@ -4279,6 +5117,8 @@ begin
   if objectexists(selipl, selitem) = False then
     exit;
   if GetKeyState(VK_SHIFT) < 0 then   // es de selectsametype
+    exit;
+  if GetKeyState(VK_CONTROL) < 0 then   // dos Ctrl+clic seguidos: ver ToggleGroupsOf
     exit;
   // el primero de los dos clics habia pasado a lo de detras: se queria el de antes
   if (cyclefrom <> 0) and (GetTickCount64 - cycletime <= GetDoubleClickTime) and
@@ -4400,6 +5240,17 @@ begin
     wnd_camera.Open;
 end;
 
+procedure TGtaEditor.brushiconClick(Sender: TObject);
+begin
+  if wnd_brush = nil then
+    wnd_brush := Twnd_brush.Create(Self);
+  closepanels(wnd_brush);
+  if wnd_brush.Visible then
+    wnd_brush.HidePanel
+  else
+    wnd_brush.Open;
+end;
+
 procedure TGtaEditor.axisiconClick(Sender: TObject);
 begin
   if wnd_object = nil then
@@ -4467,8 +5318,19 @@ begin
       wnd_newprefab.Sync
     else
       wnd_newprefab.HidePanel;
+  if (wnd_ingroups <> nil) and wnd_ingroups.Visible then
+    if anything then
+      wnd_ingroups.Sync
+    else
+      wnd_ingroups.HidePanel;
   if (wnd_group <> nil) and wnd_group.Visible then
     wnd_group.Sync;
+  if (wnd_brush <> nil) and wnd_brush.Visible then
+    wnd_brush.Sync;
+  if wnd_brushobject <> nil then
+    wnd_brushobject.Sync;
+  if (wnd_savedbrushes <> nil) and wnd_savedbrushes.Visible then
+    wnd_savedbrushes.Sync;
 end;
 
 procedure TGtaEditor.axischanged;
@@ -4685,6 +5547,24 @@ begin
     updateeditorfromipl;
 end;
 
+// Pone el objeto activo como pivote, o quita el que haya.
+procedure TGtaEditor.switchpivot(remove: boolean);
+begin
+  if remove then
+  begin
+    if Pivot.Active then
+      ShowToast('Pivot removed');
+    Pivot.Clear;
+  end
+  else if objectexists(selipl, selitem) = False then
+    ShowToast('Select the object to use as pivot first')
+  else
+  begin
+    Pivot.Put(selipl, selitem);
+    ShowToast('Pivot: ' + Pivot.Name + '. The axes follow it');
+  end;
+end;
+
 // Lo que hace cada una de TURN_KEYS; tambien los botones de "Object options".
 procedure TGtaEditor.turnbykey(hk: THotkey);
 const
@@ -4699,12 +5579,12 @@ begin
     turnselection(90, AXES[i div 2]);
 end;
 
-// Gira lo seleccionado, en grados, sobre un eje del mapa (around: 0 X, 1 Y, 2 Z), como los
-// anillos; varios objetos, juntos alrededor de su centro, que es el de los ejes.
+// Gira lo seleccionado, en grados, sobre un eje del mapa o del pivote (around: 0 X, 1 Y, 2 Z),
+// como los anillos; varios objetos, juntos alrededor de su centro, que es el de los ejes.
 procedure TGtaEditor.turnselection(angle: integer; around: integer);
 var
   i, n, k, u, v, ipl, item: integer;
-  s, c: double;
+  s, c, along: double;
   center, rel: array[0..2] of double;
   turned: array of TINST;
   axis: TVec;
@@ -4750,6 +5630,8 @@ begin
     center[k] := 0;
     axis[k]   := Ord(k = around);
   end;
+  if Pivot.Active then
+    axis := Pivot.Axes[around];
   makeundogroup;
   for i := 0 to lb_selection.Items.Count - 1 do
   begin
@@ -4768,17 +5650,35 @@ begin
   // exactos en los multiplos de 90: el grupo no se deforma
   s := Round(Sin(DegToRad(angle)) * 1E9) / 1E9;
   c := Round(Cos(DegToRad(angle)) * 1E9) / 1E9;
+  for k := 0 to 2 do
+    if n > 0 then
+      center[k] := center[k] / n;
+  if Pivot.Active and Pivot.Around then
+    for k := 0 to 2 do
+      center[k] := Pivot.Place[k];
   for i := 0 to n - 1 do
     with turned[i] do
     begin
-      if n > 1 then
+      if Pivot.Active then
+      begin
+        if (n > 1) or Pivot.Around then
+        begin
+          for k := 0 to 2 do
+            rel[k] := Location[k] - center[k];
+          along := rel[0] * axis[0] + rel[1] * axis[1] + rel[2] * axis[2];
+          for k := 0 to 2 do
+            Location[k] := center[k] + rel[k] * c + axis[k] * along * (1 - c) +
+              (axis[(k + 1) mod 3] * rel[(k + 2) mod 3] - axis[(k + 2) mod 3] * rel[(k + 1) mod 3]) * s;
+        end;
+      end
+      else if n > 1 then
       begin
         for k := 0 to 2 do
-          rel[k] := Location[k] - center[k] / n;
-        Location[u] := center[u] / n + rel[u] * c - rel[v] * s;
-        Location[v] := center[v] / n + rel[u] * s + rel[v] * c;
+          rel[k] := Location[k] - center[k];
+        Location[u] := center[u] + rel[u] * c - rel[v] * s;
+        Location[v] := center[v] + rel[u] * s + rel[v] * c;
       end;
-      if around = 2 then
+      if (around = 2) and (axis[2] = 1) then
         SetGTARotation(rux, ruy, clamp360(ruz + angle))
       else if IsRawPos(turned[i]) = False then   // esas van con las demas, pero siguen de pie
       begin
@@ -4826,6 +5726,69 @@ begin
       place := p;
     Result := True;
   end;
+end;
+
+// Oculta lo seleccionado para trabajar con lo que tapa: no se ve ni se puede elegir, y nada
+// se pega a ello, pero sigue en el mapa y se guarda y exporta como siempre. Lo que es de un
+// grupo o un prefab se sigue moviendo con el. Dura hasta showhidden o hasta cerrar el mapa.
+procedure TGtaEditor.hideselection;
+var
+  i, ipl, item, id: integer;
+  text: string;
+begin
+  forgetnearby;
+  if (lb_selection.Items.Count = 0) or Gizmo.Dragging then
+    exit;
+  id   := 0;
+  text := '';
+  for i := 0 to lb_selection.Items.Count - 1 do
+  begin
+    textparser.setworkspace(lb_selection.Items[i]);
+    ipl  := textparser.intindex(0);
+    item := textparser.intindex(1);
+    if objectexists(ipl, item) = False then
+      continue;
+    id := city.IPL[ipl].InstObjects[item].id;
+    city.IPL[ipl].InstObjects[item].unseen := True;
+    if city.IPL[ipl].InstObjects[item].lod <> -1 then   // si no, de lejos volveria a verse
+      city.IPL[ipl].InstObjects[city.IPL[ipl].InstObjects[item].lod].unseen := True;
+  end;
+  text := selectionname(lb_selection.Items.Count, id);
+  lb_selection.Items.Clear;
+  selipl  := 0;
+  selitem := 0;
+  if HotkeyText(hkUnhide) <> '' then
+    ShowToast('Hidden ' + text + '. ' + HotkeyText(hkUnhide) + ' shows it again')
+  else
+    ShowToast('Hidden ' + text);
+end;
+
+procedure TGtaEditor.showhidden;
+var
+  L, i, count: integer;
+begin
+  forgetnearby;
+  count := 0;
+  for L := 0 to high(city.IPL) do
+    for i := 0 to high(city.IPL[L].InstObjects) do
+      with city.IPL[L].InstObjects[i] do
+      begin
+        if unseen and (deleted = False) and (lodobject = False) then
+          Inc(count);
+        unseen := False;
+      end;
+  hiddencount := 0;
+  if count = 0 then
+    ShowToast('Nothing is hidden')
+  else if count = 1 then
+    ShowToast('1 object shown again')
+  else
+    ShowToast(format('%d objects shown again', [count]));
+end;
+
+procedure TGtaEditor.hiddeniconClick(Sender: TObject);
+begin
+  showhidden;
 end;
 
 // Trae lo seleccionado delante de la camara, todo junto y sin girarlo: su centro queda donde
@@ -4897,7 +5860,7 @@ begin
   // la caja recta que lo contiene todo
   for i := 0 to n - 1 do
   begin
-    if AxisSpot.BoxOf([mine[i]], center, half) = False then
+    if AxisSpot.BoxOf([mine[i]], center, half, True) = False then
       CollisionBox(city.IPL[mine[i].ipl].InstObjects[mine[i].item]);
     for k := 0 to 2 do
       reach[k] := abs(half[0][k]) + abs(half[1][k]) + abs(half[2][k]);
@@ -5203,7 +6166,11 @@ begin
       showcorners;
     end
     else
+    begin
       startup(0);   // tambien si ha fallado: si no, no quedaria nada que pulsar
+      if wnd_start.Action in [saNew, saImport] then
+        wnd_start.ShowPage(1);   // donde estaba
+    end;
   end;
 end;
 
@@ -5214,6 +6181,19 @@ begin
     btn_menu.Visible := not starting;
   if cameraicon.Visible = (starting or inmenu) then
     cameraicon.Visible := not (starting or inmenu);
+  if brushicon.Visible <> cameraicon.Visible then
+    brushicon.Visible := cameraicon.Visible;
+  // solo mientras haya algo oculto
+  if hiddenicon.Visible <> (cameraicon.Visible and (hiddencount > 0)) then
+    hiddenicon.Visible := hiddenicon.Visible = False;
+  if hiddenicon.Visible and (hiddenicon.Count <> hiddencount) then
+  begin
+    hiddenicon.Count := hiddencount;
+    hiddenicon.Hint  := Trim('Show hidden objects  ' + HotkeyText(hkUnhide));
+  end;
+  // deja su sitio al de los colores del vehiculo cuando sale
+  if hiddenicon.Visible and (caricon <> nil) and ((hiddenicon.Left = caricon.Left) = caricon.Visible) then
+    hiddenicon.Place(GlPanel, 2 + Ord(caricon.Visible));
 end;
 
 // Las opciones del editor antes de cargar nada, por si alguna impide abrir los mapas.
@@ -5558,9 +6538,52 @@ begin
   end;
 end;
 
+// Crea el piso de un interior: centrado en x, y, y con lo de arriba a altura z. Una pared se
+// tumba. low, high: lo que ocupa el modelo.
+procedure TGtaEditor.placefloor(id: integer; x, y, z: single; const low, high: array of single);
+begin
+  insertobject(id, x, y, z);
+  settlefloor(city.IPL[selipl].InstObjects[selitem], low, high);
+  // parte del mapa nuevo: ni seleccionado ni en la lista de deshacer
+  lb_selection.Items.Clear;
+  selipl  := 0;
+  selitem := 0;
+  undostack.Clear;
+end;
+
+procedure TGtaEditor.settlefloor(inst: TINST; const low, high: array of single);
+var
+  m: TMatrix4f;
+  i, k: integer;
+  value, top, left, right: double;
+begin
+  case FlatAxis(low, high) of
+    0: inst.SetGTARotation(0, 90, 0);
+    1: inst.SetGTARotation(90, 0, 0);
+  end;
+  m := inst.Matrix;
+  for k := 0 to 2 do
+  begin
+    // el centro de su caja, y cuanto sobresale a cada lado
+    value := 0;
+    top   := 0;
+    for i := 0 to 2 do
+    begin
+      left  := low[i] * m[i][k];
+      right := high[i] * m[i][k];
+      value := value + (left + right) / 2;
+      top   := top + abs(right - left) / 2;
+    end;
+    if k = 2 then
+      value := value + top;
+    inst.Location[k] := Round((inst.Location[k] - value) * 1E3) / 1E3;
+  end;
+end;
+
 function TGtaEditor.newmap: boolean;
 var
   wnd: Twnd_newmap;
+  floor_: TFloor;
   k: integer;
   fault: string;
 begin
@@ -5578,11 +6601,17 @@ begin
     setcurrentmap(wnd.FileName);
     if wnd.Interior then
     begin
-      Camera.Position[0] := wnd.MapX;
-      Camera.Position[1] := wnd.MapY;
-      Camera.Position[2] := 1000;
+      Camera.Position[0] := Round(wnd.MapX);
+      Camera.Position[1] := Round(wnd.MapY);
+      Camera.Position[2] := INTERIOR_Z;
       for k := 0 to 2 do
         Camera.View[k] := Camera.Position[k] + 10 * Ord(k = 1);
+      floor_ := wnd.Floor;
+      if floor_.id <> 0 then
+      begin
+        placefloor(floor_.id, Round(wnd.MapX), Round(wnd.MapY), INTERIOR_Z, floor_.low, floor_.high);
+        lookat(Round(wnd.MapX), Round(wnd.MapY), INTERIOR_Z, 15);
+      end;
     end
     else
       lookat(wnd.MapX, wnd.MapY, groundheight(wnd.MapX, wnd.MapY), 60);
@@ -5767,11 +6796,13 @@ var
 begin
   mapopen := False;
   RawPlacer.Cancel;
+  Painter.LeaveMap;
   ClearMapInfo;
   ClearGroups;
   ClearPlaced;
+  Pivot.Clear;
   for i := 0 to High(copied) do
-    copied[i].group := 0;   // era de los de este mapa
+    copied[i].groupids := nil;   // eran de los de este mapa
   setcurrentmap('');
   savedmap := '';
   leftheld := False;
@@ -5782,6 +6813,7 @@ begin
   undostack.clear;
   redostates.Clear;
   redosteps.Clear;
+  forgetnearby;
 
   for L := 0 to high(city.IPL) do
   begin
@@ -5791,6 +6823,7 @@ begin
       with city.IPL[L].InstObjects[i] do
       begin
 
+        unseen := False;
         if (added = False) and (deleted = True) then
         begin
           deleted := False;
@@ -6070,6 +7103,8 @@ begin
   if button in [mbExtra1, mbExtra2] then
     exit;
 
+  if button = mbLeft then
+    Painter.Release;
   if button <> mbRight then
   begin
     dragobject; // lo movido desde la ultima imagen
@@ -6874,6 +7909,8 @@ begin
   for hk := hkTurnLeft to hkBring do
     if key = HotkeyCode(hk) then
       turnheld := False;
+  if key = HotkeyCode(hkPivot) then
+    turnheld := False;
 
 
   if cursorseen = False then
@@ -6917,7 +7954,7 @@ begin
   if (btn_menu <> nil) and btn_menu.Visible then
     Result := Result or PtInRect(btn_menu.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
   if caricon <> nil then
-    Result := Result or cameraicon.Covers(x, y) or caricon.Covers(x, y);
+    Result := Result or cameraicon.Covers(x, y) or brushicon.Covers(x, y) or caricon.Covers(x, y) or hiddenicon.Covers(x, y);
 end;
 
 function TGtaEditor.cursorinview: boolean;
@@ -6963,8 +8000,6 @@ begin
 
   if pnl_addide.Visible = True then
     exit;
-
-  SetThreadAffinityMask(GetCurrentThread, 1); // use cpu / core #2
 
   UnloadUnneededTextures;
 end;
@@ -7022,6 +8057,7 @@ begin
     lb_selection.Items.Add(line);
   selipl  := high(city.IPL);
   selitem := item;
+  city.IPL[selipl].InstObjects[selitem].unseen := False;   // elegido en una lista
   refreshselectedobjectineditors;
 end;
 
@@ -7260,6 +8296,10 @@ end;
 // Guarda (save) o recupera las barras y casillas de "Editor Options" que son controles del
 // formulario. Lo que no esta en el registro se queda como viene de fabrica.
 procedure TGtaEditor.formoptions(reg: TRegistry; save: boolean);
+const
+  CAMERA_KEYS: array[TCameraSetting] of string = ('camera_slow', 'camera_fast', 'camera_accel', 'camera_look');
+var
+  setting: TCameraSetting;
 
   procedure Bar(const name: string; control: TTrackbar_32);
   begin
@@ -7301,10 +8341,17 @@ begin
   Box('night_colors', cb_nvc);
   Box('show_colls', cb_showcoll);
   Box('wire_colls', cb_wire);
+  for setting := Low(TCameraSetting) to High(TCameraSetting) do
+    if save then
+      reg.WriteInteger(CAMERA_KEYS[setting], CameraSettings[setting])
+    else if reg.ValueExists(CAMERA_KEYS[setting]) then
+      CameraSettings[setting] := EnsureRange(reg.ReadInteger(CAMERA_KEYS[setting]), CAMERA_MIN[setting], CAMERA_MAX[setting]);
 end;
 
 procedure TGtaEditor.saveeditorinfo;
 var
+	part: TRulerPart;
+	off: integer;
 	reg: Tregistry;
 begin
 
@@ -7323,11 +8370,30 @@ begin
 	Reg.writebool('prelight_fix', opt_prelightfix);
 	Reg.writeinteger('game_weather', opt_weather);
 	Reg.writeinteger('game_hour', opt_hour);
+	Reg.writebool('game_inside', opt_inside);
+	Reg.writeinteger('world_map', Ord(opt_worldmap));
+	Reg.writebool('place_view', opt_placeview);
 	Reg.writeinteger('show_hitbox', Ord(opt_hitbox));
+	Reg.writeinteger('brush_size', Painter.Radius);
+	Reg.writeinteger('brush_strength', Painter.Strength);
+	Reg.writebool('brush_turn', Painter.RandomTurn);
+	Reg.writebool('brush_slope', Painter.FollowSlope);
+	Reg.writebool('brush_keep', Painter.KeepAdding);
+	Reg.writeinteger('brush_rate', Painter.Rate);
+	Reg.writestring('brush_objects', Painter.KindsText);
+	Reg.writebool('brush_group', Painter.Group <> NO_GROUP);
 	Reg.writeinteger('raw_vehicle', RawPlacer.Vehicle);
 	Reg.writebool('show_objanim', cb_objanim.checked);
 	Reg.writebool('snap_created', Snapper.Mine);
 	Reg.writebool('snap_map', Snapper.Map);
+	Reg.writeinteger('ruler', Ord(Ruler.Mode));
+	Reg.writebool('ruler_magnet', Ruler.Magnet);
+	Reg.writebool('pivot_turn', Pivot.Around);
+	off := 0;
+	for part := Low(TRulerPart) to High(TRulerPart) do
+		if (part in Ruler.Parts) = False then
+			off := off or (1 shl Ord(part));
+	Reg.writeinteger('ruler_off', off);
 	formoptions(Reg, True);
 
 	Reg.writestring('nudge_step', FloatToStr(nudgemp));
@@ -7338,8 +8404,10 @@ begin
   recents.SaveToFile(ChangeFileExt(application.exename, '_objects'));
 end;
 
-// Pone el objeto como el ultimo colocado. No guarda la lista: ver saveeditorinfo.
+// Pone el objeto como el ultimo usado. No guarda la lista: ver saveeditorinfo.
 procedure TGtaEditor.addrecent(id: integer);
+const
+  MAX_RECENT = 200;
 var
   i: integer;
 begin
@@ -7349,8 +8417,49 @@ begin
   if i <> -1 then
     recents.Delete(i);
   recents.Add(IntToStr(id));
+  while recents.Count > MAX_RECENT do
+    recents.Delete(0);
   if wnd_objfinder <> nil then
     wnd_objfinder.RecentChanged;
+end;
+
+// Pone en "Recent" lo que se acaba de elegir en la vista: lb_selection desde la linea first.
+// Devuelve como llamar a los que no estaban ya, para el aviso, o ''.
+function TGtaEditor.recentselected(first: integer): string;
+var
+  i, ipl, item, count, last: integer;
+begin
+  Result := '';
+  count  := 0;
+  last   := 0;
+  for i := Max(first, 0) to lb_selection.Items.Count - 1 do
+  begin
+    textparser.setworkspace(lb_selection.Items[i]);
+    ipl  := textparser.intindex(0);
+    item := textparser.intindex(1);
+    if objectexists(ipl, item) = False then
+      continue;
+    with city.IPL[ipl].InstObjects[item] do
+    begin
+      // las piezas no: se coloca el prefab, no ellas
+      if (id = SKIN_ID) or rawcar or (prefab > 0) or (findIDE(id, False) = nil) then
+        continue;
+      if recents.IndexOf(IntToStr(id)) = -1 then
+      begin
+        Inc(count);
+        last := id;
+      end;
+      addrecent(id);
+    end;
+  end;
+  if count = 0 then
+    exit;
+  Result := selectionname(count, last);
+  try
+    recents.SaveToFile(ChangeFileExt(application.exename, '_objects'));
+  except
+    on EStreamError do ;   // se vuelve a intentar al cerrar
+  end;
 end;
 
 procedure TGtaEditor.opentexfinder;
@@ -7596,8 +8705,8 @@ begin
 
   data.Add('');
   materials := data;
-  if lmi <> -1 then
-    (GtaObject.Components[lmi] as TDFFUnit).model.glDraw(nil, True, 0, nightmode, false);
+  if (lmi <> -1) and (TDFFUnit(GtaObject.Components[lmi]).model <> nil) then   // puede haberse descargado
+    TDFFUnit(GtaObject.Components[lmi]).model.glDraw(nil, True, 0, nightmode, false);
   data.Add('');
 
   lmi := city.IPL[selipl].InstObjects[selitem].LoadedModelIndex;
@@ -8025,7 +9134,16 @@ begin
 end;
 
 procedure TGtaEditor.renderbackground;
+var
+  w, h: integer;
 begin
+  w := GlPanel.Width;
+  h := GlPanel.Height;
+  if placing then
+  begin
+    w := placewidth;
+    h := placeheight;
+  end;
   if backgroundtxd <> -1 then
   begin
 
@@ -8048,11 +9166,11 @@ begin
     glTexCoord2f(0, 0);
     glvertex2f(0, 0);
     glTexCoord2f(1, 0);
-    glvertex2f(GlPanel.Width, 0);
+    glvertex2f(w, 0);
     glTexCoord2f(1, 1);
-    glvertex2f(GlPanel.Width, GlPanel.Height);
+    glvertex2f(w, h);
     glTexCoord2f(0, 1);
-    glvertex2f(0, GlPanel.Height);
+    glvertex2f(0, h);
     glend;
 
     glDisable2d();
@@ -8210,6 +9328,7 @@ procedure TGtaEditor.cycleselection(x, y: integer);
 var
   current, next: gluint;
   here: boolean;
+  name: string;
 begin
   current := MakeLong(selipl, selitem);
   here    := cyclinghere(x, y);
@@ -8229,7 +9348,10 @@ begin
   cyclepos  := Point(x, y);
   cyclecam  := Camera;
   selectonly(next);
-  ShowToast('Selected ' + selectionname(lb_selection.Items.Count, city.IPL[selipl].InstObjects[selitem].id));
+  name := 'Selected ' + selectionname(lb_selection.Items.Count, city.IPL[selipl].InstObjects[selitem].id);
+  if recentselected(0) <> '' then
+    name := name + ', added to Recent';
+  ShowToast(name);
 end;
 
 // Los vehiculos llevan la colision dentro del modelo y no en los archivos COL, de donde
@@ -8285,7 +9407,7 @@ begin
   for i := 0 to high(city.IPL[L].InstObjects) do
     with city.IPL[L].InstObjects[i] do
     begin
-      if ((note = '') and (isstatic = False) and (LiveGroup(group) = False) and (prefab = 0)) or deleted then
+      if ((note = '') and (isstatic = False) and (groupids = nil) and (prefab = 0)) or deleted then
         continue;
       if len = 0 then
       begin
@@ -8335,13 +9457,13 @@ var
 begin
   GetCursorPos(pt);
   pt := GlPanel.ScreenToClient(pt);
-  if (maploaded = False) or inmenu or RawPlacer.Active or gcp or sweeping or mousecontrol or Gizmo.Dragging or pnl_addide.Visible or
+  if (maploaded = False) or inmenu or RawPlacer.Active or Painter.Active or gcp or sweeping or mousecontrol or Gizmo.Dragging or pnl_addide.Visible or
     (pt.x < 0) or (pt.y < 0) or (pt.x >= GlPanel.Width) or (pt.y >= GlPanel.Height) or
     overlayat(pt.x, pt.y) or (HintAt(pt.x, pt.y) >= 0) then
   begin
     notehover  := '';
     propshover := '';
-    grouphover := 0;
+    grouphover := nil;
     prefabhover := 0;
     hoveripl   := -1;
     notetime   := 0;
@@ -8357,7 +9479,7 @@ begin
   notecam    := Camera;
   notehover  := '';
   propshover := '';
-  grouphover := 0;
+  grouphover := nil;
   prefabhover := 0;
   hoveripl   := -1;
   if (opt_hitbox = hbHover) or nearnote(pt.x, pt.y) then
@@ -8369,7 +9491,7 @@ begin
       hoveritem  := hiword(picked);
       notehover  := city.IPL[loword(picked)].InstObjects[hiword(picked)].note;
       propshover := PropertiesText(city.IPL[loword(picked)].InstObjects[hiword(picked)]);
-      grouphover := city.IPL[loword(picked)].InstObjects[hiword(picked)].group;
+      grouphover := city.IPL[loword(picked)].InstObjects[hiword(picked)].groupids;
       prefabhover := city.IPL[loword(picked)].InstObjects[hiword(picked)].prefab;
       // lo que ya se lee en el texto flotante del objeto no se repite
       if TagShown(loword(picked), hiword(picked)) then
@@ -8412,6 +9534,8 @@ end;
 
 procedure TGtaEditor.sweepbegin(x, y: integer);
 begin
+  if sweepchanged = False then
+    sweepfirst := lb_selection.Items.Count;
   sweeping  := True;
   sweeppos  := Point(x, y);
   sweeptime := 0;
@@ -8466,11 +9590,18 @@ begin
 end;
 
 procedure TGtaEditor.endsweep;
+var
+  text: string;
 begin
   leftheld := False;
   sweeping := False;
   if sweepchanged and (selipl > 0) then
+  begin
     refreshselectedobjectineditors();
+    text := recentselected(sweepfirst);
+    if text <> '' then
+      ShowToast('Added to Recent: ' + text);
+  end;
   sweepchanged := False;
 end;
 
@@ -8517,7 +9648,7 @@ begin
     for L := 1 to high(city.IPL) do
       for i := 0 to high(city.IPL[L].InstObjects) do
         with city.IPL[L].InstObjects[i] do
-          if (id = wanted) and (added = mine) and (deleted = False) and (prefab = 0) then
+          if (id = wanted) and (added = mine) and (deleted = False) and (unseen = False) and (prefab = 0) then
           begin
             list.Add(format('%d %d', [L, i]));
             Inc(count);
@@ -8604,10 +9735,10 @@ begin
   performmousemoving(pt.x, pt.y);
 end;
 
-// Si se estan cambiando las texturas de un objeto: no se dibuja nada encima del mapa.
+// Si se estan cambiando las texturas de un objeto, en drawplace o en drawground: no se dibuja nada encima del mapa.
 function TGtaEditor.cleanview: boolean;
 begin
-  Result := (wnd_materials <> nil) and wnd_materials.Visible;
+  Result := placing or probing or ((wnd_materials <> nil) and wnd_materials.Visible);
 end;
 
 // Coloca los ejes en lo seleccionado; con varios objetos, axispos es el centro de todos.
@@ -8619,7 +9750,7 @@ var
   shown: array of TMapItem;
 begin
   Result := False;
-  if (showaxis = False) or cleanview then
+  if (showaxis = False) or cleanview or Painter.Active then
     exit;
 
   if Gizmo.Dragging = False then
@@ -8676,6 +9807,11 @@ begin
       shown[i] := axisobjs[i].item;
     AxisSpot.Update(Camera, shown, axispos);
   end;
+  if Pivot.Active then
+    Gizmo.UsePivot(Pivot.Axes, Pivot.Place, Pivot.Around, (Length(axisobjs) = 1) and
+      (Pivot.IsPivot(axisobjs[0].item.ipl, axisobjs[0].item.item) = False))
+  else
+    Gizmo.NoPivot;
   Gizmo.Place(Camera, axispos, AxisSpot.At(axispos), GlPanel.Width, GlPanel.Height);
   Result := True;
 end;
@@ -8686,10 +9822,13 @@ procedure TGtaEditor.trackaxis(x, y: integer);
 const
   SNAP_PIXELS = 14;   // a que distancia se pega: en pantalla...
   SNAP_MAX    = 4;    // ...y como mucho, en unidades del juego
+  RULER_PIXELS = 10;   // lo mismo, la regla
+  RULER_MAX    = 0.5;
 var
   k: integer;
   snap: boolean;
   axes: TSnapAxes;
+  slow: boolean;
 begin
   if Gizmo.Dragging = False then
     hinthover := HintAt(x, y);
@@ -8710,20 +9849,99 @@ begin
   end;
 
   snap := keys[vk_shift] > 13;
-  Gizmo.Drag(x, y, snap, keys[vk_control] > 13, axispos, axisrot[0], axisrot[1], axisrot[2]);
+  slow := keys[vk_control] > 13;
+  slow := Gizmo.Drag(x, y, snap, slow, axispos, axisrot[0], axisrot[1], axisrot[2]) and (slow = False);
+
+  axes := [];
+  for k := 0 to 2 do
+    if Gizmo.Moves(k) then
+      Include(axes, k);
+  // sin Shift ni Ctrl, la regla: con uno mandan los demas objetos y con el otro, la mano
+  if slow and (snap = False) and (Ruler.Mode <> rmOff) and Ruler.Magnet then
+    alignruler(axes, Min(RULER_PIXELS * Gizmo.PixelSize, RULER_MAX));
 
   if snap and (Gizmo.Hot < ghRotX) then
   begin
-    axes := [];
-    for k := 0 to 2 do
-      if Gizmo.Moves(k) then
-        Include(axes, k);
     Snapper.Apply(axispos, axes, Min(SNAP_PIXELS * Gizmo.PixelSize, SNAP_MAX));
   end
   else
     Snapper.Release;
 
   moveaxisobjects;
+end;
+
+// Corrige lo que se acaba de arrastrar para que quede alineado con lo que tiene cerca.
+procedure TGtaEditor.alignruler(axes: TSnapAxes; reach: double);
+const
+  TURN_REACH = 2.5;   // grados
+var
+  i, k: integer;
+  mine: array of TMapItem;
+  shift, around: TVec;
+  sides: TAxes;
+  rx, ry, rz: single;
+  angle: double;
+begin
+  SetLength(mine, Length(axisobjs));
+  for i := 0 to High(mine) do
+    mine[i] := axisobjs[i].item;
+  Ruler.SetMine(mine);
+
+  if Gizmo.Turning(around) then
+  begin
+    rx := axisobjs[0].rux;
+    ry := axisobjs[0].ruy;
+    rz := axisobjs[0].ruz;
+    Gizmo.TurnedAngles(axisobjs[0].rux, axisobjs[0].ruy, axisobjs[0].ruz, rx, ry, rz);
+    sides := AxesOf(rx, ry, rz);
+    angle := Ruler.AlignTurn(around, sides, DegToRad(TURN_REACH));
+    if angle <> 0 then
+    begin
+      Gizmo.TurnMore(angle, axisrot[0], axisrot[1], axisrot[2]);
+      if Gizmo.Framed = False then
+        for k := 0 to 2 do   // 89.99999 es 90
+          axisrot[k] := clamp360(Round(axisrot[k] * 1E3) / 1E3);
+    end;
+    exit;
+  end;
+  if axes = [] then
+    exit;
+
+  // desde donde estan ahora: aun no se han movido
+  with city.IPL[axisobjs[0].item.ipl].InstObjects[axisobjs[0].item.item] do
+    for k := 0 to 2 do
+      shift[k] := axispos[k] - axisstart[k] - (Location[k] - axisobjs[0].Location[k]);
+  around := shift;
+  Ruler.Align(shift, axes, reach);
+  for k := 0 to 2 do   // solo ha cambiado por los ejes que se mueven
+    axispos[k] := axispos[k] + shift[k] - around[k];
+end;
+
+// La regla de lo seleccionado, si toca verla. Va despues de axisready.
+procedure TGtaEditor.drawruler;
+var
+  i, k: integer;
+  mine: array of TMapItem;
+  axes: TSnapAxes;
+  around: TVec;
+  turning: boolean;
+begin
+  if (Ruler.Mode = rmOff) or inmenu then
+    exit;
+  SetLength(mine, Length(axisobjs));
+  for i := 0 to High(mine) do
+    mine[i] := axisobjs[i].item;
+  Ruler.SetMine(mine);
+  if Ruler.Wanted(Gizmo.Dragging) = False then
+    exit;
+  axes := [];
+  if Gizmo.Dragging then
+    for k := 0 to 2 do
+      if Gizmo.Moves(k) then
+        Include(axes, k);
+  FillChar(around, SizeOf(around), 0);
+  turning := Gizmo.Turning(around);
+  Ruler.Draw(GlPanel.Width, GlPanel.Height, axes, turning, around);
 end;
 
 // Lleva los objetos agarrados a donde dicen los ejes, siempre desde como estaban
@@ -8736,6 +9954,8 @@ var
   target: array of TAxisObject;
 begin
   changed := False;
+  if Gizmo.Hot >= ghRotX then
+    axispos := Gizmo.TurnedPoint(axisstart);   // los ejes van con lo que gira alrededor del pivote
   SetLength(target, Length(axisobjs));
   for i := 0 to High(axisobjs) do
   begin
@@ -8748,6 +9968,7 @@ begin
         target[i].rux := axisrot[0];
         target[i].ruy := axisrot[1];
         target[i].ruz := axisrot[2];
+        target[i].Location := Gizmo.TurnedPoint(axisobjs[i].Location);   // el mismo, si no hay pivote
       end
       else
       begin
@@ -8837,6 +10058,21 @@ begin
     exit;
   end;
 
+  if Painter.Active then
+  begin
+    Add(KeyHint('Click', 'Paint one circle', False));
+    Add(KeyHint('Drag', 'Keep painting', Painter.Painting));
+    if Painter.KeepAdding then
+      Add(KeyHint('Hold', 'Keep adding objects', Painter.Painting));
+    if undostack.Items.Count > 0 then
+      AddHot(hkUndo, 'Undo');
+    if redosteps.Count > 0 then
+      AddHot(hkRedo, 'Redo');
+    Add(KeyHint('Esc', 'Close the brush', False));
+    DrawHints(GlPanel.Width, GlPanel.Height, rows, -1);
+    exit;
+  end;
+
   shift := Gizmo.Dragging and (keys[vk_shift] > 13);
   ctrl  := Gizmo.Dragging and (keys[vk_control] > 13);
   if Gizmo.Dragging and (Gizmo.Hot >= ghRotX) then
@@ -8855,9 +10091,18 @@ begin
       optionrow := Length(rows);
       Add(Option('Snap to created objects', Snapper.Mine));
       Add(Option('Snap to map objects', Snapper.Map));
+      if Ruler.Mode <> rmOff then
+        Add(Option('Align with the ruler', Ruler.Magnet));
+      if Pivot.Active then
+        Add(Option('Turn around the pivot', Pivot.Around));
+      AddHot(hkRuler, 'Ruler: ' + RULER_TEXTS[Ruler.Mode], Ruler.Mode <> rmOff);
     end;
     if Gizmo.Dragging = False then
     begin
+      if Pivot.Active then
+        AddHot(hkPivot, 'Remove pivot', True)
+      else if lb_selection.Items.Count > 0 then
+        AddHot(hkPivot, 'Set as pivot');
       if lb_selection.Items.Count > 0 then
       begin
         Add(KeyHint('Shift+Drag', 'Select more objects', sweeping));
@@ -8871,6 +10116,10 @@ begin
         AddHot(hkPaste, 'Paste');
       if lb_selection.Items.Count > 0 then
         AddHot(hkDelete, 'Delete');
+      if lb_selection.Items.Count > 0 then
+        AddHot(hkHide, 'Hide');
+      if hiddencount > 0 then
+        AddHot(hkUnhide, Format('Show hidden objects (%d)', [hiddencount]), True);
       if undostack.Items.Count > 0 then
         AddHot(hkUndo, 'Undo');
       if redosteps.Count > 0 then
@@ -8889,6 +10138,7 @@ begin
       AddHot(hkTextures, 'Texture Finder', (wnd_texfinder <> nil) and wnd_texfinder.Visible);
       AddHot(hkWorldMap, 'World Map', (wnd_worldmap <> nil) and wnd_worldmap.Visible);
       AddHot(hkCamera, 'Camera', (wnd_camera <> nil) and wnd_camera.Visible);
+      AddHot(hkBrush, 'Brush');
     end;
   end;
 
@@ -9201,7 +10451,7 @@ end;
 
 function TGtaEditor.copyselection: TCopiedObjects;
 var
-	i, n: integer;
+	i, k, n: integer;
 	inst: TINST;
 begin
 	SetLength(Result, lb_selection.items.count);
@@ -9218,9 +10468,13 @@ begin
 		Result[n] := CopiedFrom(inst);
 		if PieceSelected then
 			Result[n].prefabname := '';   // una pieza sola se copia suelta
-		// una parte de un grupo se copia suelta; entero, sera otro grupo
-		if LiveGroup(inst.group) and (Groups[inst.group - 1].picked = Groups[inst.group - 1].count) then
-			Result[n].group := inst.group;
+		// una parte de un grupo se copia suelta; cada uno que vaya entero sera otro grupo
+		for k := 0 to High(inst.groupids) do
+			if LiveGroup(inst.groupids[k]) and (Groups[inst.groupids[k] - 1].picked = Groups[inst.groupids[k] - 1].count) then
+			begin
+				SetLength(Result[n].groupids, Length(Result[n].groupids) + 1);
+				Result[n].groupids[High(Result[n].groupids)] := inst.groupids[k];
+			end;
 		n := n + 1;
 	end;
 
@@ -9230,7 +10484,7 @@ end;
 // Crea los objetos donde estaban al copiarlos. Con select, quedan seleccionados.
 procedure TGtaEditor.pasteobjects(const objects: TCopiedObjects; select: boolean);
 var
-	i, iplidx, item: integer;
+	i, k, iplidx, item: integer;
 	inst: TINST;
 	copies: array of integer;   // grupo copiado -> el de sus copias
 	prefabs_: array of integer;   // y lo mismo con los prefabs
@@ -9279,11 +10533,12 @@ begin
 		inst.note     := objects[i].note;
 		inst.isstatic := objects[i].isstatic;
 		inst.rawcar := objects[i].rawcar;
-		if (objects[i].group > 0) and (objects[i].group <= High(copies)) then
+		SetLength(inst.groupids, Length(objects[i].groupids));   // al crearse en orden, quedan ordenados
+		for k := 0 to High(inst.groupids) do
 		begin
-			if copies[objects[i].group] = 0 then
-				copies[objects[i].group] := CopyOfGroup(objects[i].group);
-			inst.group := copies[objects[i].group];
+			if copies[objects[i].groupids[k]] = 0 then
+				copies[objects[i].groupids[k]] := CopyOfGroup(objects[i].groupids[k]);
+			inst.groupids[k] := copies[objects[i].groupids[k]];
 		end;
 		if objects[i].prefabname <> '' then
 		begin
@@ -9619,6 +10874,7 @@ var
 	i: integer;
 	kind, saved: string;
 begin
+	forgetnearby;
 
 // Al deshacer se vuelve al primer estado del grupo: con guardar ese basta.
 	saved := format(',%d,%d,%d,', [undogroup, iplf, ipli]);
@@ -9648,6 +10904,7 @@ procedure TGtaEditor.restorestate(const line: string);
 var
 	iplf, ipli: integer;
 begin
+	forgetnearby;
 	textparser.setworkspace(line);
 	iplf:= textparser.intindex(2);
 	ipli:= textparser.intindex(3);
@@ -9665,6 +10922,7 @@ begin
 	city.IPL[iplf].InstObjects[ipli].rw:= textparser.fltindex(12);
 	city.IPL[iplf].InstObjects[ipli].added:= textparser.fltindex(13) = 1;
 	city.IPL[iplf].InstObjects[ipli].deleted:= textparser.fltindex(14) = 1;
+	city.IPL[iplf].InstObjects[ipli].unseen:= False; // que se vea lo que se deshace
 	city.IPL[iplf].InstObjects[ipli].rux:= textparser.fltindex(15);
 	city.IPL[iplf].InstObjects[ipli].ruy:= textparser.fltindex(16);
 	city.IPL[iplf].InstObjects[ipli].ruz:= textparser.fltindex(17);
@@ -9919,14 +11177,7 @@ begin
                 if ((collectionfileindex <> -1) and (collectionfileindex <> -1)) then
                 begin
 
-									switch2img(imgindex);
-
-                  //                  showmessage('DO WANT LOADED ' + collectionname);
-
-                  filebuff := TMemoryStream.Create;
-
-                  filebuff.size := IMGGetThisFile(collectionfileindex).sizeblocks * 2048;
-                  IMGExportBuffer(collectionfileindex, filebuff.Memory);
+                  filebuff := ReadImgFile(imgindex, collectionfileindex);
 
                   while True = True do
                   begin

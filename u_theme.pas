@@ -479,6 +479,7 @@ begin
   if (FFirst <> nil) and FFirst.CanFocus then
     ActiveControl := FFirst;
   inherited;
+  DarkBars(Self);
 end;
 
 function TDarkForm.ShowModal: integer;

@@ -88,7 +88,7 @@ procedure BeginPrefabImport;         // antes de leer objetos
 implementation
 
 uses
-  Math, LazUTF8, LazFileUtils, textparser, u_edit, u_materials, u_gllabel, u_gizmo, u_snap, u_rawpos;
+  Math, LazUTF8, LazFileUtils, textparser, u_edit, u_materials, u_gllabel, u_gizmo, u_snap, u_rawpos, u_groups;
 
 const
   EXTENSION = '.prefab';
@@ -160,7 +160,7 @@ begin
         inst.draw_distance := textparser.fltindex(10);
         inst.newmaterials  := TextToMaterials(textparser.indexed(11));
         TextToExtras(textparser.indexed(12), inst);
-        inst.group  := 0;
+        inst.groupids := nil;
         inst.prefab := 0;
         inst.SetGTARotation(textparser.fltindex(5), textparser.fltindex(6), textparser.fltindex(7));
       end;
@@ -280,6 +280,7 @@ var
   chosen: array of TMapItem;
   i, k, L, which: integer;
   center: array[0..2] of double;
+  around: TGroupIds;
 begin
   Result := False;
   error  := '';
@@ -333,11 +334,13 @@ begin
   LoadPrefabs;
 
   which := AddPlaced(name);
+  CountGroups(GtaEditor.lb_selection.Items);
+  around := GroupsAround;   // va entero en los grupos: en los que son solo una parte de el, no sigue
   GtaEditor.makeundogroup;
   for i := 0 to High(chosen) do
   begin
     GtaEditor.makeundo(L, chosen[i].item, 1, 'edited');
-    city.IPL[L].InstObjects[chosen[i].item].group  := 0;
+    city.IPL[L].InstObjects[chosen[i].item].groupids := around;
     city.IPL[L].InstObjects[chosen[i].item].prefab := which;
   end;
   GtaEditor.makeundogroup;

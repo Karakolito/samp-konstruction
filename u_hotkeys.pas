@@ -24,10 +24,11 @@ type
   THotkey = (hkNone,
     // se mantienen pulsadas, con cualquier otra a la vez: ver HOLD_KEYS
     hkForward, hkBack, hkLeft, hkRight, hkLook, hkFast,
-    hkMapOptions, hkEditorOptions, hkExport, hkCamera, hkObjects, hkTextures, hkWorldMap,
+    hkMapOptions, hkEditorOptions, hkExport, hkCamera, hkBrush, hkObjects, hkTextures, hkWorldMap,
+    hkRuler, hkPivot,
     hkCopy, hkPaste, hkUndo, hkRedo, hkSave, hkDelete, hkInsert, hkClone, hkCloneMove,
     hkTurnLeft, hkTurnRight, hkTurnXLeft, hkTurnXRight, hkTurnYLeft, hkTurnYRight,   // ver TURN_KEYS
-    hkBring,
+    hkBring, hkHide, hkUnhide,
     // se mantienen pulsadas para mover lo seleccionado: ver NUDGE_KEYS
     hkNudgeForward, hkNudgeBack, hkNudgeLeft, hkNudgeRight, hkSpinLeft, hkSpinRight, hkRaise, hkLower,
     hkMode1, hkMode2, hkMode3, hkMode4, hkMode5);
@@ -84,9 +85,12 @@ const
     (id: 'editor_options'; name: 'Editor Options'; combo: Ord('O')),
     (id: 'export'; name: 'Export Map'; combo: Ord('K')),
     (id: 'camera'; name: 'Camera'; combo: Ord('C')),
+    (id: 'brush'; name: 'Brush'; combo: Ord('X')),
     (id: 'objects'; name: 'Object Finder'; combo: Ord('B')),
     (id: 'textures'; name: 'Texture Finder'; combo: Ord('T')),
     (id: 'world_map'; name: 'World Map'; combo: Ord('M')),
+    (id: 'ruler'; name: 'Ruler: moving, always, off'; combo: Ord('R')),
+    (id: 'pivot'; name: 'Set or remove the pivot'; combo: Ord('V')),
     (id: 'copy'; name: 'Copy'; combo: KEY_CTRL or Ord('C')),
     (id: 'paste'; name: 'Paste'; combo: KEY_CTRL or Ord('V')),
     (id: 'undo'; name: 'Undo'; combo: KEY_CTRL or Ord('Z')),
@@ -103,6 +107,8 @@ const
     (id: 'turn_y_left'; name: 'Turn 90'#$C2#$B0' on Y'; combo: KEY_CTRL or Ord('Q')),
     (id: 'turn_y_right'; name: 'Turn -90'#$C2#$B0' on Y'; combo: KEY_CTRL or Ord('E')),
     (id: 'bring'; name: 'Bring to camera'; combo: KEY_SHIFT or Ord('C')),
+    (id: 'hide'; name: 'Hide'; combo: Ord('H')),
+    (id: 'unhide'; name: 'Show hidden objects'; combo: KEY_SHIFT or Ord('H')),
     (id: 'nudge_forward'; name: 'Move forward'; combo: VK_UP),
     (id: 'nudge_back'; name: 'Move back'; combo: VK_DOWN),
     (id: 'nudge_left'; name: 'Move left'; combo: VK_LEFT),

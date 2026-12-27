@@ -1,18 +1,24 @@
-{ Grupos de objetos creados. Cada objeto guarda el numero del suyo (TINST.group; 0,
-  ninguno), que va con el al deshacer; el nombre y el color estan en Groups.
+{ Grupos de objetos creados. Un objeto puede estar en varios: guarda sus numeros
+  (TINST.groupids), que van con el al deshacer; el nombre y el color estan en Groups.
+
+  Un grupo es subgrupo de otro si todos sus objetos estan tambien en el y le quedan mas. No
+  se guarda en ningun sitio: lo deduce CountGroups, que deja en GroupTree el orden en que
+  salen todos. Lo que se anade a un subgrupo entra tambien en los que lo contienen.
 
     GroupSelection             el boton de "Object options": agrupa, desagrupa... (GroupAction)
+    PutInGroup                 mete lo seleccionado en uno o lo saca, sin tocar los demas
     SelectGroup, ToggleGroup   seleccionar uno entero
     DrawGroupTints             tine los objetos: el grupo senalado y, con opt_showgroups, todos
     DrawGroupChain             la cadena de aros a la derecha de la vista, uno por grupo
     GroupAt(x, y)              grupo del aro que hay en ese punto, o 0
     GroupsButtonAt(x, y)       si ahi esta el boton de encima, que abre la lista de todos
 
-  En el codigo, cada objeto lo dice al final de su comentario: [group: Estantes #4DA3FF].
+  En el codigo, cada objeto lo dice al final de su comentario: [group: Estantes #4DA3FF], uno
+  detras de otro si son varios.
   El .map lleva ademas una linea por grupo (GroupLines), que conserva su orden.
 
   Un grupo sin objetos no sale en ningun sitio, pero sigue en Groups por si se deshace.
-  Se configura en u_grouppanel. }
+  Se configura en u_grouppanel; en cuales esta lo seleccionado se elige en u_ingroups. }
 unit u_groups;
 
 {$mode delphi}
@@ -33,6 +39,11 @@ type
   // Los nombres junto a los aros: aparecen al acercar el raton, siempre o nunca.
   TGroupNames = (gnNear, gnAlways, gnOff);
 
+  // Un grupo en el orden en que se muestran: cada uno, seguido de sus subgrupos.
+  TGroupNode = record
+    id, depth: integer;   // depth: dentro de cuantos esta
+  end;
+
   TGroupAction = (gaNone, gaGroup, gaUngroup, gaRemove, gaAdd);
 
 const
@@ -45,28 +56,43 @@ var
   opt_showgroups: boolean = False;   // se eligen en Editor Options
   opt_groupnames: TGroupNames = gnNear;
   Groups: array of TGroup;           // el grupo n esta en n - 1
+  GroupTree: array of TGroupNode;    // los que tienen objetos: ver CountGroups
   grouplistopen: boolean = False;    // los pone u_grouppanel: su lista esta abierta,
   grouplisthover: integer = 0;       // y el grupo que se senala en ella, o 0
 
 procedure ClearGroups;
-// Rehace las cuentas de Groups. selection: lineas 'ipl objeto'.
+// Rehace las cuentas de Groups y GroupTree. selection: lineas 'ipl objeto'.
 procedure CountGroups(selection: TStrings);
 function LiveGroup(id: integer): boolean;        // existe y tiene objetos
-// Para DrawNote; '' si no es un grupo.
-function GroupName(id: integer; out color: longword): string;
+function InGroup(inst: TINST; id: integer): boolean;
+// Los de un objeto para DrawNote, del mas grande al mas pequeno, que da el color; '' si ninguno.
+function GroupNames(const ids: TGroupIds; out color: longword): string;
 
 // Lo que haria el boton con lo que hay seleccionado, y el grupo al que se refiere.
 function GroupAction(out id: integer): TGroupAction;
 procedure GroupSelection;
+// Mete lo seleccionado en ese grupo, y en los que lo contienen, o lo saca solo de el. Es un
+// paso de deshacer. Devuelve cuantos objetos cambian.
+function PutInGroup(which: integer; inside: boolean): integer;
+procedure GroupInNew;                            // lo seleccionado, en uno nuevo
+// Los que contienen todo lo seleccionado y ademas algo mas.
+function GroupsAround: TGroupIds;
+function WithAround(which: integer): TGroupIds;  // ese y los que lo contienen
+function PieceBlocked: boolean;                  // una pieza sola no cambia de grupos; avisa
+function PickedObjectCount: integer;             // cuantos creados hay seleccionados
+function NewGroup: integer;                      // vacio, con nombre y color libres
 procedure Ungroup(which: integer);
 function RenameGroup(id: integer; const name: string): boolean;   // False si no vale o ya esta
 function CopyOfGroup(id: integer): integer;      // un grupo nuevo para los objetos copiados
 
 procedure SelectGroup(id: integer; more: boolean);
+// Ctrl+clic en un objeto: suma a la seleccion su grupo mas pequeno que falte; si no falta
+// ninguno, los quita todos. False si no esta en ninguno.
+function ToggleGroupsOf(inst: TINST): boolean;
 procedure ToggleGroup(id: integer);              // lo suma a la seleccion o, si ya esta, lo quita
 
 function GroupTag(inst: TINST): string;
-procedure TakeGroupTag(var text: string; inst: TINST);   // lo quita del comentario y lo aplica
+procedure TakeGroupTag(var text: string; inst: TINST);   // los quita del comentario y los aplica
 function GroupLines: string;
 // Antes de leer objetos. Sus grupos no se mezclan con los que ya hay, aunque se llamen igual.
 procedure BeginGroupImport(lines: TStrings);
@@ -90,6 +116,8 @@ const
 
   RADIUS     = 10;     // de los aros
   THICK      = 3;
+  SUB_RADIUS = 7;      // y de los subgrupos
+  SUB_THICK  = 2.2;
   STEP       = 31;     // de un aro al siguiente
   MIN_STEP   = 25;     // si hay muchos se juntan hasta aqui; luego, la rueda
   TOP_ROOM   = 97;     // libre arriba, para los iconos y el boton, y abajo, para "Object options"
@@ -105,6 +133,8 @@ const
 type
   TRing = record
     id, x, y: integer;
+    r: integer;          // su radio
+    thick: single;
   end;
 
   TPicked = record
@@ -118,6 +148,10 @@ var
   hovered: integer = 0;
   buttony: integer = -1;       // altura del boton de la lista, o -1 si no se ve
   pickedfree: integer = 0;     // creados seleccionados sin grupo; un prefab es uno
+  pickedtotal: integer = 0;    // todos los creados seleccionados, contados igual
+  pickedobjects: integer = 0;  // y contando cada pieza
+  freeobjects: integer = 0;
+  common: array of array of integer;   // [a, b]: objetos que estan en a + 1 y en b + 1
   imported: TStringList;       // nombre en el archivo que se lee -> numero de grupo
 
   tintfailed: boolean = False;
@@ -129,6 +163,8 @@ var
 procedure ClearGroups;
 begin
   Groups := nil;
+  GroupTree := nil;
+  common := nil;
   scroll := 0;
   HideGroupChain;
   imported.Clear;
@@ -146,46 +182,225 @@ begin
     city.IPL[picked.ipl].InstObjects[picked.item].added;
 end;
 
-function GroupOf(const picked: TPicked): integer;
+function InstOf(const picked: TPicked): TINST;
 begin
-  Result := city.IPL[picked.ipl].InstObjects[picked.item].group;
-  if Result > Length(Groups) then
-    Result := 0;
+  Result := city.IPL[picked.ipl].InstObjects[picked.item];
+end;
+
+function InGroup(inst: TINST; id: integer): boolean;
+var
+  i: integer;
+begin
+  Result := False;
+  for i := 0 to High(inst.groupids) do
+    if inst.groupids[i] = id then
+      exit(True);
+end;
+
+function Exists(id: integer): boolean;
+begin
+  Result := (id > 0) and (id <= Length(Groups));
+end;
+
+// Las listas nunca se cambian en el sitio: puede tenerlas tambien lo copiado.
+function With_(const ids, more: TGroupIds): TGroupIds;
+var
+  i, k: integer;
+  known: boolean;
+begin
+  Result := Copy(ids);
+  for i := 0 to High(more) do
+  begin
+    known := False;
+    for k := 0 to High(Result) do
+      known := known or (Result[k] = more[i]);
+    if known then
+      continue;
+    SetLength(Result, Length(Result) + 1);
+    k := High(Result);
+    while (k > 0) and (Result[k - 1] > more[i]) do
+    begin
+      Result[k] := Result[k - 1];
+      Dec(k);
+    end;
+    Result[k] := more[i];
+  end;
+end;
+
+function Without(const ids: TGroupIds; id: integer): TGroupIds;
+var
+  i, n: integer;
+begin
+  SetLength(Result, Length(ids));
+  n := 0;
+  for i := 0 to High(ids) do
+    if ids[i] <> id then
+    begin
+      Result[n] := ids[i];
+      Inc(n);
+    end;
+  SetLength(Result, n);
+end;
+
+// Si todos los objetos de inner estan en outer, y outer tiene mas.
+function Contains(outer, inner: integer): boolean;
+begin
+  Result := (inner <= Length(common)) and (outer <= Length(common)) and (Groups[inner - 1].count > 0) and
+    (Groups[outer - 1].count > Groups[inner - 1].count) and (common[inner - 1, outer - 1] = Groups[inner - 1].count);
+end;
+
+function WithAround(which: integer): TGroupIds;
+var
+  i: integer;
+begin
+  Result := nil;
+  if which <= 0 then
+    exit;
+  SetLength(Result, 1);
+  Result[0] := which;
+  for i := 1 to Length(Groups) do
+    if Contains(i, which) then
+      Result := With_(Result, [i]);
+end;
+
+function GroupsAround: TGroupIds;
+var
+  i: integer;
+begin
+  Result := nil;
+  if pickedobjects > 0 then
+    for i := 0 to High(Groups) do
+      if (Groups[i].picked = pickedobjects) and (Groups[i].count > pickedobjects) then
+        Result := With_(Result, [i + 1]);
+end;
+
+function PickedObjectCount: integer;
+begin
+  Result := pickedobjects;
+end;
+
+// Los que existen de esa lista, del mas pequeno al mas grande.
+function BySize(const ids: TGroupIds): TGroupIds;
+var
+  i, k, n: integer;
+begin
+  SetLength(Result, Length(ids));
+  n := 0;
+  for i := 0 to High(ids) do
+    if LiveGroup(ids[i]) then
+    begin
+      k := n;
+      while (k > 0) and (Groups[Result[k - 1] - 1].count > Groups[ids[i] - 1].count) do
+      begin
+        Result[k] := Result[k - 1];
+        Dec(k);
+      end;
+      Result[k] := ids[i];
+      Inc(n);
+    end;
+  SetLength(Result, n);
+end;
+
+// El mas pequeno de los que esta, que es el que le da el color; 0 si ninguno.
+function Innermost(const ids: TGroupIds): integer;
+var
+  i: integer;
+begin
+  Result := 0;
+  for i := 0 to High(ids) do
+    if LiveGroup(ids[i]) and ((Result = 0) or (Groups[ids[i] - 1].count < Groups[Result - 1].count)) then
+      Result := ids[i];
+end;
+
+// Cada grupo cuelga del mas pequeno de los que lo contienen. El que cuelga tiene siempre menos
+// objetos, asi que no puede haber vueltas.
+procedure PlantTree;
+var
+  parents: array of integer;
+  i, k: integer;
+
+  procedure Hang(parent, depth: integer);
+  var
+    i: integer;
+  begin
+    for i := 1 to Length(Groups) do
+      if (Groups[i - 1].count > 0) and (parents[i - 1] = parent) then
+      begin
+        SetLength(GroupTree, Length(GroupTree) + 1);
+        GroupTree[High(GroupTree)].id    := i;
+        GroupTree[High(GroupTree)].depth := depth;
+        Hang(i, depth + 1);
+      end;
+  end;
+
+begin
+  GroupTree := nil;
+  SetLength(parents, Length(Groups));
+  for i := 1 to Length(Groups) do
+  begin
+    parents[i - 1] := 0;
+    if Groups[i - 1].count > 0 then
+      for k := 1 to Length(Groups) do
+        if (common[i - 1, k - 1] > 0) and Contains(k, i) and
+          ((parents[i - 1] = 0) or (Groups[k - 1].count < Groups[parents[i - 1] - 1].count)) then
+          parents[i - 1] := k;
+  end;
+  Hang(0, 0);
 end;
 
 procedure CountGroups(selection: TStrings);
 var
-  i, L, id, last, which: integer;
+  i, k, m, L, last: integer;
   picked: TPicked;
+  inst: TINST;
+  free, newunit: boolean;
 begin
-  last       := 0;
-  pickedfree := 0;
+  last          := 0;
+  pickedfree    := 0;
+  pickedtotal   := 0;
+  pickedobjects := 0;
+  freeobjects   := 0;
   for i := 0 to High(Groups) do
   begin
     Groups[i].count  := 0;
     Groups[i].picked := 0;
   end;
+  GroupTree := nil;
+  if Length(common) <> Length(Groups) then
+    SetLength(common, Length(Groups), Length(Groups));
+  for i := 0 to High(common) do
+    FillChar(common[i, 0], Length(Groups) * SizeOf(integer), 0);
   if city = nil then
     exit;
   L := High(city.IPL);   // los creados van todos en el ultimo
   if (L >= 0) and (Length(Groups) > 0) then
     for i := 0 to High(city.IPL[L].InstObjects) do
       with city.IPL[L].InstObjects[i] do
-        if (group > 0) and (group <= Length(Groups)) and added and (deleted = False) then
-          Inc(Groups[group - 1].count);
+        if (groupids <> nil) and added and (deleted = False) then
+          for k := 0 to High(groupids) do
+          begin
+            if Exists(groupids[k]) = False then
+              continue;
+            Inc(Groups[groupids[k] - 1].count);
+            for m := 0 to High(groupids) do
+              if Exists(groupids[m]) then
+                Inc(common[groupids[k] - 1, groupids[m] - 1]);
+          end;
+  PlantTree;
   for i := 0 to selection.Count - 1 do
     if ReadPicked(selection[i], picked) then
     begin
-      id := GroupOf(picked);
-      if id <> 0 then
-      begin
-        Inc(Groups[id - 1].picked);
-        continue;
-      end;
-      which := city.IPL[picked.ipl].InstObjects[picked.item].prefab;
-      if (which = 0) or (which <> last) then
-        Inc(pickedfree);
-      last := which;
+      inst    := InstOf(picked);
+      free    := inst.groupids = nil;
+      newunit := (inst.prefab = 0) or (inst.prefab <> last);
+      last    := inst.prefab;
+      Inc(pickedobjects);
+      Inc(freeobjects, Ord(free));
+      Inc(pickedtotal, Ord(newunit));
+      Inc(pickedfree, Ord(newunit and free));
+      for k := 0 to High(inst.groupids) do
+        if Exists(inst.groupids[k]) then
+          Inc(Groups[inst.groupids[k] - 1].picked);
     end;
 end;
 
@@ -194,14 +409,30 @@ begin
   Result := (id > 0) and (id <= Length(Groups)) and (Groups[id - 1].count > 0);
 end;
 
-function GroupName(id: integer; out color: longword): string;
+function GroupNames(const ids: TGroupIds; out color: longword): string;
+const
+  LONG = 70;   // letras; los mas grandes que no quepan se quedan en puntos
+var
+  list: TGroupIds;
+  i: integer;
+  gap: string;
 begin
   Result := '';
   color  := 0;
-  if LiveGroup(id) = False then
+  list   := BySize(ids);
+  if list = nil then
     exit;
-  Result := Groups[id - 1].name;
-  color  := Groups[id - 1].color;
+  Result := Groups[list[0] - 1].name;
+  color  := Groups[list[0] - 1].color;
+  for i := 1 to High(list) do
+  begin
+    gap := ', ';
+    if Contains(list[i], list[i - 1]) then
+      gap := ' '#$E2#$80#$BA' ';
+    if UTF8Length(Result) + UTF8Length(Groups[list[i] - 1].name) > LONG then
+      exit(#$E2#$80#$A6 + gap + Result);
+    Result := Groups[list[i] - 1].name + gap + Result;
+  end;
 end;
 
 function CleanName(const name: string): string;
@@ -328,7 +559,7 @@ begin
       begin
         line := GtaEditor.lb_selection.Items[i];
         // nunca se mezclan con los del mapa del juego
-        if ReadPicked(line, picked) and (add or (GroupOf(picked) <> which)) then
+        if ReadPicked(line, picked) and (add or (InGroup(InstOf(picked), which) = False)) then
         begin
           list.Add(line);
           known.Add(line);
@@ -338,7 +569,7 @@ begin
     if add then
       for i := 0 to High(city.IPL[L].InstObjects) do
         with city.IPL[L].InstObjects[i] do
-          if (group = which) and added and (deleted = False) then
+          if (groupids <> nil) and added and (deleted = False) and InGroup(city.IPL[L].InstObjects[i], which) then
           begin
             line := Format('%d %d', [L, i]);
             if known.IndexOf(line) = -1 then
@@ -362,54 +593,144 @@ begin
   ChangeSelection(id, True, Groups[id - 1].picked < Groups[id - 1].count);
 end;
 
+function ToggleGroupsOf(inst: TINST): boolean;
+var
+  list: TGroupIds;
+  i: integer;
+  text: string;
+begin
+  CountGroups(GtaEditor.lb_selection.Items);
+  list   := BySize(inst.groupids);
+  Result := list <> nil;
+  for i := 0 to High(list) do
+    if Groups[list[i] - 1].picked < Groups[list[i] - 1].count then
+    begin
+      ChangeSelection(list[i], True, True);
+      if High(list) = 0 then
+        exit;
+      text := Format('Selected %s (%d)', [Groups[list[i] - 1].name, Groups[list[i] - 1].count]);
+      if i < High(list) then
+        text := text + '. Ctrl+click again: ' + Groups[list[i + 1] - 1].name;
+      ShowToast(text);
+      exit;
+    end;
+  for i := 0 to High(list) do
+    ChangeSelection(list[i], True, False);
+end;
+
 { ---- Agrupar ---- }
 
 function GroupAction(out id: integer): TGroupAction;
 var
-  i, n: integer;
+  i: integer;
+  best, full: boolean;
 begin
   id := 0;
-  n  := 0;
-  for i := 0 to High(Groups) do
-    if Groups[i].picked > 0 then
+  if pickedtotal = 0 then
+    exit(gaNone);
+  for i := High(Groups) downto 0 do   // justo un grupo: si son dos iguales, el ultimo
+    if (Groups[i].picked = pickedobjects) and (Groups[i].count = pickedobjects) then
     begin
-      Inc(n);
       id := i + 1;
+      exit(gaUngroup);
     end;
-  if n > 1 then
-    Result := gaGroup       // de varios grupos: uno nuevo con todos
-  else if n = 0 then
+  if pickedfree = pickedtotal then
   begin
     Result := gaNone;
     if pickedfree > 1 then
       Result := gaGroup;
-  end
-  else if pickedfree > 0 then
-    Result := gaAdd
-  else if Groups[id - 1].picked = Groups[id - 1].count then
-    Result := gaUngroup
-  else
+    exit;
+  end;
+  if pickedfree > 0 then
+  begin
+    // Uno con todos los que no van sueltos. Mejor si esta entero, y entonces el mas grande;
+    // si no, el mas pequeno.
+    for i := 0 to High(Groups) do
+      if Groups[i].picked = pickedobjects - freeobjects then
+      begin
+        full := Groups[i].picked = Groups[i].count;
+        best := id = 0;
+        if best = False then
+          if full <> (Groups[id - 1].picked = Groups[id - 1].count) then
+            best := full
+          else
+            best := Groups[i].count < Groups[id - 1].count;   // enteros, todos miden lo mismo
+        if best then
+          id := i + 1;
+      end;
+    Result := gaGroup;
+    if id > 0 then
+      Result := gaAdd;
+    exit;
+  end;
+  id     := Innermost(GroupsAround);
+  Result := gaGroup;     // id: el grupo del que seria subgrupo, o 0
+  if (pickedtotal = 1) and (id > 0) then
     Result := gaRemove;
 end;
 
-// Pone en ese grupo lo seleccionado, como un paso de deshacer. Devuelve cuantos cambian.
-function PutInGroup(id: integer): integer;
+function PieceBlocked: boolean;
+begin
+  Result := PieceSelected;
+  if Result then
+    ShowToast('A prefab goes in a group as a whole');
+end;
+
+function PutInGroup(which: integer; inside: boolean): integer;
 var
   i: integer;
   picked: TPicked;
+  into, ids: TGroupIds;
+  inst: TINST;
 begin
+  CountGroups(GtaEditor.lb_selection.Items);
+  into := WithAround(which);
   Result := 0;
   GtaEditor.makeundogroup;
   for i := 0 to GtaEditor.lb_selection.Items.Count - 1 do
-    if ReadPicked(GtaEditor.lb_selection.Items[i], picked) and (GroupOf(picked) <> id) then
+    if ReadPicked(GtaEditor.lb_selection.Items[i], picked) then
     begin
+      inst := InstOf(picked);
+      if inside then
+        ids := With_(inst.groupids, into)
+      else
+        ids := Without(inst.groupids, which);
+      if Length(ids) = Length(inst.groupids) then
+        continue;
       GtaEditor.makeundo(picked.ipl, picked.item, 1, 'edited');
-      city.IPL[picked.ipl].InstObjects[picked.item].group := id;
+      inst.groupids := ids;
       Inc(Result);
     end;
   GtaEditor.makeundogroup;
   GtaEditor.mapedited;
   CountGroups(GtaEditor.lb_selection.Items);
+end;
+
+function NewGroup: integer;
+var
+  name: string;
+begin
+  CountGroups(GtaEditor.lb_selection.Items);
+  name := FreeName('Group', 1, True);
+  FreeUp(name);
+  Result := AddGroup(name, NextColor);
+end;
+
+procedure GroupInNew;
+var
+  id, count, outer: integer;
+  text: string;
+begin
+  CountGroups(GtaEditor.lb_selection.Items);
+  outer := Innermost(GroupsAround);
+  id    := NewGroup;
+  count := PutInGroup(id, True);
+  text  := Format('%s: %d objects', [Groups[id - 1].name, count]);
+  if count = 1 then
+    text := Groups[id - 1].name + ': 1 object';
+  if outer > 0 then
+    text := text + ', inside ' + Groups[outer - 1].name;
+  ShowToast(text);
 end;
 
 procedure GroupSelection;
@@ -420,11 +741,8 @@ var
 begin
   CountGroups(GtaEditor.lb_selection.Items);
   action := GroupAction(id);
-  if PieceSelected and (action in [gaRemove, gaAdd]) then
-  begin
-    ShowToast('A prefab goes in a group as a whole');
+  if (action <> gaNone) and PieceBlocked then
     exit;
-  end;
   name   := '';
   if id > 0 then
     name := Groups[id - 1].name;
@@ -435,26 +753,20 @@ begin
       else
         ShowToast('Select several objects to group them');
     gaGroup:
-    begin
-      name := FreeName('Group', 1, True);
-      FreeUp(name);
-      id    := AddGroup(name, NextColor);
-      count := PutInGroup(id);
-      ShowToast(Format('%s: %d objects', [name, count]));
-    end;
+      GroupInNew;
     gaAdd:
     begin
-      count := PutInGroup(id);
+      count := PutInGroup(id, True);
       ShowToast(Format('%d added to %s', [count, name]));
     end;
     gaRemove:
     begin
-      count := PutInGroup(0);
+      count := PutInGroup(id, False);
       ShowToast(Format('%d removed from %s', [count, name]));
     end;
     gaUngroup:
     begin
-      PutInGroup(0);
+      PutInGroup(id, False);
       ShowToast('Ungrouped: ' + name);
     end;
   end;
@@ -468,10 +780,10 @@ begin
   GtaEditor.makeundogroup;
   for i := 0 to High(city.IPL[L].InstObjects) do
     with city.IPL[L].InstObjects[i] do
-      if (group = which) and added and (deleted = False) then
+      if (groupids <> nil) and added and (deleted = False) and InGroup(city.IPL[L].InstObjects[i], which) then
       begin
         GtaEditor.makeundo(L, i, 1, 'edited');
-        group := 0;
+        groupids := Without(groupids, which);
       end;
   GtaEditor.makeundogroup;
   GtaEditor.mapedited;
@@ -487,10 +799,13 @@ begin
 end;
 
 function GroupTag(inst: TINST): string;
+var
+  i: integer;
 begin
   Result := '';
-  if (inst.group > 0) and (inst.group <= Length(Groups)) then
-    Result := TAG_START + Described(Groups[inst.group - 1]) + ']';
+  for i := 0 to High(inst.groupids) do
+    if Exists(inst.groupids[i]) then
+      Result := Trim(Result + ' ' + TAG_START + Described(Groups[inst.groupids[i] - 1]) + ']');
 end;
 
 // El grupo de 'nombre #RRGGBB' entre los del archivo que se lee; si es nuevo, lo crea.
@@ -521,23 +836,25 @@ procedure TakeGroupTag(var text: string; inst: TINST);
 var
   i, start: integer;
 begin
-  text := TrimRight(text);
-  if (text = '') or (text[Length(text)] <> ']') then
-    exit;
-  start := 0;
-  for i := Length(text) - Length(TAG_START) downto 1 do
-    if Copy(text, i, Length(TAG_START)) = TAG_START then
-    begin
-      start := i;
-      break;
-    end;
-  if start = 0 then
-    exit;
-  i := ImportGroup(Copy(text, start + Length(TAG_START), Length(text) - start - Length(TAG_START)));
-  if i = 0 then
-    exit;
-  inst.group := i;
-  text := TrimRight(Copy(text, 1, start - 1));
+  repeat   // desde el final, hasta lo que ya es la nota
+    text := TrimRight(text);
+    if (text = '') or (text[Length(text)] <> ']') then
+      exit;
+    start := 0;
+    for i := Length(text) - Length(TAG_START) downto 1 do
+      if Copy(text, i, Length(TAG_START)) = TAG_START then
+      begin
+        start := i;
+        break;
+      end;
+    if start = 0 then
+      exit;
+    i := ImportGroup(Copy(text, start + Length(TAG_START), Length(text) - start - Length(TAG_START)));
+    if i = 0 then
+      exit;
+    inst.groupids := With_(inst.groupids, [i]);
+    text := TrimRight(Copy(text, 1, start - 1));
+  until False;
 end;
 
 function GroupLines: string;
@@ -569,7 +886,7 @@ const
   SOURCE: PAnsiChar = 'uniform vec4 id; uniform sampler2D tex; void main() { ' +
     'gl_FragColor = vec4(id.rgb, texture2D(tex, gl_TexCoord[0].st).a * gl_Color.a * id.a); }';
 
-  procedure DrawObject(inst: TINST; strength: single);
+  procedure DrawObject(inst: TINST; which: integer; strength: single);
   var
     model: TDffLoader;
     textures: TList;
@@ -586,7 +903,7 @@ const
     model := (GtaObject.Components[inst.LoadedModelIndex] as TDFFUnit).model;
     if (model = nil) or (model.loaded = False) then
       exit;
-    color := Groups[inst.group - 1].color;
+    color := Groups[which - 1].color;
     SetFragmentColor(tintcolor, byte(color shr 16) / 255, byte(color shr 8) / 255, byte(color) / 255, strength);
     matrix := inst.Matrix;
     glPushMatrix;
@@ -605,19 +922,24 @@ const
 
   procedure DrawAll(L: integer; strength: single; onlyhovered: boolean);
   var
-    i: integer;
+    i, which: integer;
   begin
     for i := 0 to High(city.IPL[L].InstObjects) do
       with city.IPL[L].InstObjects[i] do
       begin
-        if (group = 0) or (group > Length(Groups)) or deleted or (added = False) or (visibility = False) then
+        if (groupids = nil) or deleted or unseen or (added = False) or (visibility = False) then
           continue;
-        if (group = hovered) <> onlyhovered then
+        which := hovered;
+        if ((hovered > 0) and InGroup(city.IPL[L].InstObjects[i], hovered)) <> onlyhovered then
+          continue;
+        if onlyhovered = False then
+          which := Innermost(groupids);   // en varios: el color del mas pequeno
+        if which = 0 then
           continue;
         // lo seleccionado ya se ve en rojo
         if (onlyhovered = False) and (selection_now.IndexOf(Format('%d %d', [L, i])) <> -1) then
           continue;
-        DrawObject(city.IPL[L].InstObjects[i], strength);
+        DrawObject(city.IPL[L].InstObjects[i], which, strength);
       end;
   end;
 
@@ -770,20 +1092,12 @@ procedure DrawGroupChain(vieww, viewh: integer);
 var
   free, onbutton: boolean;
   alpha: single;
-  live: array of integer;
   i, n, fit, room, middle, step_, x, y: integer;
   r: double;
   pt: TPoint;
 begin
   CountGroups(selection_now);
-  SetLength(live, Length(Groups));
-  n := 0;
-  for i := 0 to High(Groups) do
-    if Groups[i].count > 0 then
-    begin
-      live[n] := i + 1;
-      Inc(n);
-    end;
+  n := Length(GroupTree);
   if n = 0 then
   begin
     HideGroupChain;
@@ -800,7 +1114,14 @@ begin
   SetLength(rings, fit);
   for i := 0 to fit - 1 do
   begin
-    rings[i].id := live[scroll + i];
+    rings[i].id := GroupTree[scroll + i].id;
+    rings[i].r     := RADIUS;
+    rings[i].thick := THICK;
+    if GroupTree[scroll + i].depth > 0 then
+    begin
+      rings[i].r     := SUB_RADIUS;
+      rings[i].thick := SUB_THICK;
+    end;
     rings[i].x  := vieww - CHAIN_WIDTH div 2 - 3;
     rings[i].y  := middle - ((fit - 1) * step_) div 2 + i * step_;
   end;
@@ -821,35 +1142,35 @@ begin
   if scroll = 0 then   // si no, ahi va la flecha
   begin
     glColor4f(0.08, 0.09, 0.10, 0.72);
-    Link(x, buttony + RADIUS, rings[0].y - RADIUS, 2.5);
+    Link(x, buttony + RADIUS, rings[0].y - rings[0].r, 2.5);
     glColor4f(0.75, 0.75, 0.75, 1);
-    Link(x, buttony + RADIUS - 1, rings[0].y - RADIUS + 1, 1);
+    Link(x, buttony + RADIUS - 1, rings[0].y - rings[0].r + 1, 1);
   end;
   DrawButton(x, onbutton);
   // los eslabones, primero en oscuro para que se vean sobre cualquier fondo
   for i := 1 to fit - 1 do
   begin
     glColor4f(0.08, 0.09, 0.10, 0.72);
-    Link(x, rings[i - 1].y + RADIUS, rings[i].y - RADIUS, 2.5);
+    Link(x, rings[i - 1].y + rings[i - 1].r, rings[i].y - rings[i].r, 2.5);
     glColor4f(0.75, 0.75, 0.75, 1);
-    Link(x, rings[i - 1].y + RADIUS - 1, rings[i].y - RADIUS + 1, 1);
+    Link(x, rings[i - 1].y + rings[i - 1].r - 1, rings[i].y - rings[i].r + 1, 1);
   end;
   for i := 0 to fit - 1 do
     with Groups[rings[i].id - 1] do
     begin
       y := rings[i].y;
-      r := RADIUS;
+      r := rings[i].r;
       if rings[i].id = hovered then
-        r := RADIUS + 2;
+        r := r + 2;
       glColor4f(0.08, 0.09, 0.10, 0.72);
       Disc(x, y, 0, r + 1.5);
       SetColor(color, 1);
-      Disc(x, y, r - THICK, r);
+      Disc(x, y, r - rings[i].thick, r);
       // por dentro: lleno si esta seleccionado entero; un punto, si lo esta en parte
       if picked = count then
-        Disc(x, y, 0, r - THICK - 1.5)
+        Disc(x, y, 0, r - rings[i].thick - rings[i].thick / 2)
       else if picked > 0 then
-        Disc(x, y, 0, 2.5);
+        Disc(x, y, 0, rings[i].r / 4);
     end;
   if scroll > 0 then
     Arrow(x, rings[0].y - RADIUS - 6, -1);

@@ -4,6 +4,9 @@
   se mira; si no, en su borde. Asi siguen a mano aunque el centro del objeto quede fuera
   de la pantalla. Varios objetos cuentan como la caja que los contiene a todos.
 
+  De un arbol o un poste cuenta solo el tronco (su colision, a lo alto de todo el modelo): la
+  caja con la copa es casi toda aire, y los ejes quedarian lejos de el. La regla usa lo mismo.
+
   Solo cambia donde se dibujan y se agarran: mover y girar se hace como siempre, desde
   la posicion de lo seleccionado.
 
@@ -34,13 +37,16 @@ type
     time: QWord;
     known: array of record              // cajas ya medidas, una por modelo
       id: integer;
-      box: TSnapBox;
+      box, whole: TSnapBox;             // whole: con la copa
+      trunk: boolean;
     end;
-    function ModelBox(const item: TMapItem; out box: TSnapBox): boolean;
+    function ModelBox(const item: TMapItem; out box: TSnapBox; whole: boolean = False): boolean;
   public
     Follow: boolean;                    // casilla Axis follows view
     // La caja que los contiene: su centro y sus tres medios lados. False si no se sabe.
-    function BoxOf(const objects: array of TMapItem; out center: TVec; out half: TAxes): boolean;
+    // whole: los arboles, con su copa.
+    function BoxOf(const objects: array of TMapItem; out center: TVec; out half: TAxes; whole: boolean = False): boolean;
+    function IsTrunk(id: integer): boolean;   // si de el solo cuenta el tronco; tras BoxOf
     procedure Update(const cam: TCamera; const objects: array of TMapItem; const pos: TVector3f);
     procedure Hold(const cam: TCamera);
     function At(const pos: TVector3f): TVector3f;
@@ -53,7 +59,7 @@ function NearestToView(const cam: TCamera; const center: TVec; const half: TAxes
 implementation
 
 uses
-  SysUtils, Math, u_Objects, u_edit;
+  SysUtils, Math, u_Objects, u_edit, u_hitbox, u_rawpos;
 
 const
   SLIDE_TIME = 0.1;    // segundos en recorrer ~63% de lo que falta tras Hold
@@ -192,8 +198,43 @@ begin
     end;
 end;
 
+// Si es un arbol o algo parecido: la colision es alta y mucho mas estrecha que el modelo, a lo
+// ancho y a lo largo. Entonces estrecha la caja hasta ella.
+function CutToTrunk(id: integer; var box: TSnapBox): boolean;
+const
+  NARROW   = 0.4;    // del ancho del modelo, como mucho
+  TALL     = 1.5;    // veces mas alta que ancha
+  LEAST    = 1;      // un modelo mas estrecho que esto ya vale
+var
+  lo, hi: TVector3f;
+  k: integer;
+begin
+  Result := False;
+  if IsVehicleId(id) or (Min(box.hi[0] - box.lo[0], box.hi[1] - box.lo[1]) < LEAST) or (CollisionBox(id, lo, hi) = False) then
+    exit;
+  for k := 0 to 1 do
+    if (hi[k] - lo[k] > NARROW * (box.hi[k] - box.lo[k])) or (hi[2] - lo[2] < TALL * (hi[k] - lo[k])) then
+      exit;
+  for k := 0 to 1 do
+  begin
+    box.lo[k] := lo[k];
+    box.hi[k] := hi[k];
+  end;
+  Result := True;
+end;
+
+function TAxisSpot.IsTrunk(id: integer): boolean;
+var
+  i: integer;
+begin
+  Result := False;
+  for i := 0 to High(known) do
+    if known[i].id = id then
+      exit(known[i].trunk);
+end;
+
 // Caja del modelo sin girar, respecto a la posicion del objeto.
-function TAxisSpot.ModelBox(const item: TMapItem; out box: TSnapBox): boolean;
+function TAxisSpot.ModelBox(const item: TMapItem; out box: TSnapBox; whole: boolean = False): boolean;
 const
   PERSON: TSnapBox = (lo: (-0.35, -0.25, -1); hi: (0.35, 0.25, 0.85));
 var
@@ -210,18 +251,24 @@ begin
     if known[i].id = id then
     begin
       box := known[i].box;
+      if whole then
+        box := known[i].whole;
       exit;
     end;
   Result := Snapper.ModelBox(item.ipl, item.item, box);
   if Result = False then
     exit;   // el modelo aun no esta cargado
   SetLength(known, Length(known) + 1);
-  known[High(known)].id  := id;
-  known[High(known)].box := box;
+  known[High(known)].id    := id;
+  known[High(known)].whole := box;
+  known[High(known)].box   := box;
+  known[High(known)].trunk := CutToTrunk(id, known[High(known)].box);
+  if whole = False then
+    box := known[High(known)].box;
 end;
 
 // Con un objeto, su caja, girada como el; con varios, la recta que los contiene.
-function TAxisSpot.BoxOf(const objects: array of TMapItem; out center: TVec; out half: TAxes): boolean;
+function TAxisSpot.BoxOf(const objects: array of TMapItem; out center: TVec; out half: TAxes; whole: boolean = False): boolean;
 var
   i, j, k: integer;
   box: TSnapBox;
@@ -232,7 +279,7 @@ begin
   Result := False;
   for i := 0 to High(objects) do
   begin
-    if ModelBox(objects[i], box) = False then
+    if ModelBox(objects[i], box, whole) = False then
       continue;
     axes := InstAxes(city.IPL[objects[i].ipl].InstObjects[objects[i].item]);
     for k := 0 to 2 do

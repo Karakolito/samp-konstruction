@@ -26,7 +26,7 @@ type
     FAll: boolean;           // se ve
     FList: TPaintBox;
     FColorsOn: TLabel;
-    FRows: array of integer; // sus grupos
+    FRows: array of integer; // sus grupos, como en GroupTree
     FFirst, FHover: integer; // la primera fila visible; la senalada, o -1
     FBar: boolean;           // se arrastra su barra
     FUngrouped: qword;       // cuando se pulso "Ungroup"
@@ -222,13 +222,15 @@ begin
   // se empieza por el que este seleccionado
   h     := 0;
   first := 0;
-  for i := High(Groups) downto 0 do
-    if Groups[i].count > 0 then
+  for i := High(GroupTree) downto 0 do
+    with GroupTree[i] do
     begin
       Inc(h);
-      if (first = 0) or (Groups[i].picked > 0) or (Groups[first - 1].picked = 0) then
-        first := i + 1;
+      if (first = 0) or (Groups[id - 1].picked > 0) or (Groups[first - 1].picked = 0) then
+        first := id;
     end;
+  if GroupAction(i) = gaUngroup then   // si lo es justo uno, ese
+    first := i;
   view   := GtaEditor.GlPanel;
   h      := PANEL_HEIGHT + LIST_GAP + Max(MIN_ROWS, h) * ROW;
   TopGap := Max(TOP, Min((view.Height - h) div 2, view.Height - LOW_ROOM - h));
@@ -285,18 +287,16 @@ var
   i, n, h, next: integer;
   drawn: string;
 begin
-  n    := 0;
   next := 0;     // el que ocupa el sitio de FId si ya no esta
-  SetLength(FRows, Length(Groups));
-  for i := 0 to High(Groups) do
-    if Groups[i].count > 0 then
-    begin
-      FRows[n] := i + 1;
-      Inc(n);
-      if (next = 0) or (next < FId) then
-        next := i + 1;
-    end;
+  for i := 0 to High(FRows) do
+    if FRows[i] = FId then
+      next := i;
+  n := Length(GroupTree);
   SetLength(FRows, n);
+  for i := 0 to n - 1 do
+    FRows[i] := GroupTree[i].id;
+  if n > 0 then
+    next := FRows[Min(next, n - 1)];
 
   h := GtaEditor.GlPanel.Height - TopGap - LOW_ROOM - PANEL_HEIGHT - LIST_GAP;
   h := EnsureRange(n, MIN_ROWS, Max(MIN_ROWS, h div ROW)) * ROW;
@@ -309,7 +309,7 @@ begin
 
   if FBody.Visible <> (n > 0) then
     FBody.Visible := n > 0;
-  if (LiveGroup(FId) = False) and (next > 0) then
+  if (LiveGroup(FId) = False) and (n > 0) then
   begin
     Load(next);
     ShowRow(next);
@@ -325,7 +325,7 @@ begin
   drawn := Format('%d %d %d', [FId, FFirst, FHover]);
   for i := 0 to n - 1 do
     with Groups[FRows[i] - 1] do
-      drawn := drawn + Format('|%d %d %d %d %s', [FRows[i], color, count, picked, name]);
+      drawn := drawn + Format('|%d %d %d %d %d %s', [FRows[i], GroupTree[i].depth, color, count, picked, name]);
   if drawn = FDrawn then
     exit;
   FDrawn := drawn;
@@ -334,6 +334,7 @@ end;
 
 procedure Twnd_group.ListPaint(Sender: TObject);
 const
+  INDENT = 14;     // cada subgrupo, respecto al suyo
   K    = 4;        // los aros se dibujan mas grandes y se reducen, para suavizarlos
   SIDE = 18;
 
@@ -386,7 +387,7 @@ const
   end;
 
 var
-  i, y, right, number: integer;
+  i, y, left_, right, number: integer;
   back: TColor;
 begin
   with FList.Canvas do
@@ -421,12 +422,13 @@ begin
       FillRect(0, y, right, y + ROW - 1);
       with Groups[FRows[i] - 1] do
       begin
-        Ring(4, y + 2, RGBToColor(byte(color shr 16), byte(color shr 8), byte(color)), back, Groups[FRows[i] - 1]);
+        left_ := 4 + Min(GroupTree[i].depth, 6) * INDENT;
+        Ring(left_, y + 2, RGBToColor(byte(color shr 16), byte(color shr 8), byte(color)), back, Groups[FRows[i] - 1]);
         Font.Color := OVERLAY_DIM;
         number := TextWidth(IntToStr(count));
         Text(IntToStr(count), 30, y - 1, right - 8, DT_RIGHT);
         Font.Color := OVERLAY_TEXT;
-        Text(name, 30, y - 1, right - 18 - number, DT_END_ELLIPSIS);
+        Text(name, left_ + 26, y - 1, right - 18 - number, DT_END_ELLIPSIS);
       end;
     end;
   end;
@@ -605,7 +607,7 @@ begin
   end;
   with city.IPL[High(city.IPL)] do
     for i := 0 to High(InstObjects) do
-      if (InstObjects[i].group = id) and InstObjects[i].added and (InstObjects[i].deleted = False) then
+      if InGroup(InstObjects[i], id) and InstObjects[i].added and (InstObjects[i].deleted = False) then
         for k := 0 to 2 do
         begin
           low_[k]  := Math.Min(low_[k], InstObjects[i].Location[k]);

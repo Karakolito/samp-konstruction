@@ -295,15 +295,15 @@ var
   i: integer;
   view: TWinControl;
 begin
-  if (wnd_materials.Visible = False) or (wnd_materials.Count = 0) or (city.IPL[selipl].InstObjects[selitem].added = False) then
+  inst := wnd_materials.Subject;
+  if (wnd_materials.Visible = False) or (wnd_materials.Count = 0) or (inst = nil) or (inst.added = False) then
   begin
     if Visible then
       HidePanel;
     exit;
   end;
 
-  inst := city.IPL[selipl].InstObjects[selitem];
-  now_ := Format('%d %d %d ', [selipl, selitem, wnd_materials.Index]);
+  now_ := Format('%p %d ', [pointer(inst), wnd_materials.Index]);
   if Pos(now_, FShown) <> 1 then
   begin
     wnd_materials.EndLive;   // otro objeto u otro index: otro paso de deshacer

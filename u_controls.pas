@@ -134,6 +134,7 @@ begin
   s := Start('Move the selection');
   s.AddKey('Drag an axis', 'Shift snaps, Ctrl is slow');
   AddBinds(s, hkTurnLeft, hkLower);
+  AddBinds(s, hkRuler, hkPivot);
   Finish(s);
 
   s := Start('Dragging without the axes');

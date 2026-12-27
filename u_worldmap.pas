@@ -5,7 +5,8 @@
   sitio hay grupos a distinta altura, como un interior en el cielo, otro clic en
   la marca lleva al siguiente.
 
-  GameMap es la imagen del mapa, que tambien usa "New Map". }
+  GameMap es la imagen del mapa, que tambien usa "New Map". opt_worldmap dice cual: el
+  del juego o el realista (u_realmap). }
 unit u_worldmap;
 
 {$mode delphi}
@@ -20,6 +21,8 @@ const
   WORLD = 6000;     // lado del mapa del juego, con el centro en 0, 0
 
 type
+  TWorldMapStyle = (wmOriginal, wmRealistic);
+
   // Objetos creados que estan juntos.
   TPlace = record
     first: TVector3f;       // el primero: los demas estan cerca de el
@@ -34,6 +37,7 @@ type
     FBox: TPaintBox;
     FPlace: TLabel;
     FMap: TBitmap;          // el mapa, a la medida de FBox
+    FStyle: TWorldMapStyle; // el de FMap
     FTimer: TTimer;         // sigue a la camara mientras se ve
     FPlaces: array of TPlace;   // de mas a menos objetos
     FHover, FLast: integer;     // marca senalada y la marca donde esta la camara, o -1
@@ -55,14 +59,19 @@ type
 
 var
   wnd_worldmap: Twnd_worldmap;
+  opt_worldmap: TWorldMapStyle = wmOriginal;
 
-// El mapa del juego a ese tamano. Quien lo pide lo libera.
-function GameMap(size: integer): TBitmap;
+const
+  STYLE_TEXT: array[TWorldMapStyle] of string = ('Original', 'Realistic');
+
+// El mapa elegido, a ese tamano. Quien lo pide lo libera. El realista puede tener que dibujarse:
+// el progreso sale sobre view.
+function GameMap(size: integer; view: TWinControl): TBitmap;
 
 implementation
 
 uses
-  rwtxd, u_texviewer, u_objfinder, u_edit;
+  rwtxd, u_texviewer, u_objfinder, u_realmap, u_gllabel, u_edit;
 
 const
   TILES    = 12;       // radar00..radar143: 12 x 12 trozos
@@ -132,14 +141,30 @@ begin
   end;
 end;
 
-function GameMap(size: integer): TBitmap;
+function GameMap(size: integer; view: TWinControl): TBitmap;
+var
+  source: TBitmap;
 begin
-  if whole = nil then
-    LoadWhole;
+  source := nil;
+  if opt_worldmap = wmRealistic then
+  begin
+    source := RealMap(view);
+    if source = nil then
+    begin
+      opt_worldmap := wmOriginal;
+      ShowToast('The graphics driver cannot draw the realistic map');
+    end;
+  end;
+  if source = nil then
+  begin
+    if whole = nil then
+      LoadWhole;
+    source := whole;
+  end;
   Result := TBitmap.Create;
   Result.SetSize(size, size);
   SetStretchBltMode(Result.Canvas.Handle, HALFTONE);
-  StretchBlt(Result.Canvas.Handle, 0, 0, size, size, whole.Canvas.Handle, 0, 0, whole.Width, whole.Height, SRCCOPY);
+  StretchBlt(Result.Canvas.Handle, 0, 0, size, size, source.Canvas.Handle, 0, 0, source.Width, source.Height, SRCCOPY);
 end;
 
 { Twnd_worldmap }
@@ -183,10 +208,11 @@ begin
   view := GtaEditor.GlPanel;
   size := Min(view.Width, view.Height - FOOT - 24) - FRAME;
   size := EnsureRange(size, 200, MAX_SIZE);
-  if (FMap = nil) or (FMap.Width <> size) then
+  if (FMap = nil) or (FMap.Width <> size) or (FStyle <> opt_worldmap) then
   begin
     FreeAndNil(FMap);
-    FMap := GameMap(size);
+    FMap   := GameMap(size, view);
+    FStyle := opt_worldmap;
   end;
   FBox.SetBounds(8, 32, size, size);
   FPlace.SetBounds(10, 32 + size + 7, size - 4, 16);

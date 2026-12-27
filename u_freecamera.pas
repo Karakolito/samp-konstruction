@@ -11,6 +11,8 @@
   y en la rueda del raton:
     FreeCamera.Glide(unidades);
 
+  CameraSettings son los ajustes del panel "Camera", que guarda saveeditorinfo.
+
   Si otra parte del programa cambia Camera (marcadores, ir a un objeto...), se
   continua desde la posicion nueva. }
 unit u_freecamera;
@@ -21,11 +23,10 @@ uses
   Math, CameraClass;
 
 const
-  // Unidades del juego por segundo.
-  cam_speed_start = 40;    // al empezar a moverse
-  cam_speed_max   = 500;   // manteniendo la tecla
-  cam_speed_ramp  = 3.0;   // segundos para llegar de una a otra
-  cam_speed_walk  = 25;    // constante, sin mirar con el raton
+  // Con el boton derecho se arranca a cam_speed_start, en unidades del juego por segundo, y se
+  // llega a csFast en cam_speed_ramp segundos, menos cuanto mayor es csAccel.
+  cam_speed_start = 40;
+  cam_speed_ramp  = 3.0;
   cam_turbo       = 4;     // multiplicador con Control
 
   // Suavizado: segundos en recorrer ~63% del cambio. Menos es mas directo.
@@ -36,6 +37,19 @@ const
   cam_look_speed = 1 / 500;     // radianes por pixel
   cam_max_pitch  = 85 * Pi / 180;
   cam_max_step   = 0.1;         // tras un paron no se avanza mas que esto
+
+type
+  // Velocidad constante sin el boton derecho y la mayor con el, en unidades por segundo;
+  // aceleracion y sensibilidad del raton, en %.
+  TCameraSetting = (csSlow, csFast, csAccel, csLook);
+
+const
+  CAMERA_DEFAULT: array[TCameraSetting] of integer = (25, 500, 100, 100);
+  CAMERA_MIN: array[TCameraSetting] of integer     = (1, 10, 10, 10);
+  CAMERA_MAX: array[TCameraSetting] of integer     = (500, 5000, 1000, 1000);
+
+var
+  CameraSettings: array[TCameraSetting] of integer = (25, 500, 100, 100);
 
 type
   TFreeCamera = object
@@ -79,9 +93,12 @@ begin
 end;
 
 procedure TFreeCamera.Look(dx, dy: integer);
+var
+  speed: double;
 begin
-  pendyaw   := pendyaw - dx * cam_look_speed;
-  pendpitch := pendpitch - dy * cam_look_speed;
+  speed     := cam_look_speed * CameraSettings[csLook] / 100;
+  pendyaw   := pendyaw - dx * speed;
+  pendpitch := pendpitch - dy * speed;
 end;
 
 procedure TFreeCamera.Glide(units: double);
@@ -98,7 +115,7 @@ end;
 procedure TFreeCamera.Update(var cam: TCamera; dt: double; forward, side: integer; turbo: boolean; walk: boolean = False);
 var
   i: integer;
-  k, step, speed, len: double;
+  k, step, speed, len, start, ramp: double;
   dir, want: array[0..2] of double;
 begin
   dt := EnsureRange(dt, 0, cam_max_step);
@@ -137,11 +154,13 @@ begin
   want[1] := dir[1] * forward - Cos(yaw) * side;
   want[2] := dir[2] * forward;
   len := Sqrt(Sqr(want[0]) + Sqr(want[1]) + Sqr(want[2]));
-  speed := cam_speed_start * Power(cam_speed_max / cam_speed_start, Min(held / cam_speed_ramp, 1));
+  start := Min(cam_speed_start, CameraSettings[csFast]);
+  ramp  := cam_speed_ramp * 100 / CameraSettings[csAccel];
+  speed := start * Power(CameraSettings[csFast] / start, Min(held / ramp, 1));
   if turbo then
     speed := speed * cam_turbo;
   if walk then
-    speed := cam_speed_walk;
+    speed := CameraSettings[csSlow];
   if len > 0.001 then
     speed := speed / len;
 

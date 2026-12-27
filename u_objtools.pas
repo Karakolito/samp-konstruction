@@ -16,7 +16,7 @@ uses
 
 const
   OBJTOOLS_WIDTH  = 314;
-  OBJTOOLS_HEIGHT = 244;
+  OBJTOOLS_HEIGHT = 271;
 
 type
   Twnd_objtools = class(TOverlayPanel)
@@ -26,9 +26,11 @@ type
     FNote, FProps: TLabel;
     FGroup: TLabel;                // su texto dice lo que haria: ver GroupAction
     FPrefab: TLabel;               // crea o separa uno; solo cuando se puede
+    FGroups: TLabel;               // abre u_ingroups
     FTurns: array[0..2] of TOverlayButton;   // uno por eje: X, Y, Z
-    FBring: TOverlayButton;
-    FHasNote, FIsStatic: boolean;  // como estan marcados esos dos botones
+    FBring, FHide, FPivot: TOverlayButton;
+    FSave: TLabel;                 // en el "Saved" del Object Finder
+    FHasNote, FIsStatic, FIsSaved, FIsPivot: boolean;  // como estan marcados esos botones
     procedure Put(control: TControl; x, y, w, h: integer);
     // column: 0 la fila entera, 1 la mitad izquierda, 2 la derecha.
     function AddOption(const text: string; row, column: integer; click: TNotifyEvent): TLabel;
@@ -40,8 +42,12 @@ type
     procedure NameKeys;
     procedure ResetClick(Sender: TObject);
     procedure BringClick(Sender: TObject);
+    procedure HideClick(Sender: TObject);
     procedure GroupClick(Sender: TObject);
+    procedure GroupsClick(Sender: TObject);
     procedure PrefabClick(Sender: TObject);
+    procedure PivotClick(Sender: TObject);
+    procedure SaveClick(Sender: TObject);
     procedure ShowGroup;
   public
     constructor Create(AOwner: TComponent); override;
@@ -54,7 +60,7 @@ var
 implementation
 
 uses
-  u_edit, u_Objects, u_objprops, u_rawpos, u_gllabel, u_groups, u_prefabs;
+  u_edit, u_Objects, u_objprops, u_rawpos, u_gllabel, u_groups, u_prefabs, u_objfinder, u_pivot, u_ingroups;
 
 const
   PANEL_WIDTH  = OBJTOOLS_WIDTH;
@@ -65,6 +71,8 @@ const
   OPTION_ROW   = 27;
   TURN_ROW     = 2;    // la fila de los giros, mas alta: el eje y debajo sus teclas
   TURN_HEIGHT  = 37;
+  PIVOT_TEXT   = 'Set as pivot';
+  SAVE_TEXT    = 'Add to Saved'#$20#$E2#$99#$A5;
 
   // las teclas de cada boton: el giro de 90 y el de -90
   TURNS: array[0..2, 0..1] of THotkey = (
@@ -73,6 +81,8 @@ const
 constructor Twnd_objtools.Create(AOwner: TComponent);
 const
   THIRD = (PANEL_WIDTH - 16 - 8) div 3;
+  GROUPS_WIDTH = 64;
+  HALF_GROUP   = (PANEL_WIDTH - 16 - GROUPS_WIDTH - 8) div 2;
 var
   i: integer;
 begin
@@ -92,7 +102,9 @@ begin
   Put(GtaEditor.rotationtext, 0, TEXTS_TOP + TEXT_HEIGHT + 2, PANEL_WIDTH - 22 - OVERLAY_ICON, TEXT_HEIGHT);
   Put(GtaEditor.axisicon, PANEL_WIDTH - 16 - OVERLAY_ICON, TEXTS_TOP + 5, OVERLAY_ICON, OVERLAY_ICON);
 
-  AddOption('Swap for another object', 0, 0, SwapClick);
+  AddOption('Swap for another object', 0, 1, SwapClick);
+  FHide := AddOption('Hide', 0, 2, HideClick) as TOverlayButton;
+  FHide.ShowHint := True;
   FNote  := AddOption('Add note', 1, 1, NoteClick);
   FProps := AddOption('Properties', 1, 2, PropsClick);
   for i := 0 to 2 do
@@ -110,6 +122,18 @@ begin
   FGroup := AddOption('Group', 4, 0, GroupClick);
   FPrefab := AddOption('Create prefab', 4, 2, PrefabClick);
   FPrefab.Visible := False;
+  FGroups := AddOption('Groups...', 4, 0, GroupsClick);
+  FGroups.SetBounds(FGroups.Width - GROUPS_WIDTH, FGroups.Top, GROUPS_WIDTH, FGroups.Height);
+  FGroups.Hint     := 'All the groups this is in. An object can be in several';
+  FGroups.ShowHint := True;
+  FGroup.Width     := FGroups.Left - 4;
+  FPrefab.SetBounds(FGroups.Left - 4 - HALF_GROUP, FPrefab.Top, HALF_GROUP, FPrefab.Height);
+  FPivot := AddOption(PIVOT_TEXT, 5, 1, PivotClick) as TOverlayButton;
+  FPivot.Hint     := 'The axes follow the sides of this object: for maps built at an angle';
+  FPivot.ShowHint := True;
+  FSave := AddOption(SAVE_TEXT, 5, 2, SaveClick);
+  FSave.Hint     := 'To find it again in "Saved", in the Object Finder';
+  FSave.ShowHint := True;
 end;
 
 procedure Twnd_objtools.Put(control: TControl; x, y, w, h: integer);
@@ -199,6 +223,24 @@ begin
       FIsStatic := isstatic;
       MarkButton(FProps, FIsStatic);
     end;
+    if FIsSaved <> IsSavedObject(id) then
+    begin
+      FIsSaved := not FIsSaved;
+      MarkButton(FSave, FIsSaved);
+      if FIsSaved then
+        FSave.Caption := 'Remove from Saved'
+      else
+        FSave.Caption := SAVE_TEXT;
+    end;
+  end;
+  if FIsPivot <> Pivot.IsPivot(selipl, selitem) then
+  begin
+    FIsPivot := not FIsPivot;
+    MarkButton(FPivot, FIsPivot);
+    if FIsPivot then
+      FPivot.Caption := 'Remove pivot'
+    else
+      FPivot.Caption := PIVOT_TEXT;
   end;
   ShowGroup;
   NameKeys;
@@ -241,6 +283,9 @@ begin
   end;
   FBring.Keys := HotkeyText(hkBring);
   FBring.Hint := HotkeyText(hkBring);
+  FPivot.Keys := HotkeyText(hkPivot);
+  FHide.Keys  := HotkeyText(hkHide);
+  FHide.Hint  := 'To work on what is behind. It is still saved and exported';
 end;
 
 // Al pulsar y no al soltar: asi dos clics seguidos son dos giros, tambien con el derecho.
@@ -258,7 +303,16 @@ var
   text, second: string;
   color: TColor;
   action: TGroupAction;
-  row: TRect;
+
+  // El texto entero o, si no cabe, el corto.
+  function Fitting(const full, short: string): string;
+  begin
+    Result := full;
+    FGroup.Canvas.Font := FGroup.Font;
+    if FGroup.Canvas.TextWidth(full) > FGroup.Width - 8 then
+      Result := short;
+  end;
+
 begin
   color  := OVERLAY_TEXT;
   action := GroupAction(id);
@@ -267,30 +321,29 @@ begin
     second := 'Unpack prefab'
   else if action = gaUngroup then
     second := 'Create prefab';
+  if FPrefab.Visible <> (second <> '') then
+  begin
+    FPrefab.Visible := second <> '';
+    if FPrefab.Visible then
+      FGroup.Width := FPrefab.Left - 4
+    else
+      FGroup.Width := FGroups.Left - 4;
+  end;
   case action of
-    gaGroup:   text := 'Group these objects';
-    gaUngroup: text := 'Ungroup ' + Groups[id - 1].name;
-    gaRemove:  text := 'Remove from ' + Groups[id - 1].name;
-    gaAdd:     text := 'Add to ' + Groups[id - 1].name;
+    gaGroup:
+    begin
+      text := 'Group these objects';
+      if id > 0 then
+        text := Fitting('New subgroup in ' + Groups[id - 1].name, 'New subgroup');
+    end;
+    gaUngroup: text := Fitting('Ungroup ' + Groups[id - 1].name, 'Ungroup');
+    gaRemove:  text := Fitting('Remove from ' + Groups[id - 1].name, 'Remove from group');
+    gaAdd:     text := Fitting('Add to ' + Groups[id - 1].name, 'Add to group');
     else
     begin
       text  := 'Group';
       color := OVERLAY_DIM;   // hacen falta varios objetos
     end;
-  end;
-  if second <> '' then     // comparten la fila: no cabe el nombre
-    case action of
-      gaUngroup: text := 'Ungroup';
-      gaRemove:  text := 'Remove from group';
-    end;
-  if FPrefab.Visible <> (second <> '') then
-  begin
-    FPrefab.Visible := second <> '';
-    row := FPrefab.BoundsRect;
-    if FPrefab.Visible then
-      FGroup.Width := row.Right - row.Left
-    else
-      FGroup.Width := row.Right;
   end;
   if (second <> '') and (FPrefab.Caption <> second) then
     FPrefab.Caption := second;
@@ -305,6 +358,13 @@ begin
   GroupSelection;
 end;
 
+procedure Twnd_objtools.GroupsClick(Sender: TObject);
+begin
+  if wnd_ingroups = nil then
+    wnd_ingroups := Twnd_ingroups.Create(GtaEditor);
+  wnd_ingroups.Toggle;
+end;
+
 procedure Twnd_objtools.PrefabClick(Sender: TObject);
 begin
   if PrefabSelected > 0 then
@@ -315,6 +375,36 @@ begin
   if wnd_newprefab = nil then
     wnd_newprefab := Twnd_newprefab.Create(GtaEditor);
   wnd_newprefab.Open;
+end;
+
+// Con varios seleccionados, todos hacen lo que diga el boton, que sigue al activo.
+procedure Twnd_objtools.SaveClick(Sender: TObject);
+var
+  ids: array of integer;
+  i, gap: integer;
+  line: string;
+begin
+  if PrefabPicked then
+  begin
+    ShowToast('It is already saved, in "Prefabs"');
+    exit;
+  end;
+  ids := nil;
+  for i := 0 to GtaEditor.lb_selection.Items.Count - 1 do
+  begin
+    line := GtaEditor.lb_selection.Items[i];     // "archivo objeto"
+    gap  := Pos(' ', line);
+    with city.IPL[StrToInt(Copy(line, 1, gap - 1))].InstObjects[StrToInt(Copy(line, gap + 1, MaxInt))] do
+      if id <> SKIN_ID then
+      begin
+        SetLength(ids, Length(ids) + 1);
+        ids[High(ids)] := id;
+      end;
+  end;
+  if ids = nil then
+    ShowToast('A raw position cannot be saved')
+  else
+    SaveObjects(ids, not FIsSaved);
 end;
 
 procedure Twnd_objtools.SwapClick(Sender: TObject);
@@ -347,9 +437,19 @@ begin
   wnd_objprops.Toggle;
 end;
 
+procedure Twnd_objtools.PivotClick(Sender: TObject);
+begin
+  GtaEditor.switchpivot(Pivot.IsPivot(selipl, selitem));
+end;
+
 procedure Twnd_objtools.BringClick(Sender: TObject);
 begin
   GtaEditor.bringselection;
+end;
+
+procedure Twnd_objtools.HideClick(Sender: TObject);
+begin
+  GtaEditor.hideselection;
 end;
 
 procedure Twnd_objtools.ResetClick(Sender: TObject);

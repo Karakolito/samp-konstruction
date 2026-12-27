@@ -2,7 +2,7 @@
 
   Flechas: mover en un eje; la entera sale siempre hacia el lado de la camara y al otro
   lado queda solo la punta, que hace lo mismo. Cuadrados: mover en un plano. Anillos: girar sobre un
-  eje del mundo. Anillo blanco: girar segun se mira. X rojo, Y verde, Z azul.
+  eje del mundo, o del pivote. Anillo blanco: girar segun se mira. X rojo, Y verde, Z azul.
 
   Uso:
     Gizmo.Place(Camera, posicion, punto, ancho, alto);   // en cada imagen
@@ -12,6 +12,9 @@
       Gizmo.Drag(x, y, snap, slow, posicion, rux, ruy, ruz);    // en cada imagen, hasta EndDrag
 
   Los ejes se ven en punto, que elige u_axisspot; los giros son sobre posicion.
+
+  UsePivot, antes de Place, cambia los ejes del mundo por otros y, si se quiere, el centro de los
+  giros. Entonces X, Y y Z son esos ejes, tambien en Moves, y al arrastrar se lee lo recorrido.
 
   Con snap en True, Drag ajusta los giros a multiplos de SNAP_DEGREES; con slow,
   el objeto se mueve o gira SLOW_FACTOR veces lo que el raton. Al mover, Drag
@@ -42,11 +45,14 @@ type
     vw, vh: integer;
     origin: TVec;                // donde se ven los ejes
     pivot: TVec;                 // posicion de lo seleccionado
+    center: TVec;                // sobre donde gira: pivot, o el de UsePivot
+    centered, alone: boolean;    // de UsePivot
+    givencenter: TVec;
     size: double;                // radio de los anillos en unidades del juego
     usable: boolean;
     facing: TVec;                // 1 o -1: hacia donde sale cada flecha
     // arrastre
-    startpos, startpivot, axis, grab: TVec;
+    startpos, startpivot, startcenter, axis, grab: TVec;
     travel: TVec;                // movido desde que se agarro
     startrot: TAxes;
     handle: TVec;                // del centro de los ejes al punto agarrado
@@ -72,7 +78,13 @@ type
   public
     Hot: TGizmoHandle;
     Dragging: boolean;
-    ShowPivot: boolean;                   // marca con un punto la posicion de lo seleccionado
+    ShowPivot: boolean;                   // marca con un punto el centro de los giros
+    Frame: TAxes;                         // los ejes: los del mundo o los de UsePivot
+    Framed: boolean;                      // si son de UsePivot
+    // around: los giros son sobre place. single: se mueve un solo objeto, y sus giros se
+    // ajustan respecto a axes. Mientras se arrastra, los ejes no cambian.
+    procedure UsePivot(const axes: TAxes; const place: TVec; around, single: boolean);
+    procedure NoPivot;
     procedure Place(const cam: TCamera; const pos, spot: TVector3f; w, h: integer);
     function HitTest(x, y: integer): TGizmoHandle;
     procedure Draw;
@@ -86,7 +98,10 @@ type
     function TurnedPoint(const p: TVector3f): TVector3f;
     // y los angulos de un objeto que tenia srx, sry, srz
     procedure TurnedAngles(srx, sry, srz: single; var rux, ruy, ruz: single);
-    function Moves(k: integer): boolean;  // si lo que se arrastra mueve el eje k
+    // al girar sobre un eje del mapa: ese eje, y girar un poco mas de lo que pide el raton
+    function Turning(out around: TVec): boolean;
+    procedure TurnMore(angle: double; var rux, ruy, ruz: single);
+    function Moves(k: integer): boolean;  // si lo que se arrastra mueve el eje k, de Frame
     function PixelSize: double;           // unidades del juego por pixel
     // valor de lo que se arrastra y donde mostrarlo, en pixeles
     function Caption(const pos: TVector3f; rux, ruy, ruz: single): string;
@@ -270,6 +285,25 @@ begin
   Result := hypot(px - x1 - dx * t, py - y1 - dy * t);
 end;
 
+procedure TGizmo.UsePivot(const axes: TAxes; const place: TVec; around, single: boolean);
+begin
+  givencenter := place;
+  if Dragging then
+    exit;
+  Frame    := axes;
+  Framed   := True;
+  centered := around;
+  alone    := single;
+end;
+
+procedure TGizmo.NoPivot;
+begin
+  if Dragging then
+    exit;
+  Framed   := False;
+  centered := False;
+end;
+
 procedure TGizmo.Place(const cam: TCamera; const pos, spot: TVector3f; w, h: integer);
 const
   EDGE_ON = 0.05;   // casi de lado no cambia de sentido, para que no parpadee
@@ -285,7 +319,13 @@ begin
     up[k]     := cam.UpVector[k];
     origin[k] := spot[k];
     pivot[k]  := pos[k];
+    if (Framed = False) and (Dragging = False) then
+      Frame[k] := Unit3(k);
   end;
+  if centered then
+    center := givencenter
+  else
+    center := pivot;
   forw  := Normal(forw);
   side  := Normal(Cross(forw, up));
   up    := Cross(side, forw);
@@ -296,8 +336,8 @@ begin
   usable := (depth > 0.3) and (h > 0);
   look := Normal(AddMul(eye, origin, -1));
   for k := 0 to 2 do
-    if (facing[k] = 0) or ((Dragging = False) and (abs(look[k]) > EDGE_ON)) then
-      facing[k] := IfThen(look[k] < 0, -1, 1);
+    if (facing[k] = 0) or ((Dragging = False) and (abs(Dot(look, Frame[k])) > EDGE_ON)) then
+      facing[k] := IfThen(Dot(look, Frame[k]) < 0, -1, 1);
   if usable then
     size := RING_PIXELS * depth / focal
   else if Dragging = False then
@@ -370,8 +410,8 @@ begin
   look := Normal(AddMul(origin, eye, -1));
   case h of
     ghNone: Result := False;
-    ghMoveX..ghMoveZ: Result := abs(look[Ord(h) - Ord(ghMoveX)]) < 0.985;
-    ghPlaneX..ghPlaneZ: Result := abs(look[Ord(h) - Ord(ghPlaneX)]) > 0.15;
+    ghMoveX..ghMoveZ: Result := abs(Dot(look, Frame[Ord(h) - Ord(ghMoveX)])) < 0.985;
+    ghPlaneX..ghPlaneZ: Result := abs(Dot(look, Frame[Ord(h) - Ord(ghPlaneX)])) > 0.15;
   end;
 end;
 
@@ -380,7 +420,7 @@ begin
   if h = ghRotView then
     Result := Normal(AddMul(eye, origin, -1))
   else
-    Result := Unit3(Ord(h) - Ord(ghRotX));
+    Result := Frame[Ord(h) - Ord(ghRotX)];
 end;
 
 // Punto i del anillo. Devuelve False en la mitad de atras, que no se dibuja.
@@ -405,13 +445,13 @@ const
   a: array[0..3] of double = (PLANE_NEAR, PLANE_FAR, PLANE_FAR, PLANE_NEAR);
   b: array[0..3] of double = (PLANE_NEAR, PLANE_NEAR, PLANE_FAR, PLANE_FAR);
 begin
-  Result := AddMul(ArrowPoint((k + 1) mod 3, a[i]), Unit3((k + 2) mod 3), size * b[i] * facing[(k + 2) mod 3]);
+  Result := AddMul(ArrowPoint((k + 1) mod 3, a[i]), Frame[(k + 2) mod 3], size * b[i] * facing[(k + 2) mod 3]);
 end;
 
 // Punto de la flecha del eje k, a r del centro; negativo, hacia la punta del otro lado.
 function TGizmo.ArrowPoint(k: integer; r: double): TVec;
 begin
-  Result := AddMul(origin, Unit3(k), size * r * facing[k]);
+  Result := AddMul(origin, Frame[k], size * r * facing[k]);
 end;
 
 function TGizmo.HitTest(x, y: integer): TGizmoHandle;
@@ -520,19 +560,19 @@ var
     glVertex3f(p[0], p[1], p[2]);
   end;
 
-  // Circulo de cara a la camara en la posicion de lo seleccionado.
+  // Circulo de cara a la camara en el centro de los giros.
   procedure Dot_(pixels: double);
   var
     i: integer;
     r: double;
   begin
-    r := Dot(AddMul(pivot, eye, -1), forw);
+    r := Dot(AddMul(center, eye, -1), forw);
     if r <= 0.3 then
       exit;   // detras de la camara
     r := pixels * r / focal;
     glBegin(GL_TRIANGLE_FAN);
     for i := 0 to 24 do
-      Vertex(AddMul(AddMul(pivot, side, r * cos(i * Pi / 12)), up, r * sin(i * Pi / 12)));
+      Vertex(AddMul(AddMul(center, side, r * cos(i * Pi / 12)), up, r * sin(i * Pi / 12)));
     glEnd;
   end;
 
@@ -595,7 +635,7 @@ begin
     Vertex(origin);
     Vertex(ArrowPoint(k, ARROW_LENGTH));
     glEnd;
-    Basis(Unit3(k), u, v);
+    Basis(Frame[k], u, v);
     for way := 0 to 1 do
     begin
       base := ArrowPoint(k, IfThen(way = 0, 1, -1) * ARROW_LENGTH);
@@ -608,7 +648,7 @@ begin
     end;
   end;
 
-  if ShowPivot then
+  if ShowPivot or centered then
   begin
     glColor4f(0, 0, 0, 0.8);
     Dot_(PIVOT_PIXELS + 2);
@@ -623,7 +663,7 @@ function TGizmo.BeginDrag(x, y: integer; rux, ruy, ruz: single): boolean;
 var
   t, x1, y1, x2, y2, best, d: double;
   u, v, p, r: TVec;
-  i: integer;
+  i, k: integer;
 begin
   Result := False;
   Hot := HitTest(x, y);
@@ -632,6 +672,7 @@ begin
 
   startpos   := origin;
   startpivot := pivot;
+  startcenter := center;
   lastx    := x;
   lasty    := y;
   travel   := Vec(0, 0, 0);
@@ -665,18 +706,35 @@ begin
     follows := 0
   else
     follows := Sign(follows);
+  if Framed then
+  begin
+    // El angulo que cuenta es el que lleva respecto al pivote; si no comparten ese eje, o son
+    // varios objetos, lo que se gire.
+    follows := 0;
+    if alone and (Hot in [ghRotX..ghRotZ]) then
+    begin
+      k := Ord(Hot) - Ord(ghRotX);
+      for i := 0 to 2 do
+        if abs(Dot(startrot[i], Frame[k])) > 0.99999 then
+        begin
+          follows    := 1;
+          p          := startrot[(i + 1) mod 3];
+          startangle := ArcTan2(Dot(p, Frame[(k + 2) mod 3]), Dot(p, Frame[(k + 1) mod 3])) * 180 / Pi;
+        end;
+    end;
+  end;
 
   case Hot of
     ghMoveX..ghMoveZ:
     begin
-      axis := Unit3(Ord(Hot) - Ord(ghMoveX));
+      axis := Frame[Ord(Hot) - Ord(ghMoveX)];
       if OnAxis(x, y, axis, t) = False then
         exit;
       grab := AddMul(origin, axis, t);
     end;
     ghPlaneX..ghPlaneZ:
     begin
-      axis := Unit3(Ord(Hot) - Ord(ghPlaneX));
+      axis := Frame[Ord(Hot) - Ord(ghPlaneX)];
       if OnPlane(x, y, axis, grab) = False then
         exit;
     end;
@@ -807,7 +865,7 @@ begin
 
     // solo cambian las coordenadas del tirador: las demas quedan exactas
     for k := 0 to 2 do
-      if Moves(k) then
+      if Framed or Moves(k) then
       begin
         coord := p[k];
         if pos[k] <> coord then
@@ -870,10 +928,10 @@ begin
     want := AddMul(AddMul(target, side, push[1] - push[0]), up, push[2] - push[3]);
 
     // solo en las direcciones en que se mueve el objeto
-    along := want;
+    along := target;
     for i := 0 to 2 do
-      if Moves(i) = False then
-        along[i] := 0;
+      if Moves(i) then
+        along := AddMul(along, Frame[i], Dot(want, Frame[i]));
     len := sqrt(Dot(want, want));
     if len > 1e-6 then
       target := AddMul(target, along, SPEED * vh * PixelSize / Max(sqrt(Dot(along, along)) / len, 0.3));
@@ -900,15 +958,28 @@ var
   k: integer;
 begin
   for k := 0 to 2 do
-    v[k] := p[k] - startpivot[k];
+    v[k] := p[k] - startcenter[k];
   v := Rotate(v, axis, applied);
   for k := 0 to 2 do
-    Result[k] := startpivot[k] + v[k];
+    Result[k] := startcenter[k] + v[k];
 end;
 
 procedure TGizmo.TurnedAngles(srx, sry, srz: single; var rux, ruy, ruz: single);
 begin
   TurnAngles(srx, sry, srz, axis, applied, rux, ruy, ruz);
+end;
+
+function TGizmo.Turning(out around: TVec): boolean;
+begin
+  Result := Dragging and (Hot in [ghRotX..ghRotZ]);
+  if Result then
+    around := axis;
+end;
+
+procedure TGizmo.TurnMore(angle: double; var rux, ruy, ruz: single);
+begin
+  applied := applied + angle;
+  AnglesFrom(startrot, axis, applied, rux, ruy, ruz);
 end;
 
 function TGizmo.Moves(k: integer): boolean;
@@ -932,7 +1003,23 @@ const
   degree = #$C2#$B0;   // simbolo de grado en UTF-8
 var
   k, a, b, digits: integer;
+  t: double;
   angles: array[0..2] of single;
+
+  // Con pivote no hay una coordenada que leer: lo recorrido por ese eje.
+  function Moved(k: integer): string;
+  var
+    i: integer;
+    sum: double;
+  begin
+    if Framed = False then
+      exit(Format('%s  %.3f', [letters[k], pos[k]]));
+    sum := 0;
+    for i := 0 to 2 do
+      sum := sum + (pos[i] - startpivot[i]) * Frame[k][i];
+    Result := Format('%s  %s%.3f', [letters[k], Copy('+', 1, Ord(sum >= 0)), sum]);
+  end;
+
 begin
   digits := 1 + Ord(fine);
   angles[0] := rux;
@@ -942,18 +1029,30 @@ begin
     ghMoveX..ghMoveZ:
     begin
       k      := Ord(Hot) - Ord(ghMoveX);
-      Result := Format('%s  %.3f', [letters[k], pos[k]]);
+      Result := Moved(k);
     end;
     ghPlaneX..ghPlaneZ:
     begin
       k := Ord(Hot) - Ord(ghPlaneX);
       a := Ord(k = 0);          // los otros dos ejes, en orden
       b := 2 - Ord(k = 2);
-      Result := Format('%s  %.3f    %s  %.3f', [letters[a], pos[a], letters[b], pos[b]]);
+      Result := Moved(a) + '    ' + Moved(b);
     end;
     ghRotX..ghRotZ:
     begin
       k      := Ord(Hot) - Ord(ghRotX);
+      if Framed then
+      begin
+        t      := applied * 180 / Pi + 0.0;
+        Result := Format('%s  %s%.*f', [letters[k], Copy('+', 1, Ord(t >= 0)), digits, t]) + degree;
+        if follows <> 0 then
+        begin
+          t      := startangle + t;
+          t      := t - 360 * Round(t / 360);
+          Result := Result + Format('  (%.*f', [digits, t]) + degree + ' to the pivot)';
+        end;
+        exit;
+      end;
       Result := Format('%s  %.*f', [letters[k], digits, angles[k]]) + degree;
       if stepped and (follows = 0) then
         Result := Result + Format('  (%.0f', [applied * 180 / Pi + 0.0]) + degree + ')';

@@ -50,7 +50,7 @@ var
 implementation
 
 uses
-  u_edit, u_gllabel, u_Objects, u_prefabs;
+  u_edit, u_gllabel, u_Objects, u_prefabs, u_pivot, u_gizmo;
 
 const
   PANEL_WIDTH  = 330;
@@ -369,13 +369,14 @@ end;
 
 procedure Twnd_object.MoveClick(Sender: TObject);
 var
-  d: array[0..2] of single;
+  d: TVec;
   action: integer;
 begin
   FillChar(d, SizeOf(d), 0);
   action := TLabel(Sender).Tag;
   Apply(FMoveStep);
   d[Abs(action) - 1] := Sign(action) * nudgemp;
+  d := Pivot.ToMap(d);
   GtaEditor.nudgeselection(d[0], d[1], d[2], 0, 0, 0);
 end;
 
@@ -402,10 +403,13 @@ end;
 
 procedure Twnd_object.OffsetClick(Sender: TObject);
 var
-  v: array[0..2] of double;
+  v: TVec;
 begin
   if ReadNumbers(FOffset.Text, v) = 3 then
-    GtaEditor.nudgeselection(v[0], v[1], v[2], 0, 0, 0)
+  begin
+    v := Pivot.ToMap(v);
+    GtaEditor.nudgeselection(v[0], v[1], v[2], 0, 0, 0);
+  end
   else
     ShowToast('Write three numbers: X, Y, Z');
 end;

@@ -4,6 +4,7 @@
     opt_hitbox               de cuales se ve; se elige en Editor Options
     HitboxSeen(ipl, item)    al dibujar cada objeto de la escena
     DrawHitboxes(...)        despues de ellos, con las matrices de la escena puestas
+    CollisionBox(id, lo, hi) lo que ocupa la de un modelo, sin girar; la usa u_axisspot
 
   Lee cada colision de su archivo .col la primera vez que hace falta, aunque el mapa se
   haya cargado sin "Load collision models"; los vehiculos la llevan en su .dff. }
@@ -12,6 +13,9 @@ unit u_hitbox;
 {$mode delphi}
 
 interface
+
+uses
+  VectorTypes;
 
 type
   THitboxMode = (hbOff, hbSelected, hbHover, hbAlways);   // hbHover: y el seleccionado
@@ -22,11 +26,13 @@ var
 procedure HitboxSeen(ipl, item: integer);
 // hoveripl, hoveritem: el objeto bajo el raton; hoveripl = -1 si no hay.
 procedure DrawHitboxes(hoveripl, hoveritem, vieww, viewh: integer);
+// Lee el archivo cada vez. False si no tiene; los vehiculos tampoco: la llevan en el modelo.
+function CollisionBox(id: integer; out lo, hi: TVector3f): boolean;
 
 implementation
 
 uses
-  Windows, Classes, SysUtils, Math, OpenGL12, VectorTypes, RenderWareDFF, ColObject, u_Objects,
+  Windows, Classes, SysUtils, Math, OpenGL12, RenderWareDFF, ColObject, u_Objects,
   u_edit, u_objfinder, u_gllabel, u_rawpos, u_prefabs;
 
 const
@@ -89,6 +95,62 @@ begin
   end;
   collection.Position := info.colloffset;
   Result := col.LoadFromStream(collection);
+end;
+
+function CollisionBox(id: integer; out lo, hi: TVector3f): boolean;
+var
+  col: TColObject;
+  i, k: integer;
+  any: boolean;
+
+  procedure Grow(const p: TVector3f; r: single);
+  var
+    k: integer;
+  begin
+    for k := 0 to 2 do
+    begin
+      if (any = False) or (p[k] - r < lo[k]) then
+        lo[k] := p[k] - r;
+      if (any = False) or (p[k] + r > hi[k]) then
+        hi[k] := p[k] + r;
+    end;
+    any := True;
+  end;
+
+begin
+  any := False;
+  for k := 0 to 2 do
+  begin
+    lo[k] := 0;
+    hi[k] := 0;
+  end;
+  col := TColObject.Create(nil);
+  try
+    try
+      if ReadCollision(id, col) then
+      begin
+        for i := 0 to High(col.Face[0]) do
+          with col.Face[0][i] do
+          begin
+            Grow(col.Vertex[0][a].v, 0);
+            Grow(col.Vertex[0][b].v, 0);
+            Grow(col.Vertex[0][c].v, 0);
+          end;
+        for i := 0 to High(col.Box) do
+        begin
+          Grow(col.Box[i].min, 0);
+          Grow(col.Box[i].max, 0);
+        end;
+        for i := 0 to High(col.Sphere) do
+          Grow(col.Sphere[i].pos, col.Sphere[i].r);
+      end;
+    except
+      any := False;    // esta mal: como si no tuviera
+    end;
+  finally
+    col.Free;
+  end;
+  Result := any;
 end;
 
 function ByEnds(a, b: pointer): integer;

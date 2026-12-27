@@ -1,6 +1,7 @@
 { Panel "Camera", que se abre con el icono de la esquina superior derecha de la
-  vista: posicion de la camara y punto al que mira, ir a una coordenada y las
-  posiciones guardadas del mapa (ver u_rawpos). }
+  vista: posicion de la camara y punto al que mira, ir a una coordenada, los ajustes
+  de su movimiento (CameraSettings, en u_freecamera) y las posiciones guardadas del
+  mapa (ver u_rawpos). }
 unit u_camerapanel;
 
 {$mode delphi}
@@ -9,7 +10,7 @@ interface
 
 uses
   Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
-  LCLType, Clipbrd, u_overlay, u_theme, u_rawpos, u_Objects;
+  LCLType, Clipbrd, Trackbar_32, u_overlay, u_theme, u_rawpos, u_Objects, u_freecamera;
 
 type
   Twnd_camera = class(TOverlayPanel)
@@ -20,7 +21,17 @@ type
     FPlace, FPlaceCar, FCar: TLabel;   // colocar un personaje, un vehiculo, y cual
     FList: TListBox;         // cada linea: nota, tabulador y coordenadas; en Objects, el objeto
     FListed, FMarked: string;   // lo que hay en ella, y lo que habia elegido
+    FBars: array[TCameraSetting] of TTrackbar_32;   // en proporcion: ver BarValue
+    FValues: array[TCameraSetting] of TEdit;
+    FShowing: boolean;       // se estan poniendo al dia, no los cambia la persona
     FTimer: TTimer;          // refresca las coordenadas y la lista mientras se ve
+    procedure ShowSettings;
+    procedure SetSetting(setting: TCameraSetting; value: integer);
+    procedure BarChange(Sender: TObject);
+    procedure BarUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure ReturnFocus(data: PtrInt);
+    procedure ValueDone(Sender: TObject);
+    procedure ResetClick(Sender: TObject);
     procedure UpdateList;
     procedure DrawLine(Control: TWinControl; Index: Integer; ARect: TRect; State: TOwnerDrawState);
     function LineAt(x, y: integer): integer;
@@ -36,6 +47,7 @@ type
     procedure BackToView;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure Open;
     procedure HidePanel; override;
     function KeyPress_(key: word): boolean; override;
@@ -51,7 +63,15 @@ uses
 
 const
   PANEL_WIDTH  = 330;
-  PANEL_HEIGHT = 399;
+  MOVE_H       = 130;    // lo que ocupan los ajustes del movimiento
+  BAR_STEPS    = 200;
+  SETTING_TEXT: array[TCameraSetting] of string = ('Slow speed', 'Fast speed', 'Acceleration %', 'Sensitivity %');
+  SETTING_HINT: array[TCameraSetting] of string = (
+    'Moving with the keys, without the right button. Units per second',
+    'The highest one, holding the right button. Units per second. Ctrl multiplies it by 4',
+    'How soon it reaches the fast speed. 100 takes 3 seconds; 200, half of that',
+    'How much the view turns when you move the mouse');
+  PANEL_HEIGHT = 399 + MOVE_H;
   LIST_LINE    = 34;
   LIST_LINES   = 5;      // las que se ven a la vez
   GO_DISTANCE  = 15;     // a la que queda la camara del punto pedido
@@ -61,6 +81,8 @@ const
 constructor Twnd_camera.Create(AOwner: TComponent);
 var
   top: TPanel;
+  setting: TCameraSetting;
+  y: integer;
 
   function text(const caption_: string; x, y: integer; color: TColor): TLabel;
   begin
@@ -83,7 +105,7 @@ begin
 
   top := TPanel.Create(Self);
   top.Parent := Self;
-  top.SetBounds(0, 40, PANEL_WIDTH - 16, 359);   // debajo del titulo
+  top.SetBounds(0, 40, PANEL_WIDTH - 16, 359 + MOVE_H);   // debajo del titulo
   top.Align := alTop;
   top.BevelOuter  := bvNone;
   top.ParentColor := True;
@@ -102,25 +124,60 @@ begin
   FGoTo.TextHint := 'X, Y, Z';
   button('Go', 264, 84, 48, GoClick);
 
-  FTitle_ := text('Raw positions', 2, 119, OVERLAY_TEXT);
+  text('Movement', 2, 119, OVERLAY_TEXT).Font.Style := [fsBold];
+  button('Reset', 264, 116, 48, ResetClick);
+  for setting := Low(TCameraSetting) to High(TCameraSetting) do
+  begin
+    y := 145 + Ord(setting) * 24;
+    with text(SETTING_TEXT[setting], 2, y, OVERLAY_DIM) do
+    begin
+      Hint     := SETTING_HINT[setting];
+      ShowHint := True;
+    end;
+    FBars[setting] := TTrackbar_32.Create(Self);
+    FBars[setting].Parent := top;
+    with FBars[setting] do
+    begin
+      Max       := BAR_STEPS;
+      Tag       := Ord(setting);
+      Hint      := SETTING_HINT[setting];
+      ShowHint  := True;
+      SetBounds(92, y - 1, 166, 18);
+      OnChange  := BarChange;
+      OnMouseUp := BarUp;
+    end;
+    FValues[setting] := TEdit.Create(Self);
+    FValues[setting].Parent := top;
+    StyleField(FValues[setting]);
+    with FValues[setting] do
+    begin
+      NumbersOnly := True;
+      MaxLength   := 4;
+      Tag         := Ord(setting);
+      SetBounds(264, y - 2, 48, 19);
+      OnExit      := ValueDone;
+    end;
+  end;
+
+  FTitle_ := text('Raw positions', 2, 119 + MOVE_H, OVERLAY_TEXT);
   FTitle_.Font.Style := [fsBold];
-  button('Copy all', 240, 116, 72, CopyAllClick);
-  FPlace    := button('Character', 2, 142, 76, PlaceClick);
-  FPlaceCar := button('Vehicle', 82, 142, 66, PlaceClick);
-  FCar      := button('', 152, 142, 160, CarClick);
+  button('Copy all', 240, 116 + MOVE_H, 72, CopyAllClick);
+  FPlace    := button('Character', 2, 142 + MOVE_H, 76, PlaceClick);
+  FPlaceCar := button('Vehicle', 82, 142 + MOVE_H, 66, PlaceClick);
+  FCar      := button('', 152, 142 + MOVE_H, 160, CarClick);
   FList := TListBox.Create(Self);
   FList.Parent      := top;
   FList.Style       := lbOwnerDrawFixed;
   FList.ItemHeight  := LIST_LINE;
   FList.BorderStyle := bsNone;
   FList.Color       := OVERLAY_FIELD;
-  FList.SetBounds(2, 169, 310, LIST_LINE * LIST_LINES);
+  FList.SetBounds(2, 169 + MOVE_H, 310, LIST_LINE * LIST_LINES);
   FList.OnDrawItem  := DrawLine;
   FList.OnMouseDown := ListDown;
   FList.OnMouseUp   := ListUp;
   FList.OnDblClick  := ListDouble;
-  FEmpty := text('None yet. Choose above what to place.', 10, 179, OVERLAY_DIM);
-  text('Click selects, double-click goes to it.', 2, 343, OVERLAY_DIM);
+  FEmpty := text('None yet. Choose above what to place.', 10, 179 + MOVE_H, OVERLAY_DIM);
+  text('Click selects, double-click goes to it.', 2, 343 + MOVE_H, OVERLAY_DIM);
 
   FListed := #0;   // para que la primera vez se ponga al dia aunque no haya ninguna
 
@@ -130,8 +187,15 @@ begin
   FTimer.OnTimer  := ShowCoords;
 end;
 
+destructor Twnd_camera.Destroy;
+begin
+  Application.RemoveAsyncCalls(Self);
+  inherited;
+end;
+
 procedure Twnd_camera.Open;
 begin
+  ShowSettings;
   ShowCoords(nil);
   ShowOver(GtaEditor.GlPanel, 0, PANEL_WIDTH, PANEL_HEIGHT);
   FTimer.Enabled := True;
@@ -148,11 +212,105 @@ end;
 function Twnd_camera.KeyPress_(key: word): boolean;
 begin
   Result := False;
-  if (key = VK_RETURN) and (GtaEditor.ActiveControl = FGoTo) then
+  if key <> VK_RETURN then
+    exit;
+  if GtaEditor.ActiveControl = FGoTo then
   begin
     GoClick(nil);
     Result := True;
+  end
+  else if (GtaEditor.ActiveControl is TEdit) and (GtaEditor.ActiveControl.Owner = Self) then
+  begin
+    BackToView;    // al salir del campo se aplica
+    Result := True;
   end;
+end;
+
+{ ---- Movimiento ---- }
+
+// El valor de una posicion de la barra. Va en proporcion: cada paso cambia lo mismo, en
+// porcentaje, a 5 que a 5000. Se redondea a dos cifras.
+function BarValue(setting: TCameraSetting; position: integer): integer;
+var
+  value, unit_: double;
+begin
+  value  := CAMERA_MIN[setting] * Power(CAMERA_MAX[setting] / CAMERA_MIN[setting], position / BAR_STEPS);
+  unit_  := Max(1, Power(10, Floor(Log10(value) + 1E-9) - 1));
+  Result := EnsureRange(Round(Round(value / unit_) * unit_), CAMERA_MIN[setting], CAMERA_MAX[setting]);
+end;
+
+procedure Twnd_camera.ShowSettings;
+var
+  setting: TCameraSetting;
+begin
+  FShowing := True;
+  try
+    for setting := Low(TCameraSetting) to High(TCameraSetting) do
+    begin
+      FBars[setting].Position := Round(BAR_STEPS * Ln(CameraSettings[setting] / CAMERA_MIN[setting]) /
+        Ln(CAMERA_MAX[setting] / CAMERA_MIN[setting]));
+      FValues[setting].Text := IntToStr(CameraSettings[setting]);
+    end;
+  finally
+    FShowing := False;
+  end;
+end;
+
+procedure Twnd_camera.SetSetting(setting: TCameraSetting; value: integer);
+begin
+  CameraSettings[setting] := EnsureRange(value, CAMERA_MIN[setting], CAMERA_MAX[setting]);
+  ShowSettings;
+end;
+
+procedure Twnd_camera.BarChange(Sender: TObject);
+var
+  setting: TCameraSetting;
+begin
+  if FShowing then
+    exit;
+  setting := TCameraSetting(TControl(Sender).Tag);
+  CameraSettings[setting] := BarValue(setting, FBars[setting].Position);
+  FValues[setting].Text   := IntToStr(CameraSettings[setting]);
+end;
+
+// Al soltarla: el teclado vuelve a la vista, para probar.
+procedure Twnd_camera.BarUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  GtaEditor.saveeditorinfo;
+  Application.QueueAsyncCall(ReturnFocus, 0);
+end;
+
+procedure Twnd_camera.ReturnFocus(data: PtrInt);
+begin
+  BackToView;
+end;
+
+// Se ha escrito un valor. Vacio, se queda el que habia.
+procedure Twnd_camera.ValueDone(Sender: TObject);
+var
+  setting: TCameraSetting;
+  value: integer;
+begin
+  setting := TCameraSetting(TControl(Sender).Tag);
+  value   := StrToIntDef(FValues[setting].Text, CameraSettings[setting]);
+  if value <> CameraSettings[setting] then
+  begin
+    SetSetting(setting, value);
+    GtaEditor.saveeditorinfo;
+  end
+  else
+    ShowSettings;
+end;
+
+procedure Twnd_camera.ResetClick(Sender: TObject);
+var
+  setting: TCameraSetting;
+begin
+  for setting := Low(TCameraSetting) to High(TCameraSetting) do
+    CameraSettings[setting] := CAMERA_DEFAULT[setting];
+  ShowSettings;
+  GtaEditor.saveeditorinfo;
+  BackToView;
 end;
 
 procedure Twnd_camera.BackToView;

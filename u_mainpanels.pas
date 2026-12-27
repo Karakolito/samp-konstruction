@@ -109,7 +109,7 @@ type
   TLoadingCard = class(TCustomControl)
   private
     FMax, FPosition: integer;
-    FDetail: string;
+    FHead, FDetail: string;
     procedure SetMax(value: integer);
     procedure SetPosition(value: integer);
     procedure SetDetail(const value: string);
@@ -118,6 +118,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     procedure ShowOver(view: TWinControl);     // en el centro
+    property Head: string read FHead write FHead;
     property Max: integer read FMax write SetMax;
     property Position: integer read FPosition write SetPosition;
     property Detail: string read FDetail write SetDetail;
@@ -667,6 +668,7 @@ begin
   inherited Create(AOwner);
   Visible        := False;
   DoubleBuffered := True;
+  FHead          := 'Loading San Andreas';
 end;
 
 procedure TLoadingCard.ShowOver(view: TWinControl);
@@ -694,7 +696,7 @@ begin
   Canvas.Font.Assign(Font);
   Canvas.Font.Color := OVERLAY_TEXT;
   Canvas.Font.Style := [fsBold];
-  Canvas.TextOut(PAD, 14, 'Loading San Andreas');
+  Canvas.TextOut(PAD, 14, FHead);
   Canvas.Font.Style := [];
   Canvas.Font.Color := OVERLAY_DIM;
 

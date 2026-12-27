@@ -13,6 +13,14 @@
                                           Amb + Amb_Obj x L + sol x L, con L = 0.05 + 0.95 x (Amb + suelo)
     toda la imagen                        x (RGB1 + RGB2) x exposicion
 
+  GameInside(z) dice si ademas toca la regla de los interiores (SetPlayerInterior distinto
+  de 0). Fuera, el juego no dibuja lo que tiene menos de ALPHA_CUT de opacidad; dentro si, y
+  ademas tapa lo que se dibuja despues, detras queda el cielo. Es lo que pasa con el haz de luz
+  de la lampara 945, que alli parece blanco, y con un cristal puesto con SetObjectMaterial en
+  un modelo que el .ide no marca como transparente. El orden, segun las capturas: primero lo
+  que se ve desde mas de 300, luego los objetos sin texturas cambiadas y despues los demas; al
+  final, los modelos marcados como transparentes. Lo aplica drawfaint, en u_edit.
+
   La exposicion es la del ojo: hasta el doble cuanto mas oscuro es el sitio donde esta el
   jugador. RenderWareDFF es quien aplica la luz a cada pieza (GameLit). }
 unit u_gamelight;
@@ -22,13 +30,16 @@ unit u_gamelight;
 interface
 
 var
+  GameSky: array[0..2] of single;    // color del cielo, sin el filtro; lo pone BeginGameLight
   opt_gamelight: boolean = True;
   opt_weather: integer = 12;        // el mismo numero que SetWeather
   opt_hour: integer = 12;           // el mismo que SetWorldTime
   // La modificacion PRELIGHT FIX da luz propia a las paredes de SA-MP que vienen sin ella.
   opt_prelightfix: boolean = True;
+  opt_inside: boolean = True;       // por encima de INSIDE_Z, como con SetPlayerInterior
 
 function PrepareGameLight(const folder: string): boolean;
+function GameInside(cameraz: single): boolean;
 procedure BeginGameLight(cameraz: single);
 procedure EndGameLight(w, h: integer);
 
@@ -58,7 +69,7 @@ const
 type
   TColor3 = array[0..2] of single;   // de 0 a 1
   TMoment = record
-    amb, ambobj, filter1, filter2: TColor3;
+    amb, ambobj, sky, filter1, filter2: TColor3;
   end;
 
 var
@@ -81,6 +92,14 @@ var
   begin
     for k := 0 to 2 do
       Result[k] := StrToFloatDef(parts[at + k], 0, format_) / 255;
+  end;
+
+  function Mean2(const a, b: TColor3): TColor3;
+  var
+    k: integer;
+  begin
+    for k := 0 to 2 do
+      Result[k] := (a[k] + b[k]) / 2;
   end;
 
 begin
@@ -119,6 +138,7 @@ begin
         continue;
       moment.amb     := Color(0);
       moment.ambobj  := Color(3);
+      moment.sky     := Mean2(Color(9), Color(12));   // arriba y en el horizonte
       moment.filter1 := Color(parts.Count - 10);   // desde el final: el juego trae una
       moment.filter2 := Color(parts.Count - 6);    // linea a la que le faltan numeros
       if count mod 8 = 0 then
@@ -142,6 +162,11 @@ begin
   if folder <> loadedfrom then
     Load(folder);
   Result := opt_gamelight and (Length(table) > 0);
+end;
+
+function GameInside(cameraz: single): boolean;
+begin
+  Result := opt_gamelight and opt_inside and (cameraz >= INSIDE_Z);
 end;
 
 function WeatherCount: integer;
@@ -191,6 +216,7 @@ begin
   begin
     Result.amb[k]     := a.amb[k] + (b.amb[k] - a.amb[k]) * t;
     Result.ambobj[k]  := a.ambobj[k] + (b.ambobj[k] - a.ambobj[k]) * t;
+    Result.sky[k]     := a.sky[k] + (b.sky[k] - a.sky[k]) * t;
     Result.filter1[k] := a.filter1[k] + (b.filter1[k] - a.filter1[k]) * t;
     Result.filter2[k] := a.filter2[k] + (b.filter2[k] - a.filter2[k]) * t;
   end;
@@ -220,6 +246,7 @@ begin
   for k := 0 to 2 do
   begin
     GameAmbient[k] := moment.amb[k];
+    GameSky[k]     := moment.sky[k];
     shade[k]       := moment.amb[k] + moment.ambobj[k] * level;
     sunlight[k]    := level;
   end;

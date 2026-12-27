@@ -36,6 +36,9 @@ type
   TurboHashedStringList = class
   private
     FList: TList;
+    FFirst, FNext: array of integer;
+    FIndexed: integer;    // cuantos habia al hacer el indice; -1, hay que rehacerlo
+    procedure BuildIndex;
     function GetValue(Name: String; bCaseSensitive: Boolean): String;
     procedure SetValue(Name: String; bCaseSensitive: Boolean;
       const Value: String);
@@ -82,6 +85,9 @@ implementation
 
 uses Math;
 
+const
+  BUCKETS = 32768;    // potencia de 2
+
 function HashStringInsensitive(const Value: string): Integer;
 var
   Index : Integer;
@@ -101,6 +107,25 @@ begin
 end;// function HashStringSensitive(const Value: string): Integer;
 
 { TurboHashedStringList }
+
+// Cadenas de los que coinciden en los bits bajos del hash, de menor a mayor posicion:
+// StringExists encuentra asi el mismo que recorriendo la lista entera.
+procedure TurboHashedStringList.BuildIndex;
+var
+  i, b: integer;
+begin
+  SetLength(FFirst, BUCKETS);
+  SetLength(FNext, FList.Count);
+  for i := 0 to BUCKETS - 1 do
+    FFirst[i] := -1;
+  for i := FList.Count - 1 downto 0 do
+  begin
+    b := PStringRec(FList[i]).StringValue.HashSensitive and (BUCKETS - 1);
+    FNext[i]  := FFirst[b];
+    FFirst[b] := i;
+  end;
+  FIndexed := FList.Count;
+end;
 
 function TurboHashedStringList.Add(const s, Value: String): Integer;
 var
@@ -153,6 +178,7 @@ end;// function TurboHashedStringList.Count: Integer;
 constructor TurboHashedStringList.Create;
 begin
   FList := TList.Create;
+  FIndexed := -1;
 end;// constructor TurboHashedStringList.Create;
 
 procedure TurboHashedStringList.Delete(Index: Integer;
@@ -170,6 +196,7 @@ begin
   Dispose(StringData.Value);
   Dispose(StringData);
   FList.Delete(Index);
+  FIndexed := -1;
 end;// procedure TurboHashedStringList.Delete(Index: Integer;
 
 destructor TurboHashedStringList.Destroy;
@@ -254,6 +281,7 @@ begin
   StringData := FList[Index];
   Dispose(StringData);
   FList[Index] := Value;
+  FIndexed := -1;
 end;// procedure TurboHashedStringList.SetItem(Index: Integer;
 
 procedure TurboHashedStringList.SetText(Index: Integer;
@@ -262,6 +290,7 @@ var
   StringData: PStringRec;
 begin
   StringData := FList[Index];
+  FIndexed := -1;
   StringData.StringValue.Value := Value;
   StringData.StringValue.HashSensitive := HashStringSensitive(Value);
   StringData.StringValue.HashInsensitive := HashStringInsensitive(Value);
@@ -290,11 +319,16 @@ begin
   Result := True;
   if bCaseSensitive then begin
     Hash := HashStringSensitive(s);
-    for Index := 0 to FList.Count -1 do
+    if FIndexed <> FList.Count then
+      BuildIndex;
+    Index := FFirst[Hash and (BUCKETS - 1)];
+    while Index >= 0 do begin
       if PStringRec(FList[Index]).StringValue.HashSensitive = Hash then begin
         atIndex := Index;
         Exit;
-      end;// if PStringRec(FList[Index]).StringValue.HashSensitive = Hash then begin
+      end;
+      Index := FNext[Index];
+    end;
   end else begin
     Hash := HashStringInsensitive(s);
     for Index := 0 to FList.Count -1 do

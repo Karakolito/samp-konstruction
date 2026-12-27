@@ -5,7 +5,10 @@
   datos y vista previa que se gira arrastrando y se acerca con la rueda. Doble
   clic lo crea delante de la camara, lo deja seleccionado y cierra el panel; con
   Ctrl pulsado lo deja abierto. El boton "Recent" muestra solo los ultimos
-  colocados (TGtaEditor.recents), del mas nuevo al mas antiguo.
+  colocados o elegidos en la vista (TGtaEditor.recents), del mas nuevo al mas antiguo.
+
+  El clic derecho sobre una miniatura guarda el objeto en "Saved", con un corazon, o lo
+  quita. La lista vale para todos los mapas: editor_mod_saved, un ID por linea.
 
   El boton "Placed" muestra los objetos colocados en el mapa, uno por uno. Ahi un clic
   lo selecciona (con Ctrl, ademas de los que hubiera), doble clic lleva la camara a el
@@ -18,6 +21,8 @@
   Con Open(True) no crea: el doble clic cambia lo seleccionado en el mapa por ese
   objeto (TGtaEditor.swapselection). Con Open(..., True) solo salen vehiculos; si no es
   para cambiar, el doble clic elige el de las posiciones guardadas (u_rawpos).
+
+  ChooseObject lo abre en una ventana aparte, solo para elegir uno: no toca el mapa.
 
   Con Shift pulsado, el objeto de la miniatura que hay bajo el raton se ve en el mapa,
   donde lo pondria el doble clic, sin crearlo ni tocar la lista de deshacer. Al
@@ -38,7 +43,7 @@ uses
   OpenGL12, vectortypes, CameraClass, RenderWareDFF, rwtxd, u_Objects, u_texviewer, u_overlay, u_theme, u_prefabs;
 
 type
-  TFinderSection = (fsAll, fsRecent, fsPlaced, fsPrefabs);
+  TFinderSection = (fsAll, fsRecent, fsSaved, fsPlaced, fsPrefabs);
   TCorner = array[0..2] of single;
 
   // Un modelo con sus texturas, y su dibujo fuera de pantalla.
@@ -49,10 +54,9 @@ type
     FTxdName: string;       // se conserva: los objetos vecinos suelen compartirlo
     FMaterials: TObjectMaterials;   // los que usa DrawBare
     procedure Measure;
-    function Textures: TList;
-    procedure DrawBare;     // con la luz y la matriz que haya
   public
     ID: integer;
+    Marked: integer;        // el index que resalta DrawBare, o -1
     BoxMin, BoxMax: TCorner;
     Triangles: integer;
     constructor Create;
@@ -63,10 +67,14 @@ type
     function Render(w, h: integer; yaw, pitch, zoom: double; out pixels: TPixelArray): boolean;
     // Lo dibuja en la escena, con la matriz que haya puesta. light: brillo, de 0 a 1.
     procedure DrawInScene(const materials: TObjectMaterials; light: single);
+    procedure DrawBare;     // lo mismo, con la luz que haya
     procedure ListTextures(list: TStrings);
+    function Textures: TList;   // de Ttxdloader; hay que liberar la lista
     function Size(axis: integer): double;
     function Center(axis: integer): double;
     function Radius: double;
+    property Model: TDffLoader read FModel;    // nil si no hay ninguno cargado
+    property Materials: TObjectMaterials read FMaterials write FMaterials;
   end;
 
   // Lo mismo con un prefab: sus modelos, cada uno en su sitio respecto al centro.
@@ -104,8 +112,8 @@ type
     FImage: TBitmap;
     FYaw, FPitch, FZoom: double;
     FDrag: TPoint;
-    FRecentButton, FPlacedButton, FPrefabsButton: TLabel;
-    FSection: TFinderSection;  // todos, los ultimos usados, los que hay en el mapa o los prefabs
+    FRecentButton, FSavedButton, FPlacedButton, FPrefabsButton: TLabel;
+    FSection: TFinderSection;  // todos, los ultimos usados, los guardados, los que hay en el mapa o los prefabs
     FPlaced: TList;            // con fsPlaced, el objeto (item) de cada resultado
     FPlacedSum: cardinal;      // para saber si el mapa ha cambiado
     FPlacedTime: QWord;
@@ -114,6 +122,7 @@ type
     FPeekFrom: TCamera;        // y de aqui venia
     FSwap: boolean;            // abierto para cambiar lo seleccionado
     FVehicles: boolean;        // solo vehiculos
+    FChoosing: boolean;        // dentro de la ventana de ChooseObject
     FGhost: TModelPreview;     // el que se ve en el mapa con Shift
     FGhostId: integer;         // el ultimo que se intento cargar
     FGhostOn: boolean;
@@ -149,10 +158,15 @@ type
     procedure HideGhosts;
     procedure DrawGhost(n: integer; const matrix: TMatrix4f; const materials: TObjectMaterials);
     function ActionHint: string;
+    procedure ChooseClick(Sender: TObject);
     procedure SwapFor(index: integer);
     procedure SearchChange(Sender: TObject);
     procedure DelayTimer(Sender: TObject);
     procedure RunSearch;
+    procedure ListResults;
+    procedure MarkSaved;
+    procedure ToggleSaved(index: integer);
+    procedure SavedClick(Sender: TObject);
     procedure LoadImage(index: integer; item: TTextureItem);
     procedure SelectObject(index: integer);
     procedure CreateObject(index: integer);
@@ -180,6 +194,27 @@ var
   wnd_objfinder: Twnd_objfinder;
 
 function ReadImgFile(img, index: integer): TMemoryStream;
+// Entre True y False los .img se quedan abiertos, para leer varios seguidos.
+procedure HoldImgFiles(hold: boolean);
+
+type
+  // Un lienzo oculto donde dibujar: el framebuffer y sus dos capas.
+  THiddenCanvas = record
+    id: GLuint;
+    layers: array[0..1] of GLuint;
+  end;
+
+// False si la tarjeta grafica no puede. Si puede, queda puesto como destino del dibujo.
+function MakeCanvas(size: integer; out canvas: THiddenCanvas): boolean;
+procedure UseCanvas(id: GLuint);     // 0, la ventana
+procedure FreeCanvas(var canvas: THiddenCanvas);
+
+// Deja elegir cualquier objeto en una ventana con ese titulo. -1 si se cancela.
+function ChooseObject(const title: string): integer;
+// Si esta en "Saved".
+function IsSavedObject(id: integer): boolean;
+// Los pone en "Saved", o los quita, y lo dice. Los repetidos cuentan una vez.
+procedure SaveObjects(const ids: array of integer; keep: boolean);
 
 implementation
 
@@ -215,58 +250,149 @@ type
   TCheckProc = function(target: GLenum): GLenum; stdcall;
 
 var
-  canvas: GLuint = 0;     // vive tanto como el contexto de OpenGL
+  canvas: THiddenCanvas;  // vive tanto como el contexto de OpenGL
   canvasfailed: boolean = False;
   bindframebuffer: TBindProc;
 
 { Lienzo oculto (framebuffer object). OpenGL12.pas es anterior a esta extension,
   por eso se piden aqui sus funciones. }
-function BindCanvas: boolean;
+function MakeCanvas(size: integer; out canvas: THiddenCanvas): boolean;
 var
   gen, genrb: TGenProc;
   bindrb: TBindProc;
   storage: TStorageProc;
   attach: TAttachProc;
   check: TCheckProc;
-  rb: array[0..1] of GLuint;
 begin
-  if (canvas = 0) and not canvasfailed then
+  Result := False;
+  FillChar(canvas, SizeOf(canvas), 0);
+  gen     := wglGetProcAddress('glGenFramebuffersEXT');
+  genrb   := wglGetProcAddress('glGenRenderbuffersEXT');
+  bindrb  := wglGetProcAddress('glBindRenderbufferEXT');
+  storage := wglGetProcAddress('glRenderbufferStorageEXT');
+  attach  := wglGetProcAddress('glFramebufferRenderbufferEXT');
+  check   := wglGetProcAddress('glCheckFramebufferStatusEXT');
+  bindframebuffer := wglGetProcAddress('glBindFramebufferEXT');
+  if (Assigned(gen) and Assigned(genrb) and Assigned(bindrb) and Assigned(storage) and
+    Assigned(attach) and Assigned(check) and Assigned(bindframebuffer)) = False then
+    exit;
+  gen(1, @canvas.id);
+  bindframebuffer(GL_FRAMEBUFFER_, canvas.id);
+  genrb(2, @canvas.layers[0]);
+  bindrb(GL_RENDERBUFFER_, canvas.layers[0]);
+  storage(GL_RENDERBUFFER_, GL_RGBA8_, size, size);
+  attach(GL_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_RENDERBUFFER_, canvas.layers[0]);
+  bindrb(GL_RENDERBUFFER_, canvas.layers[1]);
+  storage(GL_RENDERBUFFER_, GL_DEPTH_COMPONENT24_, size, size);
+  attach(GL_FRAMEBUFFER_, GL_DEPTH_ATTACHMENT_, GL_RENDERBUFFER_, canvas.layers[1]);
+  Result := check(GL_FRAMEBUFFER_) = GL_FRAMEBUFFER_COMPLETE_;
+  if Result = False then
+    FreeCanvas(canvas);
+end;
+
+procedure UseCanvas(id: GLuint);
+begin
+  bindframebuffer(GL_FRAMEBUFFER_, id);
+end;
+
+procedure FreeCanvas(var canvas: THiddenCanvas);
+var
+  delete_, deleterb: TGenProc;
+begin
+  UseCanvas(0);
+  delete_  := wglGetProcAddress('glDeleteFramebuffersEXT');
+  deleterb := wglGetProcAddress('glDeleteRenderbuffersEXT');
+  if Assigned(delete_) and Assigned(deleterb) then
   begin
-    canvasfailed := True;
-    gen     := wglGetProcAddress('glGenFramebuffersEXT');
-    genrb   := wglGetProcAddress('glGenRenderbuffersEXT');
-    bindrb  := wglGetProcAddress('glBindRenderbufferEXT');
-    storage := wglGetProcAddress('glRenderbufferStorageEXT');
-    attach  := wglGetProcAddress('glFramebufferRenderbufferEXT');
-    check   := wglGetProcAddress('glCheckFramebufferStatusEXT');
-    bindframebuffer := wglGetProcAddress('glBindFramebufferEXT');
-    if Assigned(gen) and Assigned(genrb) and Assigned(bindrb) and Assigned(storage) and
-      Assigned(attach) and Assigned(check) and Assigned(bindframebuffer) then
-    begin
-      gen(1, @canvas);
-      bindframebuffer(GL_FRAMEBUFFER_, canvas);
-      genrb(2, @rb[0]);
-      bindrb(GL_RENDERBUFFER_, rb[0]);
-      storage(GL_RENDERBUFFER_, GL_RGBA8_, CANVAS_SIZE, CANVAS_SIZE);
-      attach(GL_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_RENDERBUFFER_, rb[0]);
-      bindrb(GL_RENDERBUFFER_, rb[1]);
-      storage(GL_RENDERBUFFER_, GL_DEPTH_COMPONENT24_, CANVAS_SIZE, CANVAS_SIZE);
-      attach(GL_FRAMEBUFFER_, GL_DEPTH_ATTACHMENT_, GL_RENDERBUFFER_, rb[1]);
-      canvasfailed := check(GL_FRAMEBUFFER_) <> GL_FRAMEBUFFER_COMPLETE_;
-      bindframebuffer(GL_FRAMEBUFFER_, 0);
-    end;
+    delete_(1, @canvas.id);
+    deleterb(2, @canvas.layers[0]);
+  end;
+  FillChar(canvas, SizeOf(canvas), 0);
+end;
+
+// El de las miniaturas y las vistas previas.
+function BindCanvas: boolean;
+begin
+  if (canvas.id = 0) and not canvasfailed then
+  begin
+    canvasfailed := MakeCanvas(CANVAS_SIZE, canvas) = False;
     if canvasfailed then
       GtaEditor.logger.Lines.Add('Object Finder: the graphics driver cannot draw previews.');
   end;
-
   Result := not canvasfailed;
   if Result then
-    bindframebuffer(GL_FRAMEBUFFER_, canvas);
+    UseCanvas(canvas.id);
 end;
 
-// Lee un archivo del IMG indicado, igual que la carga del mapa.
+type
+  TImgEntry = packed record
+    start, blocks: longword;     // en bloques de 2048; de blocks solo valen los 16 bits bajos
+    name: array[0..23] of char;
+  end;
+
+var
+  imgdirs: array[0..5] of array of TImgEntry;   // el indice de cada .img: no cambia
+  imgread: array[0..5] of boolean;
+  imgfiles: array[0..5] of TFileStream;         // solo mientras HoldImgFiles
+  imgheld: boolean = False;
+
+procedure HoldImgFiles(hold: boolean);
+var
+  i: integer;
+begin
+  imgheld := hold;
+  if hold = False then
+    for i := 0 to High(imgfiles) do
+      FreeAndNil(imgfiles[i]);
+end;
+
+// Directamente, sin GTAINTERFACE: esa vuelve a leer el indice entero cada vez que se cambia
+// de .img. nil si no es de los de San Andreas o no se puede abrir.
+function ReadDirect(img, index: integer): TMemoryStream;
+var
+  f: TFileStream;
+  head: packed record magic: array[0..3] of char; count: longword; end;
+begin
+  Result := nil;
+  try
+    if imgfiles[img] = nil then
+      imgfiles[img] := TFileStream.Create(ChangeFileExt(city.imgfile[img], '.img'), fmOpenRead or fmShareDenyNone);
+    f := imgfiles[img];
+    if imgread[img] = False then
+    begin
+      f.Position := 0;
+      f.ReadBuffer(head, SizeOf(head));
+      if (head.magic = 'VER2') and (head.count > 0) and (head.count < $100000) then
+      begin
+        SetLength(imgdirs[img], head.count);
+        f.ReadBuffer(imgdirs[img][0], head.count * SizeOf(TImgEntry));
+      end;
+      imgread[img] := True;
+    end;
+    if index < Length(imgdirs[img]) then
+    begin
+      Result := TMemoryStream.Create;
+      Result.Size := int64(imgdirs[img][index].blocks and $FFFF) * 2048;
+      f.Position  := int64(imgdirs[img][index].start) * 2048;
+      f.Read(Result.Memory^, Result.Size);
+    end;
+  except
+    on Exception do
+    begin
+      imgdirs[img] := nil;
+      FreeAndNil(Result);
+    end;
+  end;
+  if imgheld = False then
+    FreeAndNil(imgfiles[img]);
+end;
+
+// Lee un archivo del IMG indicado.
 function ReadImgFile(img, index: integer): TMemoryStream;
 begin
+  Result := ReadDirect(img, index);
+  if Result <> nil then
+    exit;
   GtaEditor.switch2img(img);
   Result := TMemoryStream.Create;
   Result.Size := int64(IMGGetThisFile(index).sizeblocks) * 2048;
@@ -349,7 +475,7 @@ begin
     glMatrixMode(GL_MODELVIEW);
     glPopMatrix;
     glPopAttrib;
-    bindframebuffer(GL_FRAMEBUFFER_, 0);
+    UseCanvas(0);
   end;
 end;
 
@@ -357,7 +483,8 @@ end;
 
 constructor TModelPreview.Create;
 begin
-  ID := -1;
+  ID     := -1;
+  Marked := -1;
 end;
 
 destructor TModelPreview.Destroy;
@@ -586,8 +713,8 @@ begin
   list := Textures;
   try
     AlphaAbove(AlphaLimit(ID));
-    if Length(FMaterials) > 0 then
-      DrawWithMaterials(FModel, FMaterials, -1, list, 0, False)
+    if (Length(FMaterials) > 0) or (Marked >= 0) then
+      DrawWithMaterials(FModel, FMaterials, Marked, list, 0, False)
     else
       FModel.glDraw(list, False, 0, False, ID <= 611);
   finally
@@ -788,7 +915,12 @@ begin
   Title := 'Object Finder';
   FRecentButton := AddButton('Recent', RecentClick);
   FPlacedButton := AddButton('Placed', PlacedClick);
-  FPlacedButton.AnchorSideLeft.Control := FRecentButton;
+  FSavedButton  := AddButton('Saved', SavedClick);
+  FSavedButton.Hint     := 'Right-click an object to save it, or to remove it';
+  FSavedButton.ShowHint := True;
+  FSavedButton.AnchorSideLeft.Control := FRecentButton;
+  FSavedButton.BorderSpacing.Left     := 4;
+  FPlacedButton.AnchorSideLeft.Control := FSavedButton;
   FPlacedButton.BorderSpacing.Left     := 4;
   FPrefabsButton := AddButton('Prefabs', PrefabsClick);
   FPrefabsButton.AnchorSideLeft.Control := FPlacedButton;
@@ -867,6 +999,7 @@ begin
   FGallery.OnLoad     := LoadImage;
   FGallery.OnSelect   := SelectObject;
   FGallery.OnActivate := CreateObject;
+  FGallery.OnMark     := ToggleSaved;
 
   // Espera a que se deje de escribir antes de buscar.
   FDelay := TTimer.Create(Self);
@@ -909,6 +1042,7 @@ begin
   FPrefabsButton.Visible := not (swap or vehicles);
   FPlacedButton.Visible := not (swap or vehicles);   // se cambia por un tipo de objeto, no por uno del mapa
   FRecentButton.Visible := not vehicles;
+  FSavedButton.Visible  := not vehicles;
   if (swap and (FSection in [fsPlaced, fsPrefabs])) or (vehicles and (FSection <> fsAll)) then
   begin
     FSection := fsAll;
@@ -917,7 +1051,9 @@ begin
   end;
   ShowOver(GtaEditor.GlPanel);
   if (FSection <> fsAll) or changed or (FResults.Count = 0) then
-    RunSearch;
+    RunSearch
+  else
+    MarkSaved;   // se ha podido guardar alguno al elegir un piso
   FSearch.SetFocus;
   FSearch.SelectAll;
 end;
@@ -926,7 +1062,9 @@ function Twnd_objfinder.ActionHint: string;
 begin
   if FSection = fsPlaced then
     Result := 'Click selects, double-click goes to it, Shift shows it.'
-  else if FVehicles and not FSwap then
+  else if (FSection = fsSaved) and not (FChoosing or FSwap) then
+    Result := 'Shift previews, double-click creates.'
+  else if FChoosing or (FVehicles and not FSwap) then
     Result := 'Double-click chooses it.'
   else if FSwap then
     Result := 'Shift previews, double-click swaps (Ctrl keeps this open).'
@@ -945,10 +1083,19 @@ begin
   RunSearch;
 end;
 
+function SavedObjects: TStringList; forward;
+
 procedure Twnd_objfinder.RunSearch;
+begin
+  ListResults;
+  MarkSaved;
+end;
+
+procedure Twnd_objfinder.ListResults;
 var
   query, name: string;
   pass, i, p: integer;
+  kept: TStringList;
 begin
   FDelay.Enabled := False;
   query := lowercase(Trim(FSearch.Text));
@@ -967,11 +1114,14 @@ begin
     exit;
   end;
 
-  if FSection = fsRecent then
+  if FSection in [fsRecent, fsSaved] then
   begin
-    for i := GtaEditor.recents.Count - 1 downto 0 do
+    kept := GtaEditor.recents;
+    if FSection = fsSaved then
+      kept := SavedObjects;
+    for i := kept.Count - 1 downto 0 do
     begin
-      p := StrToIntDef(GtaEditor.recents[i], -1);
+      p := StrToIntDef(kept[i], -1);
       if (p < 0) or (p > High(mainidelist)) or (mainidelist[p] = nil) then
         continue;
       name := mainidelist[p].ModelName;
@@ -981,11 +1131,16 @@ begin
         FGallery.AddPending(name, '', 0, 0, 'ID ' + IntToStr(p));
       end;
     end;
-    FStatus.Caption := Format('%d recently placed. ', [FResults.Count]) + ActionHint;
-    if query = '' then
-      FGallery.EndLoad('You have not placed any object yet.')
+    if FSection = fsSaved then
+      FStatus.Caption := Format('%d saved. Right-click removes. ', [FResults.Count]) + ActionHint
     else
-      FGallery.EndLoad('No recent object matches that name.');
+      FStatus.Caption := Format('%d placed or selected lately. ', [FResults.Count]) + ActionHint;
+    if query <> '' then
+      FGallery.EndLoad('No object here matches that name.')
+    else if FSection = fsSaved then
+      FGallery.EndLoad('Right-click an object to save it here.')
+    else
+      FGallery.EndLoad('You have not placed or selected any object yet.');
     exit;
   end;
 
@@ -1011,6 +1166,99 @@ begin
     FGallery.EndLoad('No vehicle matches that name.')
   else
     FGallery.EndLoad('No object matches that name.');
+end;
+
+{ ---- Guardados ---- }
+
+var
+  saved: TStringList;     // ID; el ultimo guardado, al final
+
+// Los guardados, que se leen la primera vez.
+function SavedObjects: TStringList;
+var
+  i: integer;
+begin
+  if saved = nil then
+  begin
+    saved := TStringList.Create;
+    if FileExists(ChangeFileExt(Application.ExeName, '_saved')) then
+      saved.LoadFromFile(ChangeFileExt(Application.ExeName, '_saved'));
+    for i := saved.Count - 1 downto 0 do
+      if StrToIntDef(saved[i], -1) < 0 then
+        saved.Delete(i);
+  end;
+  Result := saved;
+end;
+
+function IsSavedObject(id: integer): boolean;
+begin
+  Result := SavedObjects.IndexOf(IntToStr(id)) <> -1;
+end;
+
+procedure SaveObjects(const ids: array of integer; keep: boolean);
+var
+  i, count: integer;
+  text: string;
+begin
+  count := 0;
+  for i := 0 to High(ids) do
+    if IsSavedObject(ids[i]) <> keep then
+    begin
+      if keep then
+        SavedObjects.Add(IntToStr(ids[i]))
+      else
+        SavedObjects.Delete(SavedObjects.IndexOf(IntToStr(ids[i])));
+      text := mainidelist[ids[i]].ModelName;
+      Inc(count);
+    end;
+  if count = 0 then
+    exit;
+  if count > 1 then
+    text := Format('%d objects', [count]);
+  try
+    SavedObjects.SaveToFile(ChangeFileExt(Application.ExeName, '_saved'));
+    if keep then
+      ShowToast('Saved: ' + text)
+    else
+      ShowToast('Removed from Saved: ' + text);
+  except
+    on EStreamError do
+      ShowToast('The saved objects could not be written to disk');
+  end;
+end;
+
+// Pone los corazones.
+procedure Twnd_objfinder.MarkSaved;
+var
+  i: integer;
+begin
+  if FSection <> fsPrefabs then
+    for i := 0 to FResults.Count - 1 do
+      FGallery.Mark(i, IsSavedObject(PtrInt(FResults[i])));
+end;
+
+// Clic derecho en una miniatura.
+procedure Twnd_objfinder.ToggleSaved(index: integer);
+var
+  id, place: integer;
+begin
+  if FSection = fsPrefabs then
+    exit;
+  id := PtrInt(FResults[index]);
+  SaveObjects([id], not IsSavedObject(id));
+  if FSection <> fsSaved then
+    MarkSaved     // en "Placed" puede salir varias veces
+  else
+  begin
+    place := FGallery.Scrolled;
+    RunSearch;
+    FGallery.ScrollTo(place);
+  end;
+end;
+
+procedure Twnd_objfinder.SavedClick(Sender: TObject);
+begin
+  SetSection(fsSaved);
 end;
 
 { ---- Prefabs ---- }
@@ -1823,6 +2071,11 @@ var
   place: TVector3f;
 begin
   SelectObject(index);
+  if FChoosing then
+  begin
+    GetParentForm(Self).ModalResult := mrOk;
+    exit;
+  end;
   if FSection = fsPrefabs then
   begin
     CreatePrefab_(index);
@@ -1867,9 +2120,54 @@ begin
   GtaEditor.ActiveControl := GtaEditor.GlPanel;
 end;
 
+// Tambien con Enter: si se acaba de escribir, primero busca.
+procedure Twnd_objfinder.ChooseClick(Sender: TObject);
+begin
+  if FDelay.Enabled then
+    RunSearch
+  else if FGallery.Selected >= 0 then
+    GetParentForm(Self).ModalResult := mrOk
+  else
+    FStatus.Caption := 'Click an object first.';
+end;
+
+function ChooseObject(const title: string): integer;
+const
+  W    = 680;
+  H    = 660;
+  FOOT = 52;
+var
+  wnd: TDarkForm;
+  finder: Twnd_objfinder;
+begin
+  Result := -1;
+  wnd := TDarkForm.CreateNew(GtaEditor);
+  try
+    wnd.Caption      := title;
+    wnd.ClientWidth  := W;
+    wnd.ClientHeight := Min(H, Screen.WorkAreaHeight - 60);
+    finder := Twnd_objfinder.Create(wnd);
+    finder.FChoosing := True;
+    finder.NoCloseButton;
+    finder.FPlacedButton.Visible  := False;
+    finder.FPrefabsButton.Visible := False;
+    finder.ShowAt(wnd, 0, 0, W, wnd.ClientHeight - FOOT);
+    wnd.DefaultButton := TDarkButton.Make(wnd, 'Choose', W - 204, wnd.ClientHeight - 41, 92, 30, finder.ChooseClick);
+    wnd.DefaultButton.Primary := True;
+    TDarkButton.Make(wnd, 'Cancel', W - 104, wnd.ClientHeight - 41, 92, 30, nil).ModalResult := mrCancel;
+    wnd.First := finder.FSearch;
+    finder.RunSearch;
+    if (wnd.ShowModal = mrOk) and (finder.FGallery.Selected >= 0) then
+      Result := PtrInt(finder.FResults[finder.FGallery.Selected]);
+  finally
+    wnd.Free;
+  end;
+end;
+
 procedure Twnd_objfinder.MarkSection;
 begin
   MarkButton(FRecentButton, FSection = fsRecent);
+  MarkButton(FSavedButton, FSection = fsSaved);
   MarkButton(FPlacedButton, FSection = fsPlaced);
   MarkButton(FPrefabsButton, FSection = fsPrefabs);
   if FTools.Visible = (FSection = fsPrefabs) then

@@ -29,7 +29,11 @@ Para ver las texturas de un objeto, haz doble clic sobre él en la vista 3D. En 
 usa el modelo; doble clic en una miniatura la amplía.
 
 Al abrirse pregunta qué hacer: seguir con el proyecto que se dejó, abrir otro mapa, crear uno o importarlo. "New Map" pide
-el nombre y el lugar sobre el mapa del juego; con "Interior Map" la cámara empieza en el cielo, a altura 1000. "Editor Options" cambia ahí mismo las opciones del editor, por si
+el nombre y el lugar sobre el mapa del juego, que se ve al lado desde arriba al elegirlo y, debajo, como si se estuviera allí: arrastrar
+mira alrededor (el ratón queda oculto y fijo hasta soltarlo), las teclas de volar mueven, más deprisa con el botón derecho, y la rueda avanza. El botón "3D view" quita o pone esa vista. Con "Interior Map" se construye en el cielo, a altura 1000, y sale una lista
+para elegir el piso: de fábrica, el 19531 (hormigón, 125 x 125). "Object Finder…" deja usar cualquier otro objeto y
+"No floor", ninguno. El piso queda centrado en ese lugar, con la superficie a altura 1000; una pared plana se tumba sola.
+"Editor Options" cambia ahí mismo las opciones del editor, por si
 alguna da problemas al cargar; se guardan al volver. Hasta que se abre un mapa no salen el botón "Menu" ni el icono de la cámara.
 
 El botón "Menu", encima de los FPS, o Esc sin nada seleccionado, abre el menú de pausa: "Map Options" (P), "Editor Options" (O) y
@@ -68,6 +72,9 @@ abiertos a la vez, solo el primero autoguarda; el otro pregunta al cerrar.
 
 "Editor Options", en el menú, reparte sus opciones en secciones: "Loading", "Water", "Light and effects", "Objects", "Axes" y "Autosave".
 Todas se guardan al cerrar el menú y valen para la próxima vez que se abra el programa.
+
+Con la cámara quieta, el editor va cargando los modelos de alrededor aunque no se vean, para que al girar ya estén. Se detiene si queda
+poca memoria.
 
 En "Objects", "Show on objects" pone sobre cada objeto un texto flotante con su nota ("Notes") y si es estático ("Static objects").
 De lejos no se lee y no sale, igual que si algo tapa el objeto; entonces la nota se ve, como siempre, al pasar el ratón.
@@ -117,13 +124,19 @@ si el grupo está seleccionado entero y lleva un punto si lo está en parte. Si 
 El aro gris con tres rayas, encima de la cadena, abre la lista de todos los grupos. Un clic en uno lo selecciona y permite cambiarle ahí
 mismo el nombre y el color; con Ctrl se suma a la selección y con doble clic la cámara va hasta él. Las flechas y Enter pasan de uno a otro
 sin soltar el teclado. "Show colors", en el título, pinta en el mapa todos los grupos a la vez.
-Al pasar el ratón por un objeto agrupado, el nombre y el color de su grupo salen abajo en el centro, junto a su nota.
-En la vista, Ctrl+clic en un objeto agrupado selecciona el grupo entero, o lo quita; un clic normal sigue eligiendo solo ese objeto.
-El mismo botón cambia según lo elegido: "Ungroup", "Remove from..." con una parte del grupo y "Add to..." con un grupo y objetos sueltos.
-Al copiar un grupo entero, la copia es otro grupo. "Group colors", en "Editor Options", muestra todos con su color.
+Un objeto puede estar en varios grupos, y un grupo cuyos objetos están todos en otro mayor es un subgrupo suyo: con "Casa" hecha,
+se eligen algunos de sus objetos y el mismo botón, "New subgroup in Casa", los une aparte sin sacarlos de ella. También al revés:
+varios grupos seleccionados se pueden unir en uno nuevo que los contiene. En las listas, los subgrupos salen debajo del suyo, y en
+la cadena, con un aro más pequeño. Lo que se añade o se pinta en un subgrupo entra también en el que lo contiene.
+"Groups...", al lado, muestra todos con una casilla: un clic mete lo seleccionado en ese grupo o lo saca de él, sin tocar los demás.
+Al pasar el ratón por un objeto agrupado, los nombres de sus grupos y el color del más pequeño salen abajo en el centro, junto a su nota.
+En la vista, Ctrl+clic en un objeto agrupado selecciona el grupo entero, o lo quita; si está en varios, cada Ctrl+clic pasa al
+siguiente, del más pequeño al más grande, y el último los quita. Un clic normal sigue eligiendo solo ese objeto.
+El mismo botón cambia según lo elegido: "Ungroup", que deja los subgrupos, "Remove from..." con uno solo de sus objetos y "Add to..." con un grupo y objetos sueltos.
+Al copiar un grupo entero, la copia es otro grupo, con sus subgrupos. "Group colors", en "Editor Options", muestra todos con su color.
 "Group names", ahí mismo, pone los nombres junto a los aros: aparecen poco a poco al acercar el ratón ("Near the mouse"), siempre
 ("Always") o nunca ("Off"). Los largos se cortan a 18 letras; al señalar el aro se lee entero.
-En el código, cada objeto lo lleva en su comentario (`// nota [group: Estantes #4DA3FF]`), para recuperarlo al importar.
+En el código, cada objeto lo lleva en su comentario (`// nota [group: Estantes #4DA3FF]`, uno detrás de otro si son varios), para recuperarlo al importar.
 
 Un prefab es un objeto hecho con varios. Con un grupo entero seleccionado, "Create prefab" pide un nombre y lo guarda; ese grupo pasa
 a ser el primero colocado y los demás se ponen desde "Prefabs", en el Object Finder. En el mapa es un solo objeto: un clic en
@@ -142,7 +155,9 @@ Buscadores, en un panel sobre la vista 3D (Esc lo cierra):
 - "Object Finder" (tecla B) muestra todos los objetos y los busca por nombre o ID. Un clic enseña sus datos y una
   vista previa (arrastrar la gira, la rueda la acerca). Doble clic lo crea delante de la cámara, lo
   selecciona y cierra el panel; con Ctrl pulsado lo deja abierto. Con Shift pulsado, el objeto de la miniatura que hay
-  bajo el ratón se ve ya en el mapa, sin crearlo. "Recent" muestra los últimos colocados.
+  bajo el ratón se ve ya en el mapa, sin crearlo. "Recent" muestra los últimos colocados o
+  elegidos en el mapa con un clic o arrastrando con Shift, también los del juego.
+  El clic derecho guarda el objeto en "Saved", con un corazón, o lo quita; la lista vale para todos los mapas. "Add to Saved", en "Object options", hace lo mismo con lo seleccionado.
   "Placed" muestra uno por uno los objetos que hay en el mapa y también los busca por su nota: un clic lo selecciona (con
   Ctrl, junto a los demás), doble clic lleva la cámara hasta él y Shift la lleva solo mientras se señala.
   "Prefabs" muestra los guardados: doble clic coloca uno, Shift lo previsualiza, y abajo se renombra o se borra.
@@ -154,6 +169,19 @@ Buscadores, en un panel sobre la vista 3D (Esc lo cierra):
   devuelve la original y "Reset All", las de todos los index. "Invisible" lo oculta y, pulsado otra vez, le devuelve
   la original. Solo vale para objetos creados, no para los del mapa ni para vehículos. Mientras ese cuadro está abierto, la
   vista oculta los ejes, la hitbox, los grupos, las notas y el cuadro de controles; vuelven al cerrarlo.
+
+"Brush" (tecla X, o el icono del pincel, junto al de la cámara) pinta muchos objetos a la vez: un clic los reparte por el
+círculo y arrastrando se sigue pintando. El botón derecho sigue moviendo la cámara.
+
+- "Size" es el radio del círculo. La cantidad de cada objeto es la que va en un círculo entero, y "Strength", qué parte de ella se pone.
+- Un trazo no pinta dos veces el mismo sitio; otro trazo encima añade más. Ctrl+Z quita el trazo entero.
+- "Keep adding while held": con el botón apretado se siguen poniendo objetos dentro del círculo, los que diga "per second", también encima de lo ya pintado. Salen más los que tienen más cantidad; "Strength" no cuenta aquí.
+- "Random turn" gira cada objeto al azar. "Follow the slope" los inclina con el suelo: para basura o piedras, no para árboles.
+- "Group" pone todo lo pintado en un grupo: uno de los del mapa o "New group", que se crea con el primer trazo y recibe también los siguientes. Para empezar otro, se elige "New group" de nuevo. Cada objeto de la lista puede ir a otro grupo con su propio selector; en "Same as brush" va al del pincel.
+- "Add the selected ones" copia cada objeto con todo lo suyo: texturas, colores, textos, nota, "Static Object" y distancia de dibujado. El mismo modelo puede estar varias veces si no son iguales.
+- "Edit", en cada objeto, abre "Brush object", donde se cambia todo eso; en amarillo, si tiene algo puesto. "Textures, colors and text" abre el Texture Finder y sus cuadros, que ahí cambian el objeto del pincel y no lo seleccionado. Ctrl+Z no deshace estos cambios, y lo ya pintado no cambia.
+- "Saved brushes" guarda el pincel con un nombre: sus ajustes y sus objetos con lo que llevan. Ahí se cargan, se renombran y se borran. Cada uno es un archivo de la carpeta `Brushes` del juego, que se puede copiar para compartirlo.
+- Los objetos del pincel no cuentan como suelo, así que no se apilan. El agua tampoco: se pinta en el fondo.
 
 Debajo de "Material index", "Color and text" cambia el index elegido de los objetos creados que estén seleccionados: el
 color de la textura y su opacidad, o un texto con su letra, tamaño, alineación, color y fondo. Con `{RRGGBB}` dentro del
@@ -173,11 +201,18 @@ game" vuelve la luz clara, más cómoda para trabajar en sitios oscuros. "Walls 
 que aclara las paredes 19353 a 19457; hay que apagarla si el juego no la lleva. Está ajustada con capturas de un interior
 con el clima 12 a las 12; en exteriores, la luz que llega del suelo es aproximada, y no se cuentan las lámparas cercanas.
 
+El juego no dibuja las partes muy transparentes de un modelo, salvo en un interior distinto de 0 (`SetPlayerInterior`).
+Allí las mezcla con el cielo y tapan lo que tienen detrás: el haz de luz de la lámpara 945 parece blanco y sólido. Pasa
+lo mismo con una pared que lleva una textura de cristal: tras ella solo se ven los objetos sin texturas cambiadas y los
+de gran distancia, como el piso 19531. Para una ventana conviene un modelo que ya sea de cristal, como el 19325 o el 19466.
+"Faint parts, as in interiors" lo muestra igual con la cámara por encima de 900 de altura; hay que apagarla si el sitio
+usa el interior 0.
+
 "Toggle Axis", en "Editor Options", muestra u oculta los ejes de lo seleccionado (uno o varios
 objetos). Las flechas mueven en un eje (la punta suelta del otro lado hace lo mismo), los cuadrados en un plano y los anillos giran (el blanco, según
 se mira). Las flechas y los cuadrados salen siempre hacia el lado de la cámara. Con "Axis follows view", los ejes se ven
 en el punto de lo seleccionado más cercano al centro de la vista y se deslizan por él al mover la cámara; un punto blanco
-marca la posición del objeto, sobre la que gira. Sin esa opción se quedan siempre ahí. Con los ejes visibles, arrastrar fuera de ellos no mueve nada. Al usar un eje se muestra su
+marca la posición del objeto, sobre la que gira. De los árboles y postes cuenta solo el tronco, también para la regla. Sin esa opción se quedan siempre ahí. Con los ejes visibles, arrastrar fuera de ellos no mueve nada. Al usar un eje se muestra su
 valor. Después de agarrarlo:
 
 - Shift: el giro va de 5 en 5 grados; al mover, se pega a los objetos cercanos. Al bajar un solo objeto
@@ -185,6 +220,22 @@ valor. Después de agarrarlo:
 - Ctrl: 10 veces más lento.
 
 Al mover algo hacia el borde de la vista, la cámara lo sigue.
+
+Regla (tecla R: al mover, siempre o apagada; también en "Editor Options"). Sale sola al mover, girar o crear algo:
+
+- En blanco, lo que falta hasta lo primero que hay a cada lado y hasta el suelo, con una marca por unidad del
+  juego. En amarillo y con "=", si queda en medio de dos cosas o repite la separación que ya hay entre dos objetos iguales.
+- Una línea amarilla si el centro o un borde queda alineado con otro objeto, y una gris de puntos si le falta poco.
+  Siguen el giro de ese objeto: sirven también para filas en diagonal.
+- Al girar, los grados que hay hasta el objeto más cercano, o con cuál ha quedado alineado.
+
+Con "Align with the ruler" (el imán), lo que se arrastra se ajusta a esas líneas al pasar cerca. Ctrl lo suelta y Shift usa
+en su lugar el ajuste a objetos cercanos. Las guías salen de los objetos marcados en el cuadro de abajo a la izquierda.
+
+En "Editor Options" > "Axes and ruler" se elige cada parte por separado; de fábrica están todas. "Show on the ruler":
+distancia a los lados, altura hasta el suelo, líneas, separación repetida y ángulo al girar. "Magnet of the ruler": si
+atrae al mover y al girar. Clic derecho en una deja solo esa de su fila, y otra vez, todas. El imán no depende de lo que
+se ve: con todo lo de "Show" apagado sigue funcionando.
 
 Para seleccionar varios, mantén Shift y el botón izquierdo fuera de los ejes y pasa el cursor por encima. Si lo
 seleccionado son objetos creados, solo se añaden creados; si son del mapa, solo del mapa.
@@ -198,15 +249,27 @@ Teclado: Ctrl+C copia, Ctrl+V pega en el mismo sitio, Supr borra, Ctrl+Z deshace
 (hasta que se cambie otra cosa). Q y E giran lo seleccionado 90° y -90° en horizontal (eje Z);
 con Shift, sobre el eje X, y con Ctrl, sobre el Y: los del mapa, como los anillos rojo y verde. Varios objetos giran juntos alrededor de su
 centro. "Object options" tiene un botón por eje: clic gira 90° y clic derecho, -90°.
-Ahí mismo, "Bring to camera" (Shift+C) trae lo seleccionado delante de la cámara, sin girarlo y conservando las distancias entre los objetos.
+Ahí mismo, "Hide" (H) oculta lo seleccionado para trabajar con lo que tapa: no se ve ni se puede elegir, pero se guarda
+y se exporta igual. Shift+H, o el icono del ojo tachado junto al de la cámara, vuelve a mostrarlo todo; también se
+muestra al cerrar el mapa, al elegirlo en la lista de objetos creados o al deshacer algo suyo.
+Para trabajar en algo construido en diagonal, "Set as pivot" (V), en "Object options", hace de lo seleccionado el pivote: queda con
+una caja naranja y los ejes toman su giro en vez del del mapa, se elija lo que se elija. Lo siguen las flechas, los anillos,
+Q/E, lo que se pega con Shift, la regla y los pasos del panel del objeto; al arrastrar se lee lo recorrido por ese eje. Vale
+también un objeto del juego. Con la casilla "Turn around the pivot" los giros son alrededor de él; sin ella, cada selección gira
+en su sitio. V otra vez lo quita. No se guarda con el mapa.
+
+"Bring to camera" (Shift+C) trae lo seleccionado delante de la cámara, sin girarlo y conservando las distancias entre los objetos.
 
 Cámara: W, A, S y D la mueven despacio y a velocidad constante. Manteniendo Alt se mira con el ratón a esa
-misma velocidad; con el botón derecho, además, las teclas van más deprisa y aceleran, y con Ctrl aún más.
+misma velocidad; con el botón derecho, además, las teclas van más deprisa y aceleran, y con Ctrl aún más. En el panel de la cámara (tecla C),
+"Movement" cambia las dos velocidades, la aceleración y la sensibilidad del ratón, con la barra o escribiendo el número.
 
 La tecla M abre el mapa del juego: un clic lleva la cámara a ese punto. Los círculos amarillos son los lugares con
-objetos creados, con su número; un clic en uno lleva hasta ellos.
+objetos creados, con su número; un clic en uno lleva hasta ellos. En "Editor Options" > "World Map", y también en "New Map", se
+elige entre "Original", el mapa del juego, y "Realistic", el mundo visto desde arriba. El realista se dibuja la primera vez y queda
+en `editor_mod_worldmap.jpg`, junto al programa; para dibujarlo de nuevo, por ejemplo tras instalar un mod, borra ese archivo.
 
-La velocidad y la suavidad de la cámara se ajustan en las constantes de `u_freecamera.pas`.
+La suavidad de la cámara se ajusta en las constantes de `u_freecamera.pas`.
 
 El aspecto es común: colores y paneles en `u_overlay.pas`; botones, casillas, ventanas y mensajes en `u_theme.pas`.
 

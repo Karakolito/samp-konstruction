@@ -39,6 +39,9 @@ procedure SetTextureAlpha(gltex: gluint; alpha: boolean);
 // hueco queda lejos de algo que se vea. Para elegir objetos cuenta como si fuera solida.
 // cut: en un modelo que el juego recorta por debajo de ALPHA_CUT.
 function TextureDense(gltex: gluint; cut: boolean): boolean;
+// Si buena parte de una textura es tan tenue que el juego solo la dibuja en un interior: un
+// haz de luz. Ver GameInside, en u_gamelight.
+function TextureFaint(gltex: gluint): boolean;
 // Como se ve de lejos y de lado la textura activa, con los tamanos que tiene cargados.
 procedure UseLevels(levels: integer);
 
@@ -53,6 +56,7 @@ const
   HAS_ALPHA = 1;
   DENSE     = 2;   // ver TextureDense
   DENSE_CUT = 4;
+  IS_FAINT  = 8;
 
 function TextureAlpha(gltex: gluint): boolean;
 begin
@@ -69,15 +73,104 @@ begin
     Result := alphas[gltex] and DENSE <> 0;
 end;
 
-// Mira la textura activa y apunta si es de trama fina.
-procedure MeasureDensity(gltex: gluint);
+function TextureFaint(gltex: gluint): boolean;
+begin
+  Result := (gltex < gluint(length(alphas))) and (alphas[gltex] and IS_FAINT <> 0);
+end;
+
+type
+  TBytes_ = array of byte;
+
+// La opacidad de cada punto del tamano grande, sacada del archivo. Pedirsela a OpenGL obliga
+// a esperar a la tarjeta: era lo mas lento de cargar un modelo. format_: 0, sin comprimir.
+procedure ReadAlpha(data: PByte; format_: longword; bits, w, h: integer; out pixels: TBytes_);
+var
+  x, y, bx, by, k, a0, a1, code: integer;
+  block: PByte;
+  levels: array[0..7] of byte;
+  codes: qword;
+  two: word;
+begin
+  setlength(pixels, w * h);
+  if (format_ = GL_COMPRESSED_RGB_S3TC_DXT1_EXT) or ((format_ = 0) and (bits <> 32)) then
+  begin
+    fillchar(pixels[0], w * h, 255);
+    exit;
+  end;
+  if format_ = 0 then
+  begin
+    for k := 0 to w * h - 1 do
+      pixels[k] := data[k * 4 + 3];
+    exit;
+  end;
+  block := data;
+  for by := 0 to (h + 3) div 4 - 1 do
+    for bx := 0 to (w + 3) div 4 - 1 do
+    begin
+      codes := 0;
+      case format_ of
+        GL_COMPRESSED_RGBA_S3TC_DXT1_EXT: codes := PLongword(block + 4)^;
+        GL_COMPRESSED_RGBA_S3TC_DXT3_EXT: codes := PQWord(block)^;
+        GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
+        begin
+          a0 := block[0];
+          a1 := block[1];
+          levels[0] := a0;
+          levels[1] := a1;
+          if a0 > a1 then
+            for k := 1 to 6 do
+              levels[k + 1] := ((7 - k) * a0 + k * a1) div 7
+          else
+          begin
+            for k := 1 to 4 do
+              levels[k + 1] := ((5 - k) * a0 + k * a1) div 5;
+            levels[6] := 0;
+            levels[7] := 255;
+          end;
+          codes := PQWord(block)^ shr 16;
+        end;
+      end;
+      for y := by * 4 to by * 4 + 3 do
+        for x := bx * 4 to bx * 4 + 3 do
+        begin
+          case format_ of
+            GL_COMPRESSED_RGBA_S3TC_DXT1_EXT:
+            begin
+              code  := 255;   // solo es transparente el cuarto color, y si el primero no es mayor
+              if (codes and 3 = 3) and (PWord(block)^ <= PWord(block + 2)^) then
+                code := 0;
+              codes := codes shr 2;
+            end;
+            GL_COMPRESSED_RGBA_S3TC_DXT3_EXT:
+            begin
+              code  := (codes and 15) * 17;
+              codes := codes shr 4;
+            end;
+            else
+            begin
+              code  := levels[codes and 7];
+              codes := codes shr 3;
+            end;
+          end;
+          if (x < w) and (y < h) then
+            pixels[y * w + x] := code;
+        end;
+      if format_ = GL_COMPRESSED_RGBA_S3TC_DXT1_EXT then
+        Inc(block, 8)
+      else
+        Inc(block, 16);
+    end;
+end;
+
+// Apunta si una textura es de trama fina o muy tenue. pixels: de ReadAlpha.
+procedure MeasureDensity(gltex: gluint; w, h: integer; const pixels: TBytes_);
 const
   GRID    = 32;   // basta con mirar unos 32 puntos por lado
   REACH   = 7;    // de esos puntos: lo mas lejos que puede quedar un hueco de lo visible
   FAINT   = 8;    // de 0 a 255; menos no se ve
+  SHARE   = 4;    // muy tenue: al menos uno de cada tantos puntos
 var
-  w, h, step, gw, gh: integer;
-  pixels: array of byte;
+  step, gw, gh, i, count: integer;
   seen, grown: array of boolean;
 
   function AllSeen(limit: integer): boolean;
@@ -103,14 +196,8 @@ var
   end;
 
 begin
-  glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, @w);
-  glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, @h);
   if (w <= 0) or (h <= 0) then
     exit;
-  setlength(pixels, w * h);
-  glPixelStorei(GL_PACK_ALIGNMENT, 1);
-  glGetTexImage(GL_TEXTURE_2D, 0, GL_ALPHA, GL_UNSIGNED_BYTE, @pixels[0]);
-  glPixelStorei(GL_PACK_ALIGNMENT, 4);
 
   step := max(1, min(w, h) div GRID);
   gw   := max(1, w div step);
@@ -121,6 +208,13 @@ begin
     alphas[gltex] := alphas[gltex] or DENSE;
   if AllSeen(ALPHA_CUT + 1) then
     alphas[gltex] := alphas[gltex] or DENSE_CUT;
+
+  count := 0;
+  for i := 0 to high(pixels) do
+    if (pixels[i] >= FAINT) and (pixels[i] <= ALPHA_CUT) then
+      Inc(count);
+  if count * SHARE >= length(pixels) then
+    alphas[gltex] := alphas[gltex] or IS_FAINT;
 end;
 
 procedure SetTextureAlpha(gltex: gluint; alpha: boolean);
@@ -131,36 +225,50 @@ begin
 end;
 
 
+var
+  // de la tarjeta; se piden una sola vez
+  generate: procedure(target: GLenum); stdcall = nil;
+  asked: boolean = False;
+  works: boolean = False;     // generate no da errores
+  most: single = 0;
+
 procedure UseLevels(levels: integer);
 const
   MAX_LEVEL      = $813D;
   ANISOTROPY     = $84FE;
   MAX_ANISOTROPY = $84FF;
-var
-  most: single;
-  generate: procedure(target: GLenum); stdcall;
 begin
   if levels = 0 then
     exit;
   // casi todas las del juego traen solo el tamano grande: los demas los hace la tarjeta
   if levels = 1 then
   begin
-    @generate := wglGetProcAddress('glGenerateMipmapEXT');
+    if asked = False then
+      @generate := wglGetProcAddress('glGenerateMipmapEXT');
+    asked := True;
     if not Assigned(generate) then
       exit;
-    while glGetError <> GL_NO_ERROR do;
+    if works = False then
+      while glGetError <> GL_NO_ERROR do;
     generate(GL_TEXTURE_2D);
-    if glGetError <> GL_NO_ERROR then
-      exit;
+    if works = False then
+    begin
+      if glGetError <> GL_NO_ERROR then
+        exit;
+      works := True;
+    end;
   end
   else
     glTexParameteri(GL_TEXTURE_2D, MAX_LEVEL, levels - 1);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-  most := 1;   // sigue asi si la tarjeta no lo admite
-  glGetFloatv(MAX_ANISOTROPY, @most);
+  if most = 0 then
+  begin
+    most := 1;   // sigue asi si la tarjeta no lo admite
+    glGetFloatv(MAX_ANISOTROPY, @most);
+    glGetError;
+  end;
   if most > 1 then
     glTexParameterf(GL_TEXTURE_2D, ANISOTROPY, min(most, 8));
-  glGetError;
 end;
 
 { Ttxdloader }
@@ -202,6 +310,8 @@ var
   lw, format_: longword;
   alpha: boolean;
   levels, block, w, h: integer;
+  big: pointer;       // los datos del tamano grande
+  pixels: TBytes_;
 begin
 
   is_loaded := False;
@@ -276,6 +386,8 @@ begin
       begin
         ms.Read(lw, sizeof(lw));
         imgptr := pointer(longword(ms.Memory) + ms.position);
+        if j = 0 then
+          big := imgptr;
         w := max(texheader.Width shr j, 1);
         h := max(texheader.Height shr j, 1);
 
@@ -302,7 +414,10 @@ begin
       end;
     UseLevels(levels);
     if alpha and (levels > 0) then
-      MeasureDensity(textures[i].gltex);
+    begin
+      ReadAlpha(big, format_, texheader.bitsperpixel, texheader.Width, texheader.Height, pixels);
+      MeasureDensity(textures[i].gltex, texheader.Width, texheader.Height, pixels);
+    end;
   end;
 
   is_loaded := True;

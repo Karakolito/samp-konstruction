@@ -16,10 +16,10 @@ interface
 
 uses
   Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, Trackbar_32, u_overlay, u_theme, u_hitbox, u_groups,
-  u_mainpanels;
+  u_mainpanels, u_ruler, u_worldmap;
 
 type
-  TSection = (osLoading, osWater, osLight, osObjects, osAxes, osAutosave);
+  TSection = (osLoading, osWater, osLight, osObjects, osAxes, osWorldMap, osAutosave);
 
   Twnd_section = class(TOverlayPanel)
   private
@@ -51,21 +51,29 @@ type
     FNotes, FStatic, FGroups: TLabel;
     FNames: array[TGroupNames] of TLabel;
     FHitbox: array[THitboxMode] of TLabel;
+    FRuler: array[TRulerMode] of TLabel;
+    FRulerParts: array[TRulerPart] of TLabel;
     FAutosave: array[0..5] of TLabel;
-    FGameLight, FWeather, FHour, FPrelight: TLabel;
+    FMaps: array[TWorldMapStyle] of TLabel;
+    FGameLight, FWeather, FHour, FPrelight, FInside: TLabel;
     FMinutes: TEdit;             // para otros minutos
     procedure BuildLoading(s: Twnd_section);
     procedure BuildWater(s: Twnd_section);
     procedure BuildLight(s: Twnd_section);
     procedure BuildObjects(s: Twnd_section);
     procedure BuildAxes(s: Twnd_section);
+    procedure BuildWorldMap(s: Twnd_section);
     procedure BuildAutosave(s: Twnd_section);
+    procedure MapClick(Sender: TObject);
     procedure GameLightClick(Sender: TObject);
     procedure AutosaveClick(Sender: TObject);
     procedure MinutesDone(Sender: TObject);
     procedure ShowClick(Sender: TObject);
     procedure NamesClick(Sender: TObject);
     procedure HitboxClick(Sender: TObject);
+    procedure RulerClick(Sender: TObject);
+    procedure PartClick(Sender: TObject);
+    procedure PartDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
     procedure Refresh_(Sender: TObject);
     procedure BoxChange(Sender: TObject);
     procedure ReturnFocus(data: PtrInt);
@@ -229,7 +237,7 @@ end;
 
 constructor Twnd_options.Create(AOwner: TComponent);
 const
-  SECTIONS: array[TSection] of string = ('Loading', 'Water', 'Light and effects', 'Objects', 'Axes', 'Autosave');
+  SECTIONS: array[TSection] of string = ('Loading', 'Water', 'Light and effects', 'Objects', 'Axes and ruler', 'World Map', 'Autosave');
 var
   s: TSection;
 begin
@@ -245,6 +253,7 @@ begin
       osLight:    BuildLight(FSections[s]);
       osObjects:  BuildObjects(FSections[s]);
       osAxes:     BuildAxes(FSections[s]);
+      osWorldMap: BuildWorldMap(FSections[s]);
       osAutosave: BuildAutosave(FSections[s]);
     end;
     AddSection(FSections[s], PANEL_WIDTH, FSections[s].FTop + 40);
@@ -318,6 +327,9 @@ begin
   FPrelight  := s.AddChoice('Walls with Prelight Fix', 130, 160, GameLightClick);
   FPrelight.Tag := 1;
   Inc(s.FTop, 27);
+  FInside := s.AddChoice('Faint parts, as in interiors', 2, 180, GameLightClick);
+  FInside.Tag := 4;
+  Inc(s.FTop, 27);
   FWeather := Stepper('Weather', 2);
   FHour    := Stepper('Hour', 3);
   Inc(s.FTop, 5);
@@ -380,10 +392,86 @@ begin
 end;
 
 procedure Twnd_options.BuildAxes(s: Twnd_section);
+const
+  RULER_TEXT: array[TRulerMode] of string = ('Off', 'While moving', 'Always');
+  RULER_WIDTH: array[TRulerMode] of integer = (44, 88, 60);
+  PART_TEXT: array[TRulerPart] of string = ('Distance', 'Height', 'Lines', 'Spacing', 'Angle', 'Moving', 'Turning');
+  PART_WIDTH: array[TRulerPart] of integer = (68, 56, 50, 64, 54, 62, 62);
+  PART_HINT: array[TRulerPart] of string = (
+    'The free space on each side',
+    'The free space down to the ground',
+    'When its center or an edge lines up with another object, or almost',
+    'When it repeats the gap between two equal objects',
+    'While turning, the degrees to the nearest object',
+    'What you move lines up when it passes near. Ctrl releases it',
+    'What you turn lines up with the nearest objects. Ctrl releases it');
+
+  procedure Parts(first, last: TRulerPart);
+  var
+    part: TRulerPart;
+    x: integer;
+  begin
+    x := 2;
+    for part := first to last do
+    begin
+      FRulerParts[part] := s.AddChoice(PART_TEXT[part], x, PART_WIDTH[part], PartClick);
+      FRulerParts[part].Tag         := Ord(part);
+      FRulerParts[part].OnMouseDown := PartDown;
+      FRulerParts[part].Hint        := PART_HINT[part];
+      FRulerParts[part].ShowHint    := True;
+      x := x + PART_WIDTH[part] + 4;
+    end;
+  end;
+
+var
+  mode: TRulerMode;
+  x: integer;
 begin
   s.AddBox(GtaEditor.cb_axis, 'Toggle Axis', 0);
   s.AddBox(GtaEditor.cb_axisfollow, 'Axis follows view', COLUMN);
-  Inc(s.FTop, 28);
+  Inc(s.FTop, 30);
+  s.AddHead('Ruler');
+  x := 2;
+  for mode := Low(TRulerMode) to High(TRulerMode) do
+  begin
+    FRuler[mode] := s.AddChoice(RULER_TEXT[mode], x, RULER_WIDTH[mode], RulerClick);
+    FRuler[mode].Tag := Ord(mode);
+    x := x + RULER_WIDTH[mode] + 4;
+  end;
+  Inc(s.FTop, 29);
+  s.AddText('Right-click: only that one', 150, s.FTop, 160, OVERLAY_DIM);
+  s.AddHead('Show on the ruler');
+  Parts(rpSides, rpAngle);
+  Inc(s.FTop, 29);
+  s.AddHead('Magnet of the ruler');
+  Parts(rpPullMove, rpPullTurn);
+  Inc(s.FTop, 32);
+end;
+
+// El que se ve con la tecla M y al crear un mapa.
+procedure Twnd_options.BuildWorldMap(s: Twnd_section);
+const
+  HINT_TEXT: array[TWorldMapStyle] of string = (
+    'The map of the game',
+    'The world of the game seen from above. It takes a while the first time');
+var
+  style: TWorldMapStyle;
+begin
+  for style := Low(TWorldMapStyle) to High(TWorldMapStyle) do
+  begin
+    FMaps[style] := s.AddChoice(STYLE_TEXT[style], 2 + Ord(style) * 80, 76, MapClick);
+    FMaps[style].Tag      := Ord(style);
+    FMaps[style].Hint     := HINT_TEXT[style];
+    FMaps[style].ShowHint := True;
+  end;
+  Inc(s.FTop, 29);
+end;
+
+procedure Twnd_options.MapClick(Sender: TObject);
+begin
+  opt_worldmap := TWorldMapStyle(TLabel(Sender).Tag);
+  ShowValues;
+  GtaEditor.saveeditorinfo;
 end;
 
 procedure Twnd_options.BuildAutosave(s: Twnd_section);
@@ -442,7 +530,7 @@ begin
   Application.QueueAsyncCall(ReturnFocus, 0);
 end;
 
-// La luz del juego (u_gamelight). Tag: 0, usarla; 1, Prelight Fix; 2 y 3, clima y hora, con
+// La luz del juego (u_gamelight). Tag: 0, usarla; 1, Prelight Fix; 4, GameInside; 2 y 3, clima y hora, con
 // el signo de la flecha.
 procedure Twnd_options.GameLightClick(Sender: TObject);
 var
@@ -457,8 +545,9 @@ begin
     1: opt_prelightfix := not opt_prelightfix;
     2: opt_weather := (Min(opt_weather, count - 1) + step + count) mod count;
     3: opt_hour := (opt_hour + step + 24) mod 24;
+    4: opt_inside := not opt_inside;
   end;
-  if Abs(TLabel(Sender).Tag) <> 2 then
+  if (Abs(TLabel(Sender).Tag) in [2, 4]) = False then
     GtaEditor.reloadmodels;   // la luz propia va guardada en sus listas de dibujado
   ShowValues;
   GtaEditor.saveeditorinfo;
@@ -504,21 +593,54 @@ begin
   GtaEditor.saveeditorinfo;
 end;
 
+procedure Twnd_options.RulerClick(Sender: TObject);
+begin
+  Ruler.Mode := TRulerMode(TLabel(Sender).Tag);
+  ShowValues;
+  GtaEditor.saveeditorinfo;
+end;
+
+procedure Twnd_options.PartClick(Sender: TObject);
+begin
+  Ruler.SwitchPart(TRulerPart(TLabel(Sender).Tag));
+  ShowValues;
+  GtaEditor.saveeditorinfo;
+end;
+
+procedure Twnd_options.PartDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
+begin
+  if Button <> mbRight then
+    exit;
+  Ruler.OnlyPart(TRulerPart(TLabel(Sender).Tag));
+  ShowValues;
+  GtaEditor.saveeditorinfo;
+end;
+
 procedure Twnd_options.ShowValues;
 var
+  rule: TRulerMode;
+  part: TRulerPart;
   mode: THitboxMode;
   names: TGroupNames;
+  style: TWorldMapStyle;
   i: integer;
   other: boolean;
 begin
   Refresh_(nil);
+  for style := Low(TWorldMapStyle) to High(TWorldMapStyle) do
+    FSections[osWorldMap].Mark_(FMaps[style], style = opt_worldmap);
   for mode := Low(THitboxMode) to High(THitboxMode) do
     FSections[osObjects].Mark_(FHitbox[mode], mode = opt_hitbox);
   for names := Low(TGroupNames) to High(TGroupNames) do
     FSections[osObjects].Mark_(FNames[names], names = opt_groupnames);
+  for rule := Low(TRulerMode) to High(TRulerMode) do
+    FSections[osAxes].Mark_(FRuler[rule], rule = Ruler.Mode);
+  for part := Low(TRulerPart) to High(TRulerPart) do
+    FSections[osAxes].Mark_(FRulerParts[part], (part in Ruler.Parts) and (Ruler.Magnet or (part in RULER_SHOW)));
   FSections[osObjects].Mark_(FNotes, opt_tagnotes);
   FSections[osLight].Mark_(FGameLight, opt_gamelight);
   FSections[osLight].Mark_(FPrelight, opt_prelightfix);
+  FSections[osLight].Mark_(FInside, opt_inside);
   PrepareGameLight(working_gta_dir);   // para saber los nombres
   FWeather.Caption := WeatherName(opt_weather);
   FHour.Caption    := Format('%d:00', [opt_hour]);

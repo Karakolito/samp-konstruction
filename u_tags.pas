@@ -159,7 +159,7 @@ end;
 
 function HasTag(inst: TINST): boolean;
 begin
-  Result := (inst.deleted = False) and
+  Result := (inst.deleted = False) and (inst.unseen = False) and
     ((opt_tagnotes and (inst.note <> '')) or (opt_tagstatic and inst.isstatic));
 end;
 

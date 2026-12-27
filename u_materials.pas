@@ -8,7 +8,10 @@
 
   Twnd_materials es el cuadro para elegir el index. Sale junto al Texture Finder
   mientras haya un objeto seleccionado; Sync lo muestra y lo oculta. Su color y su
-  texto se cambian en Twnd_colortext. }
+  texto se cambian en Twnd_colortext.
+
+  Tambien sirven para un objeto que no esta en el mapa, como los del pincel: con SetGuest
+  los cambios van a ese y no a lo seleccionado, y no se pueden deshacer. }
 unit u_materials;
 
 {$mode delphi}
@@ -17,7 +20,7 @@ interface
 
 uses
   Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls, OpenGL12, RenderWareDFF,
-  u_Objects, u_overlay, u_theme;
+  u_Objects, u_overlay, u_theme, u_objfinder;
 
 const
   MAX_MATERIALS = 16;
@@ -26,8 +29,17 @@ type
   // Cambia un material de un objeto. remove: que recupere el original.
   TMaterialEdit = procedure(var material: TObjectMaterial; var remove: boolean) of object;
 
+  // Uno de los objetos que se cambian. ipl: -1 si no esta en el mapa.
+  TSubject = record
+    ipl, item: integer;
+    inst: TINST;
+  end;
+  TSubjects = array of TSubject;
+
   Twnd_materials = class(TOverlayPanel)
   private
+    FGuest: TINST;              // ver SetGuest
+    FGuestModel: TModelPreview;
     FScroll: TScrollBox;
     FBox: TPaintBox;
     FCount: integer;
@@ -45,6 +57,9 @@ type
     FCopied, FCopiedAll: TObjectMaterials;
     FHide: TLabel;
     FHiding: boolean;       // lo que hace PutHidden: ocultar o volver a mostrar
+    function Subjects: TSubjects;
+    procedure Remember(const which: TSubject);
+    function ModelOf(inst: TINST): TDffLoader;
     procedure SyncPanel;
     procedure PutTexture(var material: TObjectMaterial; var remove: boolean);
     procedure Rebuild(inst: TINST);
@@ -65,6 +80,10 @@ type
     destructor Destroy; override;
     procedure HidePanel; override;
     procedure Sync;         // en cada imagen
+    // Desde ahora se cambia ese objeto, que no esta en el mapa; model, el suyo ya cargado.
+    // Con nil vuelve a ser lo seleccionado. Son de quien llama, que debe quitarlos antes de liberarlos.
+    procedure SetGuest(inst: TINST; model: TModelPreview);
+    function Subject: TINST;   // el que se ensena, o nil
     // Pone la textura en el index elegido de los objetos seleccionados.
     function Apply(model: integer; const txd, texture: string): boolean;   // si ha cambiado alguno
     // Aplica un cambio al index elegido de los objetos seleccionados y devuelve en
@@ -77,6 +96,7 @@ type
     procedure CopyFormat;
     procedure PasteFormat;
     property Count: integer read FCount;   // cuantos materiales tiene el modelo
+    property Guest: TINST read FGuest;
   end;
 
 var
@@ -95,10 +115,31 @@ function Quoted(const text: string): string;
 // Lo que cambia la transparencia: translucent, si alguna textura o color nuevos dejan ver
 // lo de detras; faint, si ademas deben verse por tenues que sean (textos y colores).
 procedure MaterialsAlpha(const materials: TObjectMaterials; out translucent, faint: boolean);
+// Si alguna textura nueva es muy tenue, como un cristal: ver TextureFaint.
+function MaterialsFaint(const materials: TObjectMaterials): boolean;
 
 // Dibuja un modelo con sus texturas cambiadas. marked: index que se resalta, o -1.
 procedure DrawWithMaterials(model: TDffLoader; const materials: TObjectMaterials; marked: integer;
   textures: TList; highlight: integer; nightcolors: boolean);
+
+type
+  // Lo anterior de un objeto del mapa, ya calculado: se usa en cada imagen, y buscar las
+  // texturas por su nombre es lento. Vale mientras sean los mismos materiales.
+  TMaterialLook = class
+  private
+    FMaterials: TObjectMaterials;   // la misma lista, no una copia
+    FVersion: integer;              // la de looksversion
+    FChanges: TMaterialChanges;
+  public
+    Translucent, Faint: boolean;    // de MaterialsAlpha
+    Dim: boolean;                   // de MaterialsFaint
+  end;
+
+// nil si no tiene materiales cambiados.
+function MaterialsLook(inst: TINST): TMaterialLook;
+// Como DrawWithMaterials. look puede ser nil, si solo hay que resaltar marked.
+procedure DrawLook(model: TDffLoader; look: TMaterialLook; marked: integer; textures: TList;
+  highlight: integer; nightcolors: boolean);
 
 const
   NOTE_LENGTH = 120;   // letras; Texture Studio lee las 63 primeras
@@ -114,7 +155,7 @@ procedure TextToExtras(const text: string; inst: TINST);
 // forscreen: en UTF-8, para verlo o copiarlo; si no, como lo lee Pawn. withstatic: que no
 // falte esa linea; solo la entiende el streamer, asi que con CreateObject no vale en un
 // servidor, pero el .map la lleva para recordarlo. Sin ella lo dice el comentario, con
-// STATIC_TAG al final, para que al importar no se pierda. El prefab y el grupo van siempre ahi (PrefabTag, GroupTag).
+// STATIC_TAG al final, para que al importar no se pierda. El prefab y los grupos van siempre ahi (PrefabTag, GroupTag).
 procedure AddObjectCode(lines: TStrings; inst: TINST; dynamic, withstatic: boolean; forscreen: boolean = False;
   const variable: string = 'tmpobjid');
 
@@ -137,7 +178,7 @@ procedure ReadNote(const comment: string; inst: TINST);
 implementation
 
 uses
-  Windows, StrUtils, LazUTF8, rwtxd, textparser, u_edit, u_gllabel, u_texviewer, u_objfinder, u_texfinder, u_colortext, u_groups, u_prefabs;
+  Windows, StrUtils, LazUTF8, rwtxd, textparser, u_edit, u_gllabel, u_texviewer, u_texfinder, u_colortext, u_groups, u_prefabs;
 
 const
   BOX_WIDTH = 236;
@@ -234,19 +275,36 @@ begin
 end;
 
 function ExtrasToText(inst: TINST): string;
+var
+  i: integer;
 begin
-  Result := Format('%d%d:%d.%s', [Ord(inst.isstatic) + 2 * Ord(inst.rawcar), inst.group, inst.prefab, Encode(inst.note)]);
+  Result := IntToStr(Ord(inst.isstatic) + 2 * Ord(inst.rawcar));
+  for i := 0 to High(inst.groupids) do
+    Result := Result + IntToStr(inst.groupids[i]) + '+';
+  Result := Result + Format(':%d.%s', [inst.prefab, Encode(inst.note)]);
 end;
 
 procedure TextToExtras(const text: string; inst: TINST);
 var
-  dot, colon: integer;
+  dot, colon, i, id: integer;
+  ids: TGroupIds;
 begin
   inst.isstatic := Pos(Copy(text, 1, 1), '13') > 0;
   inst.rawcar := Pos(Copy(text, 1, 1), '23') > 0;
   dot := Pos('.', text);
   colon := Pos(':', text);
-  inst.group    := StrToIntDef(Copy(text, 2, colon - 2), 0);
+  ids := nil;
+  id  := 0;
+  for i := 2 to colon - 1 do
+    if text[i] in ['0'..'9'] then
+      id := id * 10 + Ord(text[i]) - Ord('0')
+    else
+    begin
+      SetLength(ids, Length(ids) + 1);
+      ids[High(ids)] := id;
+      id := 0;
+    end;
+  inst.groupids := ids;
   inst.prefab   := StrToIntDef(Copy(text, colon + 1, dot - colon - 1), 0);
   inst.note     := Decode(Copy(text, dot + 1, MaxInt));
 end;
@@ -306,6 +364,7 @@ var
   // resultado, y las imagenes de los textos intermedios se borran.
   livematerials: array of pointer;   // los newmaterials de esos objetos
   livetexts: TStringList;            // sus claves en loadedtextures
+  looksversion: integer = 0;             // cambia al borrar alguna: ver MaterialsLook
 
 // Se lee del IMG la primera vez que hace falta y ya no se descarga.
 function MaterialTexture(const txd, texture: string): GLuint;
@@ -723,25 +782,80 @@ begin
   end;
 end;
 
+function MaterialsFaint(const materials: TObjectMaterials): boolean;
+var
+  i: integer;
+begin
+  Result := False;
+  for i := 0 to High(materials) do
+    if (materials[i].text = '') and TextureFaint(MaterialGL(materials[i])) then
+      exit(True);
+end;
+
+function ChangesOf(const materials: TObjectMaterials): TMaterialChanges;
+var
+  i: integer;
+begin
+  FillChar(Result, SizeOf(Result), 0);
+  Result.marked := -1;
+  for i := 0 to High(materials) do
+    if InRange(materials[i].index, 0, MAX_MATERIALS - 1) then
+    begin
+      Result.textures[materials[i].index] := MaterialGL(materials[i]);
+      Result.tints[materials[i].index]    := MaterialTint(materials[i]);
+      if materials[i].text <> '' then
+        Result.texts := Result.texts or (1 shl materials[i].index);
+    end;
+end;
+
 procedure DrawWithMaterials(model: TDffLoader; const materials: TObjectMaterials; marked: integer;
   textures: TList; highlight: integer; nightcolors: boolean);
 var
   changes: TMaterialChanges;
   i: integer;
 begin
-  FillChar(changes, SizeOf(changes), 0);
+  changes        := ChangesOf(materials);
   changes.marked := marked;
-  for i := 0 to High(materials) do
-    if InRange(materials[i].index, 0, MAX_MATERIALS - 1) then
-    begin
-      changes.textures[materials[i].index] := MaterialGL(materials[i]);
-      changes.tints[materials[i].index]    := MaterialTint(materials[i]);
-      if materials[i].text <> '' then
-        changes.texts := changes.texts or (1 shl materials[i].index);
-    end;
   for i := 0 to High(livematerials) do
     if (marked < 0) and (livematerials[i] = pointer(materials)) then
       changes.marked := MaxInt;   // ninguno, pero asi no guarda el dibujo
+  model.DrawChanged(changes, textures, highlight, nightcolors);
+end;
+
+function MaterialsLook(inst: TINST): TMaterialLook;
+begin
+  if Length(inst.newmaterials) = 0 then
+    exit(nil);
+  Result := TMaterialLook(inst.lookcache);
+  if Result = nil then
+  begin
+    Result    := TMaterialLook.Create;
+    inst.lookcache := Result;
+  end
+  else if (pointer(Result.FMaterials) = pointer(inst.newmaterials)) and (Result.FVersion = looksversion) then
+    exit;
+  Result.FMaterials := inst.newmaterials;
+  Result.FVersion   := looksversion;
+  Result.FChanges   := ChangesOf(inst.newmaterials);
+  MaterialsAlpha(inst.newmaterials, Result.Translucent, Result.Faint);
+  Result.Dim := MaterialsFaint(inst.newmaterials);
+end;
+
+procedure DrawLook(model: TDffLoader; look: TMaterialLook; marked: integer; textures: TList;
+  highlight: integer; nightcolors: boolean);
+var
+  changes: TMaterialChanges;
+  i: integer;
+begin
+  if look = nil then
+    FillChar(changes, SizeOf(changes), 0)
+  else
+    changes := look.FChanges;
+  changes.marked := marked;
+  if (look <> nil) and (marked < 0) then
+    for i := 0 to High(livematerials) do
+      if livematerials[i] = pointer(look.FMaterials) then
+        changes.marked := MaxInt;   // como en DrawWithMaterials
   model.DrawChanged(changes, textures, highlight, nightcolors);
 end;
 
@@ -1233,6 +1347,73 @@ begin
     SameText(material.texture, HIDDEN_TEXTURE);
 end;
 
+procedure Twnd_materials.SetGuest(inst: TINST; model: TModelPreview);
+begin
+  EndLive;
+  FGuest      := inst;
+  FGuestModel := model;
+  FShown      := '';
+end;
+
+function Twnd_materials.Subject: TINST;
+begin
+  Result := FGuest;
+  if (Result = nil) and (GtaEditor.lb_selection.Items.Count > 0) and GtaEditor.objectexists(selipl, selitem) then
+    Result := city.IPL[selipl].InstObjects[selitem];
+end;
+
+// Los que se cambian. En SA-MP solo se puede con objetos creados, no con los del mapa del juego.
+function Twnd_materials.Subjects: TSubjects;
+var
+  i, n: integer;
+  inst: TINST;
+begin
+  if FGuest <> nil then
+  begin
+    SetLength(Result, 1);
+    Result[0].ipl  := -1;
+    Result[0].item := -1;
+    Result[0].inst := FGuest;
+    exit;
+  end;
+  SetLength(Result, GtaEditor.lb_selection.Items.Count);
+  n := 0;
+  for i := 0 to High(Result) do
+  begin
+    textparser.setworkspace(GtaEditor.lb_selection.Items[i]);
+    Result[n].ipl  := textparser.intindex(0);
+    Result[n].item := textparser.intindex(1);
+    if (GtaEditor.objectexists(Result[n].ipl, Result[n].item) = False) or OtherPiece(Result[n].ipl, Result[n].item) then
+      continue;
+    inst := city.IPL[Result[n].ipl].InstObjects[Result[n].item];
+    if (inst.added = False) or NotAnObject(inst) then
+      continue;
+    Result[n].inst := inst;
+    Inc(n);
+  end;
+  SetLength(Result, n);
+end;
+
+// Antes de cambiarlo, para poder deshacer.
+procedure Twnd_materials.Remember(const which: TSubject);
+begin
+  if which.ipl >= 0 then
+    GtaEditor.makeundo(which.ipl, which.item, 1, 'edited');
+end;
+
+// Su modelo, o nil si no esta cargado.
+function Twnd_materials.ModelOf(inst: TINST): TDffLoader;
+var
+  unit3d: TDFFUnit;
+begin
+  Result := nil;
+  if inst = FGuest then
+    exit(FGuestModel.Model);
+  unit3d := LoadedUnit(inst);
+  if unit3d <> nil then
+    Result := unit3d.model;
+end;
+
 constructor Twnd_materials.Create(AOwner: TComponent);
 var
   reset, all: TLabel;
@@ -1316,8 +1497,8 @@ var
   high_: integer;
   unit3d: TDFFUnit;
 begin
-  if (wnd_texfinder = nil) or (wnd_texfinder.Visible = False) or (GtaEditor.lb_selection.Items.Count = 0) or
-    (GtaEditor.objectexists(selipl, selitem) = False) or NotAnObject(city.IPL[selipl].InstObjects[selitem]) then
+  inst := Subject;
+  if (wnd_texfinder = nil) or (wnd_texfinder.Visible = False) or (inst = nil) or NotAnObject(inst) then
   begin
     if Visible then
     begin
@@ -1327,9 +1508,8 @@ begin
     exit;
   end;
 
-  inst   := city.IPL[selipl].InstObjects[selitem];
   unit3d := LoadedUnit(inst);
-  now_   := Format('%d %d %d %d %d %s', [GtaEditor.GlPanel.Height, selipl, selitem, inst.id, Ord(unit3d <> nil), MaterialsToText(inst.newmaterials)]);
+  now_   := Format('%d %p %d %d %s', [GtaEditor.GlPanel.Height, pointer(inst), inst.id, Ord(ModelOf(inst) <> nil), MaterialsToText(inst.newmaterials)]);
   if unit3d <> nil then
     now_ := now_ + Format(' %d', [unit3d.txdref]);
   if Visible and (now_ = FShown) then
@@ -1349,7 +1529,7 @@ end;
 // Vuelve a leer los materiales del objeto: los de su modelo y los cambiados.
 procedure Twnd_materials.Rebuild(inst: TINST);
 var
-  unit3d: TDFFUnit;
+  model: TDffLoader;
   names, textures: TStringList;
   list: TList;
   glids: array[0..MAX_MATERIALS - 1] of GLuint;
@@ -1366,15 +1546,18 @@ begin
   end;
   FCount   := 0;
   FMessage := 'Loading the model...';
-  unit3d   := LoadedUnit(inst);
+  model    := ModelOf(inst);
 
-  if unit3d <> nil then
+  if model <> nil then
   begin
     FMessage := 'This model has no materials.';
     names := TStringList.Create;
-    list  := GtaEditor.modeltextures(unit3d);
+    if inst = FGuest then
+      list := FGuestModel.Textures
+    else
+      list := GtaEditor.modeltextures(LoadedUnit(inst));
     try
-      unit3d.model.ListMaterials(names);
+      model.ListMaterials(names);
       FCount := Min(names.Count, MAX_MATERIALS);
       for i := 0 to FCount - 1 do
       begin
@@ -1523,30 +1706,24 @@ end;
 // Cambia o quita un material en todo lo seleccionado, en un solo paso de deshacer.
 procedure Twnd_materials.Change(const material: TObjectMaterial; remove: boolean);
 var
-  i, k, ipl, item, done: integer;
+  i, k, done: integer;
+  list: TSubjects;
   inst: TINST;
   has: boolean;
 begin
   done := 0;
+  list := Subjects;
   EndLive;
   GtaEditor.makeundogroup;
-  for i := 0 to GtaEditor.lb_selection.Items.Count - 1 do
+  for i := 0 to High(list) do
   begin
-    textparser.setworkspace(GtaEditor.lb_selection.Items[i]);
-    ipl  := textparser.intindex(0);
-    item := textparser.intindex(1);
-    if (GtaEditor.objectexists(ipl, item) = False) or OtherPiece(ipl, item) then
-      continue;
-    inst := city.IPL[ipl].InstObjects[item];
-    // en SA-MP solo se puede con objetos creados, no con los del mapa del juego
-    if (inst.added = False) or NotAnObject(inst) then
-      continue;
+    inst := list[i].inst;
     has := False;
     for k := 0 to High(inst.newmaterials) do
       has := has or (material.index = ALL_INDEXES) or (inst.newmaterials[k].index = material.index);
     if remove and not has then
       continue;
-    GtaEditor.makeundo(ipl, item, 1, 'edited');
+    Remember(list[i]);
     if material.index = ALL_INDEXES then
       inst.newmaterials := nil
     else
@@ -1586,7 +1763,8 @@ end;
 
 function Twnd_materials.Edit(change_: TMaterialEdit; const key: string): integer;
 var
-  i, k, ipl, item: integer;
+  i, k: integer;
+  list: TSubjects;
   inst: TINST;
   material: TObjectMaterial;
   has, remove: boolean;
@@ -1607,22 +1785,16 @@ begin
     if texture <> 0 then
       glDeleteTextures(1, @texture);
     loadedtextures.Delete(k);
+    Inc(looksversion);
   end;
   livetexts.Clear;
   livematerials := nil;
   FLive := key;
 
-  for i := 0 to GtaEditor.lb_selection.Items.Count - 1 do
+  list := Subjects;
+  for i := 0 to High(list) do
   begin
-    textparser.setworkspace(GtaEditor.lb_selection.Items[i]);
-    ipl  := textparser.intindex(0);
-    item := textparser.intindex(1);
-    if (GtaEditor.objectexists(ipl, item) = False) or OtherPiece(ipl, item) then
-      continue;
-    inst := city.IPL[ipl].InstObjects[item];
-    if (inst.added = False) or NotAnObject(inst) then
-      continue;
-
+    inst := list[i].inst;
     material         := Default(TObjectMaterial);
     material.index   := Index;
     material.model   := -1;       // conserva la textura
@@ -1643,7 +1815,7 @@ begin
     // sin cambios: en una seleccion mezclada no todos admiten lo mismo
     if (has = False) and (material.model < 0) and (material.text = '') and (material.color = '0') then
       continue;
-    GtaEditor.makeundo(ipl, item, 1, 'edited');
+    Remember(list[i]);
     inst.newmaterials := WithChange(inst.newmaterials, material, remove);
     if (key <> '') and (inst.newmaterials <> nil) then
     begin
@@ -1686,19 +1858,17 @@ end;
 procedure Twnd_materials.CopyFormat;
 var
   inst: TINST;
-  unit3d: TDFFUnit;
   names: TStringList;
   material: TObjectMaterial;
   obj: Pobjs;
   i, k: integer;
   own: boolean;
 begin
-  if GtaEditor.objectexists(selipl, selitem) = False then
+  inst := Subject;
+  if inst = nil then
     exit;
-  inst   := city.IPL[selipl].InstObjects[selitem];
-  unit3d := LoadedUnit(inst);
-  obj    := FindIDE(inst.id, False);
-  if (unit3d = nil) or (obj = nil) or (FCount = 0) then
+  obj := FindIDE(inst.id, False);
+  if (ModelOf(inst) = nil) or (obj = nil) or (FCount = 0) then
   begin
     ShowToast(FMessage);
     exit;
@@ -1709,7 +1879,7 @@ begin
   FCopiedAll := Copy(inst.newmaterials);
   names := TStringList.Create;
   try
-    unit3d.model.ListMaterials(names);
+    ModelOf(inst).ListMaterials(names);
     for i := 0 to Min(names.Count, MAX_MATERIALS) - 1 do
     begin
       material       := Default(TObjectMaterial);
@@ -1738,9 +1908,9 @@ end;
 
 procedure Twnd_materials.PasteFormat;
 var
-  i, k, ipl, item, done, limit: integer;
+  i, k, done, limit: integer;
+  list: TSubjects;
   inst: TINST;
-  unit3d: TDFFUnit;
   names: TStringList;
   pasted: TObjectMaterials;
 begin
@@ -1752,28 +1922,20 @@ begin
   done := 0;
   EndLive;
   GtaEditor.makeundogroup;
-  for i := 0 to GtaEditor.lb_selection.Items.Count - 1 do
+  list := Subjects;
+  for i := 0 to High(list) do
   begin
-    textparser.setworkspace(GtaEditor.lb_selection.Items[i]);
-    ipl  := textparser.intindex(0);
-    item := textparser.intindex(1);
-    if (GtaEditor.objectexists(ipl, item) = False) or OtherPiece(ipl, item) then
-      continue;
-    inst := city.IPL[ipl].InstObjects[item];
-    if (inst.added = False) or NotAnObject(inst) then
-      continue;
-
+    inst := list[i].inst;
     if inst.id = FCopiedId then
       pasted := Copy(FCopied)     // el mismo modelo: queda identico
     else
     begin
       // otro modelo: solo los index que tenga; los que no se copiaron no cambian
-      limit  := MAX_MATERIALS;
-      unit3d := LoadedUnit(inst);
-      if unit3d <> nil then
+      limit := MAX_MATERIALS;
+      if ModelOf(inst) <> nil then
       begin
         names := TStringList.Create;
-        unit3d.model.ListMaterials(names);
+        ModelOf(inst).ListMaterials(names);
         limit := names.Count;
         names.Free;
       end;
@@ -1782,7 +1944,7 @@ begin
         if FCopiedAll[k].index < limit then
           pasted := WithChange(pasted, FCopiedAll[k], False);
     end;
-    GtaEditor.makeundo(ipl, item, 1, 'edited');
+    Remember(list[i]);
     inst.newmaterials := pasted;
     Inc(done);
   end;
@@ -1802,9 +1964,9 @@ var
   i: integer;
 begin
   Result := False;
-  if GtaEditor.objectexists(selipl, selitem) = False then
+  if Subject = nil then
     exit;
-  with city.IPL[selipl].InstObjects[selitem] do
+  with Subject do
     for i := 0 to High(newmaterials) do
       if newmaterials[i].index = Index then
         Result := IsHidden(newmaterials[i]);
