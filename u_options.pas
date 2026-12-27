@@ -19,7 +19,7 @@ uses
   u_mainpanels, u_ruler, u_worldmap;
 
 type
-  TSection = (osLoading, osWater, osLight, osObjects, osAxes, osWorldMap, osAutosave);
+  TSection = (osLoading, osWater, osLight, osObjects, osAxes, osWorldMap, osAutosave, osUpdates);
 
   Twnd_section = class(TOverlayPanel)
   private
@@ -56,6 +56,8 @@ type
     FAutosave: array[0..5] of TLabel;
     FMaps: array[TWorldMapStyle] of TLabel;
     FGameLight, FWeather, FHour, FPrelight, FInside: TLabel;
+    FUpdate, FUpdateText: TLabel;
+    FAutomatic: TDarkCheck;
     FMinutes: TEdit;             // para otros minutos
     procedure BuildLoading(s: Twnd_section);
     procedure BuildWater(s: Twnd_section);
@@ -64,6 +66,10 @@ type
     procedure BuildAxes(s: Twnd_section);
     procedure BuildWorldMap(s: Twnd_section);
     procedure BuildAutosave(s: Twnd_section);
+    procedure BuildUpdates(s: Twnd_section);
+    procedure UpdateClick(Sender: TObject);
+    procedure UpdateAutomatic(Sender: TObject);
+    procedure UpdateChanged(Sender: TObject);
     procedure MapClick(Sender: TObject);
     procedure GameLightClick(Sender: TObject);
     procedure AutosaveClick(Sender: TObject);
@@ -91,7 +97,7 @@ var
 implementation
 
 uses
-  u_edit, u_tags, u_session, u_hotkeys, u_gamelight;
+  u_edit, u_tags, u_updates, u_session, u_hotkeys, u_gamelight;
 
 const
   PANEL_WIDTH = 330;   // de cada seccion
@@ -237,7 +243,7 @@ end;
 
 constructor Twnd_options.Create(AOwner: TComponent);
 const
-  SECTIONS: array[TSection] of string = ('Loading', 'Water', 'Light and effects', 'Objects', 'Axes and ruler', 'World Map', 'Autosave');
+  SECTIONS: array[TSection] of string = ('Loading', 'Water', 'Light and effects', 'Objects', 'Axes and ruler', 'World Map', 'Autosave', 'Updates');
 var
   s: TSection;
 begin
@@ -255,6 +261,7 @@ begin
       osAxes:     BuildAxes(FSections[s]);
       osWorldMap: BuildWorldMap(FSections[s]);
       osAutosave: BuildAutosave(FSections[s]);
+      osUpdates:  BuildUpdates(FSections[s]);
     end;
     AddSection(FSections[s], PANEL_WIDTH, FSections[s].FTop + 40);
   end;
@@ -263,6 +270,8 @@ end;
 destructor Twnd_options.Destroy;
 begin
   Application.RemoveAsyncCalls(Self);
+  if Updater <> nil then
+    Updater.OnChange := nil;
   inherited;
 end;
 
@@ -553,6 +562,43 @@ begin
   GtaEditor.saveeditorinfo;
 end;
 
+procedure Twnd_options.BuildUpdates(s: Twnd_section);
+begin
+  s.AddText('You have version ' + CurrentVersion, 2, s.FTop, 180, OVERLAY_TEXT);
+  Dec(s.FTop, 3);
+  FUpdate := s.AddChoice('Check now', PANEL_WIDTH - 118, 100, UpdateClick);
+  Inc(s.FTop, 27);
+  FUpdateText := s.AddText('', 2, s.FTop, PANEL_WIDTH - 24, OVERLAY_DIM);
+  Inc(s.FTop, 22);
+  FAutomatic := TDarkCheck.Make(s.FBody, 'Look for updates when the editor opens', 2, s.FTop, PANEL_WIDTH - 24, nil);
+  FAutomatic.TabStop  := False;
+  FAutomatic.Checked  := Updater.Automatic;
+  FAutomatic.OnChange := UpdateAutomatic;
+  Inc(s.FTop, 26);
+  Updater.OnChange := UpdateChanged;
+end;
+
+procedure Twnd_options.UpdateClick(Sender: TObject);
+begin
+  if Updater.State = usAvailable then
+    OpenUpdateWindow
+  else
+    Updater.Check;
+end;
+
+procedure Twnd_options.UpdateAutomatic(Sender: TObject);
+begin
+  Updater.Automatic := FAutomatic.Checked;
+end;
+
+procedure Twnd_options.UpdateChanged(Sender: TObject);
+begin
+  FUpdateText.Caption := Updater.Status;
+  FUpdate.Caption     := 'Check now';
+  if Updater.State = usAvailable then
+    FUpdate.Caption := 'See it...';
+end;
+
 procedure Twnd_options.AutosaveClick(Sender: TObject);
 begin
   SetAutosave(TLabel(Sender).Tag);
@@ -627,6 +673,7 @@ var
   other: boolean;
 begin
   Refresh_(nil);
+  UpdateChanged(nil);
   for style := Low(TWorldMapStyle) to High(TWorldMapStyle) do
     FSections[osWorldMap].Mark_(FMaps[style], style = opt_worldmap);
   for mode := Low(THitboxMode) to High(THitboxMode) do

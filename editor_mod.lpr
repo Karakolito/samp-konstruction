@@ -4,7 +4,7 @@ program editor_mod;
 
 uses
   Interfaces, Forms,
-  u_edit {GtaEditor};
+  u_edit {GtaEditor}, u_updates;
 
 {$R *.res}
 
@@ -14,4 +14,5 @@ begin
   Application.Title := 'SA:MP Konstruction: Map Editor';
   Application.CreateForm(TGtaEditor, GtaEditor);
   Application.Run;
+  Relaunch;     // si se ha instalado una version nueva
 end.

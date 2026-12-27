@@ -16,6 +16,14 @@ C:\lazarus\lazbuild.exe editor_mod.lpi
 
 Para diseñar las ventanas en el IDE, instala antes los controles de `components/`.
 
+## Publicar una versión
+
+El editor avisa de las versiones de GitHub y las instala (`u_updates.pas`). Para que lo haga con una nueva:
+
+1. Sube el número en `editor_mod.lpi` y compila.
+2. Crea en GitHub la versión `vX.Y.Z`, con el mismo número, y un solo `.zip` con `editor_mod.exe`, `GTAINTERFACE.dll`, `newton.dll` y
+   `background.txd`, sin carpetas. Lo que escribas en ella es lo que se lee en el aviso.
+
 ## Usar
 
 `editor_mod.exe` necesita a su lado `GTAINTERFACE.dll`, `newton.dll` y `background.txd`.
@@ -48,6 +56,11 @@ aquí son las de fábrica.
 
 Al abrir el programa, el panel de inicio entra con una animación de unos dos segundos y medio (`u_intro.pas`; las piezas del logo las hace `logo.py`); cualquier tecla o un clic en
 la vista la salta. No sale si en Windows están apagados los efectos de animación.
+
+Al abrirse mira en GitHub si hay una versión nueva; no envía nada de tus mapas. Si la hay, sale un botón debajo del panel de inicio y
+junto a "Menu" al abrir el menú: enseña las novedades y "Update and restart" la instala y vuelve a abrir el editor, con el proyecto
+guardado. Si algo falla, se queda la que había. "Skip this version" no avisa más de esa. En "Editor Options" > "Updates" se puede buscar
+a mano o quitar la búsqueda al abrir.
 
 "Map Options" hace lo mismo que el panel de inicio y además guarda (Ctrl+S), importa desde el portapapeles
 ("Import Paste"), borra el mapa y muestra su código. Importar añade los objetos de un `.pwn` o `.txt` al mapa

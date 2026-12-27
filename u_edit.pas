@@ -127,6 +127,7 @@ type
     streamlimit: TTrackbar_32;
     renderpredabbtn: TBitBtn;
     dimmer: TMotion;             // lo oscurecida que esta la vista, con el menu abierto
+    btn_update: TDarkButton;     // hay una version nueva: ver showupdate
     btn_menu: TDarkButton;       // en la esquina de la vista, encima de los FPS
     pnl_addide: TPanel;
     Label9:    TLabel;
@@ -264,6 +265,8 @@ type
     procedure startoptions;
     procedure startoptionsdone;
     procedure showcorners;
+    procedure showupdate;
+    procedure btn_updateClick(Sender: TObject);
     procedure playintro;
     procedure skipintro;
     procedure startchosen(Sender: TObject);
@@ -875,7 +878,7 @@ function GetOpenGLPos(X, Y: integer): Tvector3f;   // el punto del mapa dibujado
 
 implementation
 
-uses LazFileUtils, u_workaxes, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups;
+uses LazFileUtils, u_workaxes, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups, u_updates;
 
 {$R *.lfm}
 
@@ -3931,6 +3934,7 @@ begin
   redostates := TStringList.Create;
   redosteps  := TStringList.Create;
   createmenus;
+  Updater.Start;
 
   // La carpeta del juego puede indicarse como primer parametro; si no, es la del editor.
   if DirectoryExists(ParamStr(1)) then
@@ -4063,6 +4067,7 @@ begin
   if CheckBox1.Checked = True then
     btn_buildworldClick(btn_buildworld);
 
+  showupdate;
   if maploaded = False then
     exit;
 
@@ -5236,6 +5241,10 @@ begin
   btn_menu := TDarkButton.Make(Self, #$E2#$89#$A1 + '  Menu', 0, 0, 74, MENU_H, btn_menuClick);   // tres rayas
   btn_menu.TabStop := False;
   btn_menu.Visible := False;
+  btn_update := TDarkButton.Make(Self, '', 0, 0, 200, MENU_H, btn_updateClick);
+  btn_update.TabStop := False;
+  btn_update.Primary := True;
+  btn_update.Visible := False;
   btn_axes := TDarkButton.Make(Self, 'Axes: map', 0, 0, 96, MENU_H, btn_axesClick);
   btn_axes.TabStop  := False;
   btn_axes.ShowHint := True;
@@ -5351,6 +5360,7 @@ begin
   anything := selected;
   selected := selected and vehicleselected and (inmenu = False);
   showcorners;
+  showupdate;
   if caricon.Visible <> selected then
     caricon.Visible := selected;
   if (wnd_carcolors <> nil) and wnd_carcolors.Visible then
@@ -6359,6 +6369,51 @@ begin
   // deja su sitio al de los colores del vehiculo cuando sale
   if hiddenicon.Visible and (caricon <> nil) and ((hiddenicon.Left = caricon.Left) = caricon.Visible) then
     hiddenicon.Place(GlPanel, 2 + Ord(caricon.Visible));
+end;
+
+// El boton de la version nueva: solo en el inicio, debajo del panel, y en el menu, arriba, para no
+// estorbar mientras se construye. Alli basta con un aviso.
+procedure TGtaEditor.showupdate;
+var
+  corner: TPoint;
+  atstart: boolean;
+  text: string;
+begin
+  Updater.Poll;
+  atstart := (wnd_start <> nil) and wnd_start.Visible;
+  if (Updater.Notice = False) or (Intro.Running) or ((atstart or inmenu) = False) then
+  begin
+    if btn_update.Visible then
+      btn_update.Visible := False;
+    if hasopenmap and (starting = False) and (inmenu = False) then
+    begin
+      text := Updater.TakeToast;
+      if text <> '' then
+        ShowToast(text);
+    end;
+    exit;
+  end;
+
+  text := Format('Version %s is available', [Updater.Release.name]);
+  if btn_update.Caption <> text then
+    btn_update.Caption := text;
+  corner := ScreenToClient(GlPanel.ClientToScreen(Point(0, 0)));
+  if atstart and (wnd_start.Top + wnd_start.Height + 12 + 34 <= corner.y + GlPanel.Height) then
+    btn_update.SetBounds(wnd_start.Left, wnd_start.Top + wnd_start.Height + 12, wnd_start.Width, 34)
+  else if btn_menu.Visible then
+    btn_update.SetBounds(btn_menu.Left + btn_menu.Width + 6, btn_menu.Top, 200, MENU_H)
+  else
+    btn_update.SetBounds(corner.x + OVERLAY_GAP, corner.y + OVERLAY_GAP, 200, MENU_H);
+  if btn_update.Visible = False then
+  begin
+    btn_update.Visible := True;
+    btn_update.BringToFront;
+  end;
+end;
+
+procedure TGtaEditor.btn_updateClick(Sender: TObject);
+begin
+  OpenUpdateWindow;
 end;
 
 // Las opciones del editor antes de cargar nada, por si alguna impide abrir los mapas.
@@ -8127,6 +8182,8 @@ begin
       Result := Result or TOverlayPanel(Controls[i]).Covers(x, y);
   if (btn_menu <> nil) and btn_menu.Visible then
     Result := Result or PtInRect(btn_menu.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
+  if (btn_update <> nil) and btn_update.Visible then
+    Result := Result or PtInRect(btn_update.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
   if (btn_axes <> nil) and btn_axes.Visible then
     Result := Result or PtInRect(btn_axes.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
   if (btn_count <> nil) and btn_count.Visible then
