@@ -181,7 +181,9 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure Open(swap: boolean = False; vehicles: boolean = False);
-    procedure GoToPlaced(item: integer);   // la camara va a ese objeto creado
+    // La camara va a ese objeto: uno creado o, con ipl, cualquiera del mapa.
+    procedure GoToPlaced(item: integer; ipl: integer = -1);
+    procedure TogglePlaced;    // se abre en "Placed"; si ya estaba, se cierra
     procedure UpdatePlaced;    // con "Placed"; ver arriba
     procedure UpdatePreview;   // vista previa en el mapa; ver arriba
     procedure DrawPreview;
@@ -1511,7 +1513,7 @@ end;
 
 // Pone la camara delante de un objeto, a una distancia a la que se vea entero. Prueba
 // varios lados, empezando por el que ya se miraba, hasta que nada lo tape.
-procedure Twnd_objfinder.GoToPlaced(item: integer);
+procedure Twnd_objfinder.GoToPlaced(item: integer; ipl: integer = -1);
 const
   SIDES: array[0..7] of integer = (0, 45, -45, 90, -90, 135, -135, 180);
   PITCHES: array[0..2] of integer = (20, 50, 0);
@@ -1588,7 +1590,9 @@ var
   end;
 
 begin
-  inst := city.IPL[High(city.IPL)].InstObjects[item];
+  if ipl < 0 then
+    ipl := High(city.IPL);
+  inst := city.IPL[ipl].InstObjects[item];
   if FGhostId <> inst.id then
   begin
     HideGhosts;
@@ -1618,7 +1622,7 @@ begin
     begin
       pitch := PITCHES[k];
       Stand(heading + DegToRad(SIDES[i]));
-      if GtaEditor.pickobject(GtaEditor.GlPanel.Width div 2, GtaEditor.GlPanel.Height div 2) = gluint(MakeLong(High(city.IPL), item)) then
+      if GtaEditor.pickobject(GtaEditor.GlPanel.Width div 2, GtaEditor.GlPanel.Height div 2) = gluint(MakeLong(ipl, item)) then
         exit;
     end;
   pitch := PITCHES[0];
@@ -2204,6 +2208,18 @@ end;
 procedure Twnd_objfinder.PlacedClick(Sender: TObject);
 begin
   SetSection(fsPlaced);
+end;
+
+procedure Twnd_objfinder.TogglePlaced;
+begin
+  if Visible and (FSection = fsPlaced) then
+  begin
+    HidePanel;
+    exit;
+  end;
+  GtaEditor.openobjfinder;
+  if FSection <> fsPlaced then
+    SetSection(fsPlaced);
 end;
 
 procedure Twnd_objfinder.RecentChanged;

@@ -252,11 +252,20 @@ centro. "Object options" tiene un botón por eje: clic gira 90° y clic derecho,
 Ahí mismo, "Hide" (H) oculta lo seleccionado para trabajar con lo que tapa: no se ve ni se puede elegir, pero se guarda
 y se exporta igual. Shift+H, o el icono del ojo tachado junto al de la cámara, vuelve a mostrarlo todo; también se
 muestra al cerrar el mapa, al elegirlo en la lista de objetos creados o al deshacer algo suyo.
-Para trabajar en algo construido en diagonal, "Set as pivot" (V), en "Object options", hace de lo seleccionado el pivote: queda con
+Junto a "Menu", "Obj(s): X  Rem(s): X" dice cuántos objetos hay creados y cuántos del juego borrados; un clic abre "Placed", en el
+"Object Finder".
+
+El botón "Axes", junto a "Menu", pone los ejes en el ángulo de lo que se está construyendo, para trabajar en un mapeo que no va
+recto con el mapa. "Pick it in the view" lo toma de la vista: un clic en un borde (una pared, un bordillo; el más cercano al ratón se
+ve en amarillo) o una línea trazada arrastrando. También se puede escribir en grados, ajustar con los botones de 1 y 0,1, o tomar el
+del objeto seleccionado; con "Take the slope too", además su inclinación. Los siguen las flechas, los anillos, Q/E, lo que se pega con
+Shift, la regla y los pasos del panel del objeto. Se guarda con el mapa, y N cambia entre esos ejes y los del mapa.
+
+Si es mejor seguir a un objeto concreto, "Set as pivot" (V), en "Object options", hace de lo seleccionado el pivote: queda con
 una caja naranja y los ejes toman su giro en vez del del mapa, se elija lo que se elija. Lo siguen las flechas, los anillos,
 Q/E, lo que se pega con Shift, la regla y los pasos del panel del objeto; al arrastrar se lee lo recorrido por ese eje. Vale
 también un objeto del juego. Con la casilla "Turn around the pivot" los giros son alrededor de él; sin ella, cada selección gira
-en su sitio. V otra vez lo quita. No se guarda con el mapa.
+en su sitio. V otra vez lo quita. Mientras hay uno se ve "Pivot" arriba a la izquierda; un clic lleva la cámara hasta él. No se guarda con el mapa.
 
 "Bring to camera" (Shift+C) trae lo seleccionado delante de la cámara, sin girarlo y conservando las distancias entre los objetos.
 

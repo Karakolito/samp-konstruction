@@ -50,7 +50,7 @@ var
 implementation
 
 uses
-  u_edit, u_gllabel, u_Objects, u_prefabs, u_pivot, u_gizmo;
+  u_edit, u_gllabel, u_Objects, u_prefabs, u_workaxes, u_gizmo;
 
 const
   PANEL_WIDTH  = 330;
@@ -376,7 +376,7 @@ begin
   action := TLabel(Sender).Tag;
   Apply(FMoveStep);
   d[Abs(action) - 1] := Sign(action) * nudgemp;
-  d := Pivot.ToMap(d);
+  d := FrameToMap(d);
   GtaEditor.nudgeselection(d[0], d[1], d[2], 0, 0, 0);
 end;
 
@@ -407,7 +407,7 @@ var
 begin
   if ReadNumbers(FOffset.Text, v) = 3 then
   begin
-    v := Pivot.ToMap(v);
+    v := FrameToMap(v);
     GtaEditor.nudgeselection(v[0], v[1], v[2], 0, 0, 0);
   end
   else

@@ -232,6 +232,12 @@ type
     procedure turnselection(angle: integer; around: integer = 2);
     procedure turnbykey(hk: THotkey);
     procedure switchpivot(remove: boolean);
+    procedure setaxes(x, y, z: double);
+    procedure switchaxes;
+    procedure btn_axesClick(Sender: TObject);
+    procedure btn_countClick(Sender: TObject);
+    procedure pivotmarkClick(Sender: TObject);
+    procedure countobjects;
     procedure bringselection;
     procedure hideselection;
     procedure showhidden;
@@ -404,6 +410,10 @@ type
     { Public declarations }
     cameraicon, brushicon, axisicon, caricon, hiddenicon: TOverlayIcon;
     coordstext, rotationtext: TOverlayText;   // del objeto activo
+    btn_axes: TDarkButton;       // junto a "Menu": el angulo de los ejes
+    btn_count: TDarkButton;      // cuantos objetos hay creados y cuantos del mapa borrados
+    counttime: QWord;            // cuando se contaron
+    pivotmark: TOverlayText;     // a su lado, mientras haya pivote
     loadcard: TLoadingCard;
     materials: TStrings;         // donde TDFFLoader escribe sus materiales
     logger: TMemo;               // el de wnd_log
@@ -863,7 +873,7 @@ function GetOpenGLPos(X, Y: integer): Tvector3f;   // el punto del mapa dibujado
 
 implementation
 
-uses LazFileUtils, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups;
+uses LazFileUtils, u_workaxes, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups;
 
 {$R *.lfm}
 
@@ -3410,6 +3420,8 @@ end; // not picking: water.
   else
   begin
     RawPlacer.Draw;   // antes que nada que tape el suelo
+    if cleanview = False then
+      AxisPicker.Draw;
     Painter.Draw;
     if cleanview = False then
     begin
@@ -4397,6 +4409,13 @@ begin
     exit;
   end;
   hk := HotkeyOf(key, Shift);
+  if AxisPicker.Active and (key = VK_ESCAPE) then
+  begin
+    AxisPicker.Cancel;
+    escused := True;
+    key := 0;
+    exit;
+  end;
   if RawPlacer.Active and not (ActiveControl is TCustomEdit) then
     case key of
       VK_ESCAPE:
@@ -4606,6 +4625,12 @@ begin
           switchpivot(Pivot.Active);
         turnheld := True;
       end;
+      hkAxes:
+      begin
+        if turnheld = False then
+          switchaxes;
+        turnheld := True;
+      end;
       hkTurnLeft..hkTurnYRight:
       begin
         if (turnheld = False) and (lb_selection.Items.Count > 0) then
@@ -4756,6 +4781,13 @@ begin
   if (Sender <> nil) and (button = mbLeft) and RawPlacer.Active then
   begin
     RawPlacer.Drop(ssCtrl in Shift);
+    exit;
+  end;
+
+  if (Sender <> nil) and (button = mbLeft) and AxisPicker.Active then
+  begin
+    if gcp = False then
+      AxisPicker.Press(X, Y);
     exit;
   end;
 
@@ -4961,6 +4993,7 @@ begin
 	Snapper.Map  := not Reg.ValueExists('snap_map') or Reg.readbool('snap_map');
 
 	Pivot.Around := not Reg.ValueExists('pivot_turn') or Reg.readbool('pivot_turn');
+	WorkAxes.Slope := Reg.ValueExists('axes_slope') and Reg.readbool('axes_slope');
 
 	Ruler.Mode   := rmMoving;
 	if Reg.ValueExists('ruler') then
@@ -5097,7 +5130,7 @@ procedure TGtaEditor.GlPanelDblClick(Sender: TObject);
 var
   pt: TPoint;
 begin
-  if inmenu or starting or Painter.Active then
+  if inmenu or starting or Painter.Active or AxisPicker.Active then
     exit;
   GetCursorPos(pt);
   pt := GlPanel.ScreenToClient(pt);
@@ -5172,6 +5205,9 @@ var
 begin
   corner := ScreenToClient(GlPanel.ClientToScreen(Point(0, 0)));
   btn_menu.SetBounds(corner.x + OVERLAY_GAP, corner.y + OVERLAY_GAP, 74, MENU_H);
+  btn_axes.SetBounds(btn_menu.Left + btn_menu.Width + 6, btn_menu.Top, 96, MENU_H);
+  btn_count.SetBounds(btn_axes.Left + btn_axes.Width + 6, btn_menu.Top, btn_count.Width, MENU_H);
+  pivotmark.SetBounds(btn_count.Left + btn_count.Width + 6, btn_menu.Top, 66, MENU_H);
 end;
 
 function TGtaEditor.canchangemap: boolean;
@@ -5191,6 +5227,23 @@ begin
   btn_menu := TDarkButton.Make(Self, #$E2#$89#$A1 + '  Menu', 0, 0, 74, MENU_H, btn_menuClick);   // tres rayas
   btn_menu.TabStop := False;
   btn_menu.Visible := False;
+  btn_axes := TDarkButton.Make(Self, 'Axes: map', 0, 0, 96, MENU_H, btn_axesClick);
+  btn_axes.TabStop  := False;
+  btn_axes.ShowHint := True;
+  btn_axes.Visible  := False;
+  btn_count := TDarkButton.Make(Self, '', 0, 0, 130, MENU_H, btn_countClick);
+  btn_count.TabStop  := False;
+  btn_count.ShowHint := True;
+  btn_count.Hint     := 'Objects created, and objects of the game removed. Click to see the ones you placed';
+  btn_count.Visible  := False;
+  pivotmark := TOverlayText.Create(Self);
+  pivotmark.Cursor  := crHandPoint;
+  pivotmark.OnClick := pivotmarkClick;
+  pivotmark.Parent    := Self;
+  pivotmark.NameColor := PIVOT_COLOR;
+  pivotmark.Show_(#$E2#$97#$8F, 'Pivot');   // un punto
+  pivotmark.ShowHint  := True;
+  pivotmark.Visible   := False;
 
   LoadHotkeys;
   wnd_main := Twnd_main.Create(Self);   // en el orden de Twnd_main.ShowSub
@@ -5325,6 +5378,8 @@ begin
       wnd_ingroups.HidePanel;
   if (wnd_group <> nil) and wnd_group.Visible then
     wnd_group.Sync;
+  if wnd_axes <> nil then
+    wnd_axes.Sync;
   if (wnd_brush <> nil) and wnd_brush.Visible then
     wnd_brush.Sync;
   if wnd_brushobject <> nil then
@@ -5565,6 +5620,87 @@ begin
   end;
 end;
 
+// Pone los ejes de trabajo con ese giro. Quita el pivote: si no, seguirian mandando los suyos.
+procedure TGtaEditor.setaxes(x, y, z: double);
+begin
+  Pivot.Clear;
+  WorkAxes.SetAngles(x, y, z);
+end;
+
+// De los ejes de trabajo a los del mapa, o al reves. Sin haberlos elegido, abre su panel.
+procedure TGtaEditor.switchaxes;
+begin
+  if WorkAxes.Active and (Pivot.Active = False) then
+  begin
+    WorkAxes.Active := False;
+    ShowToast('Axes of the map');
+  end
+  else if WorkAxes.Active or WorkAxes.Chosen then
+  begin
+    setaxes(WorkAxes.Angle(0), WorkAxes.Angle(1), WorkAxes.Angle(2));
+    ShowToast('Axes at ' + WorkAxes.Name);
+  end
+  else
+    btn_axesClick(nil);
+end;
+
+// Lo que dice btn_count. Recorre todo el mapa, asi que no se hace en cada imagen.
+procedure TGtaEditor.countobjects;
+const
+  EVERY = 300;   // milisegundos
+  PAD   = 12;
+var
+  L, i, created, removed: integer;
+  text: string;
+begin
+  if GetTickCount64 - counttime < EVERY then
+    exit;
+  counttime := GetTickCount64;
+  created := 0;
+  removed := 0;
+  if city <> nil then
+    for L := 0 to High(city.IPL) do
+      for i := 0 to High(city.IPL[L].InstObjects) do
+        with city.IPL[L].InstObjects[i] do
+          if added then
+          begin
+            if (deleted = False) and (IsRawPos(city.IPL[L].InstObjects[i]) = False) then
+              Inc(created);
+          end
+          else if deleted then
+            Inc(removed);
+  text := Format('Obj(s): %d  Rem(s): %d', [created, removed]);
+  if btn_count.Caption = text then
+    exit;
+  btn_count.Caption     := text;
+  btn_count.Canvas.Font := btn_count.Font;
+  btn_count.Width       := btn_count.Canvas.TextWidth(text) + 2 * PAD;
+  placemenubutton;
+end;
+
+procedure TGtaEditor.btn_countClick(Sender: TObject);
+begin
+  if wnd_objfinder = nil then
+    wnd_objfinder := Twnd_objfinder.Create(Self);
+  wnd_objfinder.TogglePlaced;
+end;
+
+procedure TGtaEditor.pivotmarkClick(Sender: TObject);
+begin
+  Pivot.GoThere;
+end;
+
+procedure TGtaEditor.btn_axesClick(Sender: TObject);
+begin
+  if wnd_axes = nil then
+    wnd_axes := Twnd_axes.Create(Self);
+  closepanels(wnd_axes);
+  if wnd_axes.Visible then
+    wnd_axes.HidePanel
+  else
+    wnd_axes.Open;
+end;
+
 // Lo que hace cada una de TURN_KEYS; tambien los botones de "Object options".
 procedure TGtaEditor.turnbykey(hk: THotkey);
 const
@@ -5579,7 +5715,7 @@ begin
     turnselection(90, AXES[i div 2]);
 end;
 
-// Gira lo seleccionado, en grados, sobre un eje del mapa o del pivote (around: 0 X, 1 Y, 2 Z),
+// Gira lo seleccionado, en grados, sobre un eje del mapa, de trabajo o del pivote (around: 0 X, 1 Y, 2 Z),
 // como los anillos; varios objetos, juntos alrededor de su centro, que es el de los ejes.
 procedure TGtaEditor.turnselection(angle: integer; around: integer);
 var
@@ -5630,8 +5766,8 @@ begin
     center[k] := 0;
     axis[k]   := Ord(k = around);
   end;
-  if Pivot.Active then
-    axis := Pivot.Axes[around];
+  if FrameActive then
+    axis := FrameAxes[around];
   makeundogroup;
   for i := 0 to lb_selection.Items.Count - 1 do
   begin
@@ -5659,9 +5795,9 @@ begin
   for i := 0 to n - 1 do
     with turned[i] do
     begin
-      if Pivot.Active then
+      if FrameActive then
       begin
-        if (n > 1) or Pivot.Around then
+        if (n > 1) or (Pivot.Active and Pivot.Around) then
         begin
           for k := 0 to 2 do
             rel[k] := Location[k] - center[k];
@@ -6176,6 +6312,8 @@ end;
 
 // "Menu" y el icono de la camara no salen hasta que hay un mapa.
 procedure TGtaEditor.showcorners;
+var
+  text: string;
 begin
   if btn_menu.Visible = starting then
     btn_menu.Visible := not starting;
@@ -6183,6 +6321,24 @@ begin
     cameraicon.Visible := not (starting or inmenu);
   if brushicon.Visible <> cameraicon.Visible then
     brushicon.Visible := cameraicon.Visible;
+  if btn_axes.Visible <> cameraicon.Visible then
+    btn_axes.Visible := cameraicon.Visible;
+  if btn_count.Visible <> cameraicon.Visible then
+    btn_count.Visible := cameraicon.Visible;
+  if btn_count.Visible then
+    countobjects;
+  text := 'Axes: map';
+  if WorkAxes.Active then
+    text := 'Axes: ' + WorkAxes.Name;
+  if btn_axes.Caption <> text then
+    btn_axes.Caption := text;
+  if btn_axes.Active <> WorkAxes.Active then
+    btn_axes.Active := WorkAxes.Active;
+  btn_axes.Hint := Trim('Turn the axes to the angle of what you are building  ' + HotkeyText(hkAxes));
+  if pivotmark.Visible <> (cameraicon.Visible and Pivot.Active) then
+    pivotmark.Visible := pivotmark.Visible = False;
+  if pivotmark.Visible then
+    pivotmark.Hint := Trim('Go to ' + Pivot.Name + ', the pivot. Remove it  ' + HotkeyText(hkPivot));
   // solo mientras haya algo oculto
   if hiddenicon.Visible <> (cameraicon.Visible and (hiddencount > 0)) then
     hiddenicon.Visible := hiddenicon.Visible = False;
@@ -6287,7 +6443,7 @@ begin
               objects.Add(format('CreateObject(%d, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f%s);', [id, Location[0], Location[1], Location[2], rux, ruy, ruz, drawdistancetext(draw_distance)]));
             AddObjectCode(objects, city.IPL[L].InstObjects[i], False, True);
           end;
-    Result := MapInfoText + GroupLines + positions.Text + list.Text + objects.Text;
+    Result := MapInfoText + WorkAxes.FileLine + GroupLines + positions.Text + list.Text + objects.Text;
   finally
     positions.Free;
     list.Free;
@@ -6409,6 +6565,7 @@ begin
     clearmap;
     importlines(list);
     ReadMapInfo(list);
+    WorkAxes.Read(list);
     readcamera(list);
     mapedited;
     setcurrentmap(name);
@@ -6499,6 +6656,7 @@ begin
     clearmap;
     importlines(list);
     ReadMapInfo(list);
+    WorkAxes.Read(list);
     readcamera(list);
   finally
     list.Free;
@@ -6652,6 +6810,8 @@ begin
     i := importlines(list);
     if MapInfoEmpty then
       ReadMapInfo(list);
+    if (WorkAxes.Active or WorkAxes.Chosen) = False then
+      WorkAxes.Read(list);
   finally
     list.Free;
   end;
@@ -6801,6 +6961,8 @@ begin
   ClearGroups;
   ClearPlaced;
   Pivot.Clear;
+  AxisPicker.Cancel;
+  WorkAxes.Clear;
   for i := 0 to High(copied) do
     copied[i].groupids := nil;   // eran de los de este mapa
   setcurrentmap('');
@@ -7104,7 +7266,10 @@ begin
     exit;
 
   if button = mbLeft then
+  begin
     Painter.Release;
+    AxisPicker.Release;
+  end;
   if button <> mbRight then
   begin
     dragobject; // lo movido desde la ultima imagen
@@ -7953,6 +8118,12 @@ begin
       Result := Result or TOverlayPanel(Controls[i]).Covers(x, y);
   if (btn_menu <> nil) and btn_menu.Visible then
     Result := Result or PtInRect(btn_menu.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
+  if (btn_axes <> nil) and btn_axes.Visible then
+    Result := Result or PtInRect(btn_axes.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
+  if (btn_count <> nil) and btn_count.Visible then
+    Result := Result or PtInRect(btn_count.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
+  if (pivotmark <> nil) and pivotmark.Visible then
+    Result := Result or PtInRect(pivotmark.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
   if caricon <> nil then
     Result := Result or cameraicon.Covers(x, y) or brushicon.Covers(x, y) or caricon.Covers(x, y) or hiddenicon.Covers(x, y);
 end;
@@ -8389,6 +8560,7 @@ begin
 	Reg.writeinteger('ruler', Ord(Ruler.Mode));
 	Reg.writebool('ruler_magnet', Ruler.Magnet);
 	Reg.writebool('pivot_turn', Pivot.Around);
+	Reg.writebool('axes_slope', WorkAxes.Slope);
 	off := 0;
 	for part := Low(TRulerPart) to High(TRulerPart) do
 		if (part in Ruler.Parts) = False then
@@ -9482,7 +9654,7 @@ begin
   grouphover := nil;
   prefabhover := 0;
   hoveripl   := -1;
-  if (opt_hitbox = hbHover) or nearnote(pt.x, pt.y) then
+  if (opt_hitbox = hbHover) or AxisPicker.Active or nearnote(pt.x, pt.y) then
   begin
     picked := pickobject(pt.x, pt.y);
     if objectexists(loword(picked), hiword(picked)) then
@@ -9744,13 +9916,15 @@ end;
 // Coloca los ejes en lo seleccionado; con varios objetos, axispos es el centro de todos.
 // False si no hay que mostrarlos: los originales del mapa no se pueden mover.
 function TGtaEditor.axisready: boolean;
+const
+  NOWHERE: TVec = (0, 0, 0);   // giran en su sitio
 var
   i, k, n, L, item, gap: integer;
   text: string;
   shown: array of TMapItem;
 begin
   Result := False;
-  if (showaxis = False) or cleanview or Painter.Active then
+  if (showaxis = False) or cleanview or Painter.Active or AxisPicker.Active then
     exit;
 
   if Gizmo.Dragging = False then
@@ -9810,6 +9984,8 @@ begin
   if Pivot.Active then
     Gizmo.UsePivot(Pivot.Axes, Pivot.Place, Pivot.Around, (Length(axisobjs) = 1) and
       (Pivot.IsPivot(axisobjs[0].item.ipl, axisobjs[0].item.item) = False))
+  else if WorkAxes.Active then
+    Gizmo.UsePivot(WorkAxes.Axes, NOWHERE, False, Length(axisobjs) = 1)
   else
     Gizmo.NoPivot;
   Gizmo.Place(Camera, axispos, AxisSpot.At(axispos), GlPanel.Width, GlPanel.Height);
@@ -10058,6 +10234,15 @@ begin
     exit;
   end;
 
+  if AxisPicker.Active then
+  begin
+    Add(KeyHint('Click', 'Axes along the yellow edge', False));
+    Add(KeyHint('Drag', 'Axes along a line', AxisPicker.Pulling));
+    Add(KeyHint('Esc', 'Cancel', False));
+    DrawHints(GlPanel.Width, GlPanel.Height, rows, -1);
+    exit;
+  end;
+
   if Painter.Active then
   begin
     Add(KeyHint('Click', 'Paint one circle', False));
@@ -10103,6 +10288,10 @@ begin
         AddHot(hkPivot, 'Remove pivot', True)
       else if lb_selection.Items.Count > 0 then
         AddHot(hkPivot, 'Set as pivot');
+      if WorkAxes.Active and (Pivot.Active = False) then
+        AddHot(hkAxes, 'Back to the axes of the map', True)
+      else if WorkAxes.Active or WorkAxes.Chosen then
+        AddHot(hkAxes, 'Axes at ' + WorkAxes.Name);
       if lb_selection.Items.Count > 0 then
       begin
         Add(KeyHint('Shift+Drag', 'Select more objects', sweeping));

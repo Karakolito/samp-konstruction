@@ -138,11 +138,16 @@ type
   TOverlayText = class(TCustomControl)
   private
     FName, FText: string;
+    FNameColor: TColor;
   protected
     procedure Paint; override;
   public
+    constructor Create(AOwner: TComponent); override;
     procedure Show_(const name_, text: string);
+    property NameColor: TColor read FNameColor write FNameColor;   // apagado si no se cambia
     property Text: string read FText;
+    property ShowHint;
+    property OnClick;
     property OnMouseUp;
   end;
 
@@ -773,6 +778,12 @@ end;
 
 { TOverlayText }
 
+constructor TOverlayText.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FNameColor := OVERLAY_DIM;
+end;
+
 procedure TOverlayText.Show_(const name_, text: string);
 begin
   if (FText = text) and (FName = name_ + '  ') then
@@ -789,7 +800,7 @@ begin
   Canvas.Pen.Width   := 2;
   Canvas.Rectangle(1, 1, Width, Height);
   Canvas.Font.Assign(Font);
-  Canvas.Font.Color := OVERLAY_DIM;
+  Canvas.Font.Color := FNameColor;
   Canvas.TextOut(10, (Height - Canvas.TextHeight(FText)) div 2, FName);
   Canvas.Font.Color := OVERLAY_TEXT;
   Canvas.TextOut(10 + Canvas.TextWidth(FName), (Height - Canvas.TextHeight(FText)) div 2, FText);

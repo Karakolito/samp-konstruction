@@ -10,7 +10,8 @@
     if Pivot.Active then ... Pivot.Axes, Pivot.Place ...
     Pivot.Draw;              // con la escena ya dibujada
 
-  A u_gizmo se los pasa TGtaEditor.axisready, y u_snap y u_ruler los toman de el. }
+  A u_gizmo se los pasa TGtaEditor.axisready, y u_snap y u_ruler los toman de el. Para un angulo
+  que no sea el de un objeto, u_workaxes. }
 unit u_pivot;
 
 {$mode delphi}
@@ -19,6 +20,9 @@ interface
 
 uses
   VectorTypes, u_gizmo, u_snap, u_Objects;
+
+const
+  PIVOT_COLOR = $001A8CFF;   // BGR: el naranja de Draw, para los controles
 
 type
   TPivot = object
@@ -35,8 +39,7 @@ type
     // objeto este tumbado.
     function Axes: TAxes;
     function Place: TVec;
-    // De una medida por sus ejes a una del mapa; sin pivote, la misma.
-    function ToMap(const v: TVec): TVec;
+    procedure GoThere;     // lleva la camara hasta el
     function Name: string;
     procedure Draw;    // su caja, en naranja
   end;
@@ -44,10 +47,13 @@ type
 var
   Pivot: TPivot;
 
+// Los mismos lados, llamando Z al mas vertical y hacia arriba.
+function UprightAxes(own: TAxes): TAxes;
+
 implementation
 
 uses
-  SysUtils, Math, OpenGL12, u_edit, u_axisspot;
+  SysUtils, Math, OpenGL12, u_edit, u_axisspot, u_objfinder;
 
 procedure TPivot.Put(ipl, index: integer);
 begin
@@ -75,14 +81,17 @@ begin
 end;
 
 function TPivot.Axes: TAxes;
+begin
+  Result := UprightAxes(InstAxes(inst));
+end;
+
+function UprightAxes(own: TAxes): TAxes;
 const
   NOTHING = 1E-6;   // los decimales que sobran de los giros: recto tiene que ser recto
 var
-  own: TAxes;
   up, i, k: integer;
 begin
-  own := InstAxes(inst);
-  up  := 2;
+  up := 2;
   for i := 0 to 1 do
     if abs(own[i][2]) > abs(own[up][2]) + 1E-3 then
       up := i;
@@ -111,17 +120,13 @@ begin
     Result[k] := inst.Location[k];
 end;
 
-function TPivot.ToMap(const v: TVec): TVec;
-var
-  sides: TAxes;
-  k: integer;
+procedure TPivot.GoThere;
 begin
-  Result := v;
   if Active = False then
     exit;
-  sides := Axes;
-  for k := 0 to 2 do
-    Result[k] := sides[0][k] * v[0] + sides[1][k] * v[1] + sides[2][k] * v[2];
+  if wnd_objfinder = nil then
+    wnd_objfinder := Twnd_objfinder.Create(GtaEditor);
+  wnd_objfinder.GoToPlaced(item.item, item.ipl);
 end;
 
 function TPivot.Name: string;

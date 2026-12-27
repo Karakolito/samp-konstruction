@@ -1182,7 +1182,7 @@ var
     end;
     text := 'the map';
     if Gizmo.Framed then
-      text := 'the pivot';
+      text := 'the axes';
     if pick >= 0 then
     begin
       // la direccion del otro, sobre el

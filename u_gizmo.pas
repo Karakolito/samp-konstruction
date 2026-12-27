@@ -1049,7 +1049,7 @@ begin
         begin
           t      := startangle + t;
           t      := t - 360 * Round(t / 360);
-          Result := Result + Format('  (%.*f', [digits, t]) + degree + ' to the pivot)';
+          Result := Result + Format('  (%.*f', [digits, t]) + degree + ' to these axes)';
         end;
         exit;
       end;
