@@ -9,7 +9,7 @@
   Con un objeto seleccionado, el doble clic le pone la textura en el index elegido
   en Twnd_materials; sin el, copia su nombre.
 
-  "Saved": las favoritas; el clic derecho sobre una textura, aqui o en el panel de un
+  Tiene tres pestanas, cada una con su busqueda (FKept). "Saved": las favoritas; el clic derecho sobre una textura, aqui o en el panel de un
   objeto (u_infopanel), la guarda o la quita. "Recent": las ultimas usadas y las pulsadas
   en ese panel. Van al archivo '_textures', junto al programa: una por linea, con S o R
   delante de su Key, que no depende de en que TXD se encontro.
@@ -34,7 +34,7 @@ type
     Key: string;           // igual en las copias de una misma textura
   end;
 
-  TTextureSection = (tsAll, tsSaved, tsRecent);
+  TTextureSection = (tsAll, tsRecent, tsSaved);   // en el orden de las pestanas
 
   Twnd_texfinder = class(TOverlayPanel)
   private
@@ -47,7 +47,11 @@ type
     FDelay: TTimer;
     FFound: integer;
     FSection: TTextureSection;
-    FSavedButton, FRecentButton: TLabel;
+    FTabs: TDarkTabs;
+    FKept: array[TTextureSection] of record    // como se dejo cada una
+      query: string;
+      place: integer;
+    end;
     FSaved, FRecent: TStringList;   // Key; la ultima, al final
     procedure LoadLists;
     procedure SaveLists;
@@ -59,8 +63,8 @@ type
     procedure ListKept(const query: string);
     procedure MarkResults;
     procedure SetSection(section: TTextureSection);
-    procedure SavedClick(Sender: TObject);
-    procedure RecentClick(Sender: TObject);
+    procedure TabChange(Sender: TObject);
+    procedure Reload;
     procedure EnlargeClick(Sender: TObject);
     procedure MarkTexture(index: integer);
     procedure ShowStatus;
@@ -130,7 +134,6 @@ constructor Twnd_texfinder.Create(AOwner: TComponent);
 var
   top: TPanel;
   split: TDarkSplitter;
-  enlarge: TLabel;
 begin
   inherited Create(AOwner);
   FEntries := TList.Create;
@@ -142,16 +145,15 @@ begin
   LoadLists;
 
   Title := 'Texture Finder';
-  FSavedButton  := AddButton('Saved', SavedClick);
-  FRecentButton := AddButton('Recent', RecentClick);
-  FRecentButton.AnchorSideLeft.Control := FSavedButton;
-  FRecentButton.BorderSpacing.Left     := 4;
-  enlarge := AddButton('Enlarge', EnlargeClick);
-  enlarge.AnchorSideLeft.Control := FRecentButton;
+  FTabs := TDarkTabs.Make(Self, 28, TabChange);
+  FTabs.Add('All textures');
+  FTabs.Add('Recent', 'The last ones you used');
+  FTabs.Add('Saved', 'Right-click a texture to save it, or to remove it');
+  AddButton('Enlarge', EnlargeClick);
 
   top := TPanel.Create(Self);
   top.Parent := Self;
-  top.SetBounds(0, 40, 200, 52);   // debajo del titulo
+  top.SetBounds(0, 80, 200, 56);   // debajo de las pestanas
   top.Align  := alTop;
   top.BevelOuter  := bvNone;
   top.ParentColor := True;
@@ -159,7 +161,7 @@ begin
   FSearch := TEdit.Create(Self);
   FSearch.Parent := top;
   StyleField(FSearch);
-  FSearch.SetBounds(2, 5, top.ClientWidth - 4, 19);
+  FSearch.SetBounds(2, 9, top.ClientWidth - 4, 19);
   FSearch.Anchors  := [akLeft, akTop, akRight];
   FSearch.TextHint := 'Texture name, or part of it';
   FSearch.OnChange := SearchChange;
@@ -167,7 +169,7 @@ begin
   FStatus := TLabel.Create(Self);
   FStatus.Parent := top;
   FStatus.Font.Color := OVERLAY_DIM;
-  FStatus.SetBounds(2, 31, 300, 15);
+  FStatus.SetBounds(2, 35, 300, 15);
 
   FUsedBy := TMemo.Create(Self);
   FUsedBy.Parent   := Self;
@@ -216,8 +218,10 @@ begin
   FStatus.Caption := 'Reading the texture list...';
   Update;
   EnsureIndex;
-  if (FSection <> tsAll) or (FResults.Count = 0) then
+  if FResults.Count = 0 then
     RunSearch
+  else if FSection <> tsAll then
+    Reload
   else
     MarkResults;   // se ha podido guardar alguna desde un objeto
   TargetChanged(0);   // si hay un objeto, su cuadro sale despues y avisa
@@ -423,7 +427,7 @@ begin
     if (entry.Key <> list[i]) or ((query <> '') and (Pos(query, LowerCase(entry.Name)) = 0)) then
       continue;
     FResults.Add(entry);
-    FGallery.AddPending(entry.Name, entry.Txd + '.txd', entry.Width, entry.Height);
+    FGallery.AddPending(entry.Name, entry.Txd + '.txd', entry.Width, entry.Height, '', entry.Key);
   end;
   FFound := FResults.Count;
   if query <> '' then
@@ -439,30 +443,41 @@ var
   i: integer;
 begin
   for i := 0 to FResults.Count - 1 do
-    FGallery.Mark(i, FSaved.IndexOf(TTextureEntry(FResults[i]).Key) <> -1);
+    FGallery.Item(i).Marked := FSaved.IndexOf(TTextureEntry(FResults[i]).Key) <> -1;
+  FGallery.Redraw;
 end;
 
-// Pasa a una seccion; si ya estaba en ella, vuelve a la de todas.
+// Pasa a una seccion, que sale como se dejo.
 procedure Twnd_texfinder.SetSection(section: TTextureSection);
 begin
   if FSection = section then
-    section := tsAll;
-  FSection := section;
-  MarkButton(FSavedButton, FSection = tsSaved);
-  MarkButton(FRecentButton, FSection = tsRecent);
-  FSearch.Text := '';   // lo que se escriba despues las filtra
+    exit;
+  FKept[FSection].query := FSearch.Text;
+  FKept[FSection].place := FGallery.Scrolled;
+  if Visible then
+    FGallery.SlideIn(Sign(Ord(section) - Ord(FSection)));
+  FSection     := section;
+  FTabs.Index  := Ord(section);
+  FSearch.Text := FKept[section].query;
   RunSearch;
-  FSearch.SetFocus;
+  FGallery.ScrollTo(FKept[section].place);
+  if Visible then
+    FSearch.SetFocus;
 end;
 
-procedure Twnd_texfinder.SavedClick(Sender: TObject);
+procedure Twnd_texfinder.TabChange(Sender: TObject);
 begin
-  SetSection(tsSaved);
+  SetSection(TTextureSection(FTabs.Index));
 end;
 
-procedure Twnd_texfinder.RecentClick(Sender: TObject);
+// La misma lista, puesta al dia, sin moverse de donde estaba.
+procedure Twnd_texfinder.Reload;
+var
+  place: integer;
 begin
-  SetSection(tsRecent);
+  place := FGallery.Scrolled;
+  RunSearch;
+  FGallery.ScrollTo(place);
 end;
 
 procedure Twnd_texfinder.EnlargeClick(Sender: TObject);
@@ -474,8 +489,6 @@ begin
 end;
 
 procedure Twnd_texfinder.MarkTexture(index: integer);
-var
-  place: integer;
 begin
   FGallery.Mark(index, ToggleSaved(TTextureEntry(FResults[index])));
   if FSection <> tsSaved then
@@ -483,9 +496,7 @@ begin
     SelectTexture(index);
     exit;
   end;
-  place := FGallery.Scrolled;
-  RunSearch;
-  FGallery.ScrollTo(place);
+  Reload;
 end;
 
 { ---- Indice ---- }
@@ -643,7 +654,7 @@ begin
           if found <= MAX_RESULTS then
           begin
             FResults.Add(entry);
-            FGallery.AddPending(entry.Name, entry.Txd + '.txd', entry.Width, entry.Height);
+            FGallery.AddPending(entry.Name, entry.Txd + '.txd', entry.Width, entry.Height, '', entry.Key);
           end;
         end;
       end;

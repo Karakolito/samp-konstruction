@@ -132,7 +132,7 @@ var
 implementation
 
 uses
-  u_edit, u_realmap, u_intro, u_Objects, u_texviewer, u_hotkeys;
+  u_edit, u_realmap, u_intro, u_motion, u_Objects, u_texviewer, u_hotkeys;
 
 const
   MAP_SIZE = 660;      // en pantalla, si cabe
@@ -168,6 +168,7 @@ var
 begin
   inherited Create(AOwner);
   FHeader := LogoTitle;
+  Slides  := False;      // tiene su propia animacion: ver Play
   NoCloseButton;
   for i := 0 to 1 do
   begin
@@ -355,6 +356,7 @@ begin
   FFloor := -1;
   FHover := -1;
   Caption      := 'New Map';
+  Fades        := False;     // lleva FPlace3D
   ClientWidth  := MAP_SIZE + 3 * LEFT_ + AREA_PX;
   ClientHeight := MAP_TOP + FSize + 52;
 

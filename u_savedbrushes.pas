@@ -3,7 +3,7 @@
   Van uno por archivo en la carpeta Brushes del juego; para compartir uno basta con copiar su
   archivo. Dentro hay lineas nombre=valor (TObjectBrush.SaveTo).
 
-  Twnd_savedbrushes es la ventana "Saved brushes", que sale junto al panel "Brush": arriba se
+  Twnd_savedbrushes es la pestana "Saved brushes" del panel "Brush" (u_brushpanel): arriba se
   guarda el pincel actual con un nombre, y cada uno de los guardados se puede cargar, renombrar o
   borrar. Relee la carpeta al abrirse. }
 unit u_savedbrushes;
@@ -78,7 +78,6 @@ const
   ROW_H     = 88;
   THUMB     = 40;
   IMAGES    = 7;       // miniaturas que caben en una fila
-  BODY_H    = LIST_TOP + SAVED_ROWS * ROW_H + 22;
 
 function Folder: string;
 begin
@@ -133,7 +132,6 @@ var
 
 begin
   inherited Create(AOwner);
-  Title   := 'Saved brushes';
   OnWheel := Scroll;
   FList   := TList.Create;
 
@@ -190,7 +188,7 @@ begin
   ReadFolder;
   NameChange(nil);
   ShowRows;
-  ShowOver(GtaEditor.GlPanel, wnd_brush.Width + 6, PANEL_W, BODY_H + 40);
+  Visible := True;
 end;
 
 { ---- Los archivos ---- }

@@ -4,18 +4,21 @@
   Muestra todos los objetos del juego con su imagen. Un clic lo inspecciona:
   datos y vista previa que se gira arrastrando y se acerca con la rueda. Doble
   clic lo crea delante de la camara, lo deja seleccionado y cierra el panel; con
-  Ctrl pulsado lo deja abierto. El boton "Recent" muestra solo los ultimos
-  colocados o elegidos en la vista (TGtaEditor.recents), del mas nuevo al mas antiguo.
+  Ctrl pulsado lo deja abierto.
+
+  Cada seccion es una pestana (TFinderSection), con su propia busqueda y su sitio en la lista
+  (FKept). "Recent" son los ultimos colocados o elegidos en la vista (TGtaEditor.recents), del
+  mas nuevo al mas antiguo.
 
   El clic derecho sobre una miniatura guarda el objeto en "Saved", con un corazon, o lo
   quita. La lista vale para todos los mapas: editor_mod_saved, un ID por linea.
 
-  El boton "Placed" muestra los objetos colocados en el mapa, uno por uno. Ahi un clic
+  "Placed" son los objetos colocados en el mapa, uno por uno. Ahi un clic
   lo selecciona (con Ctrl, ademas de los que hubiera), doble clic lleva la camara a el
   y Shift la lleva solo mientras se senala. UpdatePlaced, una vez por imagen y fuera
   del dibujo, mueve esa camara y pone la lista al dia.
 
-  El boton "Prefabs" muestra los guardados (u_prefabs): doble clic coloca uno, y bajo la
+  "Prefabs" son los guardados (u_prefabs): doble clic coloca uno, y bajo la
   vista previa se les cambia el nombre o se borran.
 
   Con Open(True) no crea: el doble clic cambia lo seleccionado en el mapa por ese
@@ -43,7 +46,7 @@ uses
   OpenGL12, vectortypes, CameraClass, RenderWareDFF, rwtxd, u_Objects, u_texviewer, u_overlay, u_theme, u_prefabs;
 
 type
-  TFinderSection = (fsAll, fsRecent, fsSaved, fsPlaced, fsPrefabs);
+  TFinderSection = (fsAll, fsRecent, fsSaved, fsPlaced, fsPrefabs);   // en el orden de las pestanas
   TCorner = array[0..2] of single;
 
   // Un modelo con sus texturas, y su dibujo fuera de pantalla.
@@ -112,8 +115,12 @@ type
     FImage: TBitmap;
     FYaw, FPitch, FZoom: double;
     FDrag: TPoint;
-    FRecentButton, FSavedButton, FPlacedButton, FPrefabsButton: TLabel;
-    FSection: TFinderSection;  // todos, los ultimos usados, los guardados, los que hay en el mapa o los prefabs
+    FTabs: TDarkTabs;
+    FSection: TFinderSection;  // la abierta
+    FKept: array[TFinderSection] of record    // como se dejo cada una
+      query: string;
+      place: integer;
+    end;
     FPlaced: TList;            // con fsPlaced, el objeto (item) de cada resultado
     FPlacedSum: cardinal;      // para saber si el mapa ha cambiado
     FPlacedTime: QWord;
@@ -142,7 +149,6 @@ type
     procedure CreatePrefab_(index: integer);
     procedure PrefabPlace(preview: TPrefabPreview; out place: TVector3f);
     procedure PreviewPrefab;
-    procedure PrefabsClick(Sender: TObject);
     procedure RenameClick(Sender: TObject);
     procedure DeleteClick(Sender: TObject);
     procedure MarkSection;
@@ -166,12 +172,12 @@ type
     procedure ListResults;
     procedure MarkSaved;
     procedure ToggleSaved(index: integer);
-    procedure SavedClick(Sender: TObject);
     procedure LoadImage(index: integer; item: TTextureItem);
     procedure SelectObject(index: integer);
     procedure CreateObject(index: integer);
-    procedure RecentClick(Sender: TObject);
-    procedure PlacedClick(Sender: TObject);
+    procedure TabChange(Sender: TObject);
+    procedure ShowTabs(recent, placed: boolean);
+    procedure Reload;
     procedure UpdateView;
     procedure PaintView(Sender: TObject);
     procedure ViewMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
@@ -915,22 +921,16 @@ begin
   FPrefabGhost  := TPrefabPreview.Create;
 
   Title := 'Object Finder';
-  FRecentButton := AddButton('Recent', RecentClick);
-  FPlacedButton := AddButton('Placed', PlacedClick);
-  FSavedButton  := AddButton('Saved', SavedClick);
-  FSavedButton.Hint     := 'Right-click an object to save it, or to remove it';
-  FSavedButton.ShowHint := True;
-  FSavedButton.AnchorSideLeft.Control := FRecentButton;
-  FSavedButton.BorderSpacing.Left     := 4;
-  FPlacedButton.AnchorSideLeft.Control := FSavedButton;
-  FPlacedButton.BorderSpacing.Left     := 4;
-  FPrefabsButton := AddButton('Prefabs', PrefabsClick);
-  FPrefabsButton.AnchorSideLeft.Control := FPlacedButton;
-  FPrefabsButton.BorderSpacing.Left     := 4;
+  FTabs := TDarkTabs.Make(Self, 28, TabChange);
+  FTabs.Add('All objects');
+  FTabs.Add('Recent', 'The last ones you placed or selected');
+  FTabs.Add('Saved', 'Right-click an object to save it, or to remove it');
+  FTabs.Add('Placed', 'The ones on your map');
+  FTabs.Add('Prefabs');
 
   top := TPanel.Create(Self);
   top.Parent := Self;
-  top.SetBounds(0, 40, 200, 52);   // debajo del titulo
+  top.SetBounds(0, 80, 200, 56);   // debajo de las pestanas
   top.Align  := alTop;
   top.BevelOuter  := bvNone;
   top.ParentColor := True;
@@ -938,7 +938,7 @@ begin
   FSearch := TEdit.Create(Self);
   FSearch.Parent := top;
   StyleField(FSearch);
-  FSearch.SetBounds(2, 5, top.ClientWidth - 4, 19);
+  FSearch.SetBounds(2, 9, top.ClientWidth - 4, 19);
   FSearch.Anchors  := [akLeft, akTop, akRight];
   FSearch.TextHint := SEARCH_HINT;
   FSearch.OnChange := SearchChange;
@@ -946,7 +946,7 @@ begin
   FStatus := TLabel.Create(Self);
   FStatus.Parent := top;
   FStatus.Font.Color := OVERLAY_DIM;
-  FStatus.SetBounds(2, 31, 300, 15);
+  FStatus.SetBounds(2, 35, 300, 15);
 
   bottom := TPanel.Create(Self);
   bottom.Parent := Self;
@@ -1032,7 +1032,10 @@ var
 begin
   changed := (FSwap <> swap) or (FVehicles <> vehicles);
   if FVehicles <> vehicles then
+  begin
     FSearch.Text := '';     // lo buscado entre objetos no sirve entre vehiculos
+    FKept[fsAll].query := '';
+  end;
   FSwap     := swap;
   FVehicles := vehicles;
   if vehicles and not swap then
@@ -1041,23 +1044,27 @@ begin
     Title := 'Swap for...'
   else
     Title := 'Object Finder';
-  FPrefabsButton.Visible := not (swap or vehicles);
-  FPlacedButton.Visible := not (swap or vehicles);   // se cambia por un tipo de objeto, no por uno del mapa
-  FRecentButton.Visible := not vehicles;
-  FSavedButton.Visible  := not vehicles;
+  ShowTabs(not vehicles, not (swap or vehicles));   // se cambia por un tipo de objeto, no por uno del mapa
   if (swap and (FSection in [fsPlaced, fsPrefabs])) or (vehicles and (FSection <> fsAll)) then
-  begin
-    FSection := fsAll;
-    FSearch.Text := '';
-    MarkSection;
-  end;
+    SetSection(fsAll);
   ShowOver(GtaEditor.GlPanel);
-  if (FSection <> fsAll) or changed or (FResults.Count = 0) then
+  if changed or (FResults.Count = 0) then
     RunSearch
+  else if FSection <> fsAll then
+    Reload
   else
     MarkSaved;   // se ha podido guardar alguno al elegir un piso
   FSearch.SetFocus;
   FSearch.SelectAll;
+end;
+
+// "recent" vale tambien para "Saved", y placed, para "Prefabs".
+procedure Twnd_objfinder.ShowTabs(recent, placed: boolean);
+begin
+  FTabs.Visible := recent;
+  FTabs.Top     := 20;      // al volver a verse, encima del campo de buscar
+  FTabs.Shown[Ord(fsPlaced)]  := placed;
+  FTabs.Shown[Ord(fsPrefabs)] := placed;
 end;
 
 function Twnd_objfinder.ActionHint: string;
@@ -1086,6 +1093,16 @@ begin
 end;
 
 function SavedObjects: TStringList; forward;
+
+// La misma lista, puesta al dia, sin moverse de donde estaba.
+procedure Twnd_objfinder.Reload;
+var
+  place: integer;
+begin
+  place := FGallery.Scrolled;
+  RunSearch;
+  FGallery.ScrollTo(place);
+end;
 
 procedure Twnd_objfinder.RunSearch;
 begin
@@ -1130,7 +1147,7 @@ begin
       if (query = '') or (query = IntToStr(p)) or (Pos(query, lowercase(name)) > 0) then
       begin
         FResults.Add(Pointer(PtrInt(p)));
-        FGallery.AddPending(name, '', 0, 0, 'ID ' + IntToStr(p));
+        FGallery.AddPending(name, '', 0, 0, 'ID ' + IntToStr(p), IntToStr(p));
       end;
     end;
     if FSection = fsSaved then
@@ -1159,7 +1176,7 @@ begin
         if ((pass = 1) and (p = 1)) or ((pass = 2) and (p > 1)) then
         begin
           FResults.Add(Pointer(PtrInt(i)));
-          FGallery.AddPending(name, '', 0, 0, 'ID ' + IntToStr(i));
+          FGallery.AddPending(name, '', 0, 0, 'ID ' + IntToStr(i), IntToStr(i));
         end;
       end;
 
@@ -1232,17 +1249,27 @@ end;
 // Pone los corazones.
 procedure Twnd_objfinder.MarkSaved;
 var
-  i: integer;
+  i, id: integer;
+  kept: array of boolean;     // por ID: con la lista entera, buscar cada uno tarda
 begin
-  if FSection <> fsPrefabs then
-    for i := 0 to FResults.Count - 1 do
-      FGallery.Mark(i, IsSavedObject(PtrInt(FResults[i])));
+  if FSection = fsPrefabs then
+    exit;
+  SetLength(kept, Length(mainidelist));
+  for i := 0 to SavedObjects.Count - 1 do
+  begin
+    id := StrToInt(SavedObjects[i]);
+    if id < Length(kept) then
+      kept[id] := True;
+  end;
+  for i := 0 to FResults.Count - 1 do
+    FGallery.Item(i).Marked := kept[PtrInt(FResults[i])];
+  FGallery.Redraw;
 end;
 
 // Clic derecho en una miniatura.
 procedure Twnd_objfinder.ToggleSaved(index: integer);
 var
-  id, place: integer;
+  id: integer;
 begin
   if FSection = fsPrefabs then
     exit;
@@ -1251,16 +1278,7 @@ begin
   if FSection <> fsSaved then
     MarkSaved     // en "Placed" puede salir varias veces
   else
-  begin
-    place := FGallery.Scrolled;
-    RunSearch;
-    FGallery.ScrollTo(place);
-  end;
-end;
-
-procedure Twnd_objfinder.SavedClick(Sender: TObject);
-begin
-  SetSection(fsSaved);
+    Reload;
 end;
 
 { ---- Prefabs ---- }
@@ -1380,11 +1398,6 @@ begin
   GtaEditor.ActiveControl := GtaEditor.GlPanel;
 end;
 
-procedure Twnd_objfinder.PrefabsClick(Sender: TObject);
-begin
-  SetSection(fsPrefabs);
-end;
-
 procedure Twnd_objfinder.RenameClick(Sender: TObject);
 var
   prefab: TPrefab;
@@ -1493,7 +1506,7 @@ begin
           about := StringReplace(note, #10, ' ', [rfReplaceAll]);
         FResults.Add(Pointer(PtrInt(id_)));
         FPlaced.Add(Pointer(list.Objects[i]));
-        FGallery.AddPending(list[i], '', 0, 0, about);
+        FGallery.AddPending(list[i], '', 0, 0, about, IntToStr(id_));
       end;
   finally
     list.Free;
@@ -2153,8 +2166,8 @@ begin
     finder := Twnd_objfinder.Create(wnd);
     finder.FChoosing := True;
     finder.NoCloseButton;
-    finder.FPlacedButton.Visible  := False;
-    finder.FPrefabsButton.Visible := False;
+    finder.Slides := False;
+    finder.ShowTabs(True, False);
     finder.ShowAt(wnd, 0, 0, W, wnd.ClientHeight - FOOT);
     wnd.DefaultButton := TDarkButton.Make(wnd, 'Choose', W - 204, wnd.ClientHeight - 41, 92, 30, finder.ChooseClick);
     wnd.DefaultButton.Primary := True;
@@ -2170,10 +2183,7 @@ end;
 
 procedure Twnd_objfinder.MarkSection;
 begin
-  MarkButton(FRecentButton, FSection = fsRecent);
-  MarkButton(FSavedButton, FSection = fsSaved);
-  MarkButton(FPlacedButton, FSection = fsPlaced);
-  MarkButton(FPrefabsButton, FSection = fsPrefabs);
+  FTabs.Index := Ord(FSection);
   if FTools.Visible = (FSection = fsPrefabs) then
     exit;
   FTools.Visible := FSection = fsPrefabs;
@@ -2187,27 +2197,27 @@ begin
   UpdateView;
 end;
 
-// Pasa a una seccion; si ya estaba en ella, vuelve a la de todos.
+// Pasa a una seccion, que sale como se dejo.
 procedure Twnd_objfinder.SetSection(section: TFinderSection);
 begin
   if FSection = section then
-    section := fsAll;
+    exit;
+  FKept[FSection].query := FSearch.Text;
+  FKept[FSection].place := FGallery.Scrolled;
+  if Visible then
+    FGallery.SlideIn(Sign(Ord(section) - Ord(FSection)));
   FSection := section;
   MarkSection;
-  if FSection <> fsAll then
-    FSearch.Text := ''; // para verlos todos; lo que se escriba despues los filtra
+  FSearch.Text := FKept[section].query;
   RunSearch;
-  FSearch.SetFocus;
+  FGallery.ScrollTo(FKept[section].place);
+  if Visible then
+    FSearch.SetFocus;
 end;
 
-procedure Twnd_objfinder.RecentClick(Sender: TObject);
+procedure Twnd_objfinder.TabChange(Sender: TObject);
 begin
-  SetSection(fsRecent);
-end;
-
-procedure Twnd_objfinder.PlacedClick(Sender: TObject);
-begin
-  SetSection(fsPlaced);
+  SetSection(TFinderSection(FTabs.Index));
 end;
 
 procedure Twnd_objfinder.TogglePlaced;
@@ -2217,9 +2227,10 @@ begin
     HidePanel;
     exit;
   end;
-  GtaEditor.openobjfinder;
   if FSection <> fsPlaced then
-    SetSection(fsPlaced);
+    FKept[fsPlaced].query := '';     // para verlos todos
+  GtaEditor.openobjfinder;
+  SetSection(fsPlaced);
 end;
 
 procedure Twnd_objfinder.RecentChanged;

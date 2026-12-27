@@ -47,6 +47,7 @@ uses
   u_Objects,
   FrustumCulling,
   Geometry,
+  u_motion,
   VectorTypes,
   RenderWareDFF,
   CameraClass, u_freecamera, u_gizmo, u_snap, u_ruler, u_axisspot,
@@ -125,6 +126,7 @@ type
     drawdistance: TTrackbar_32;
     streamlimit: TTrackbar_32;
     renderpredabbtn: TBitBtn;
+    dimmer: TMotion;             // lo oscurecida que esta la vista, con el menu abierto
     btn_menu: TDarkButton;       // en la esquina de la vista, encima de los FPS
     pnl_addide: TPanel;
     Label9:    TLabel;
@@ -1780,6 +1782,9 @@ begin
   loadahead;
 
   application.Tag := application.Tag + 1;
+  StepMotions;
+  // lo que destape un panel al moverse sale ya en esta imagen: sin esto se veria antes el fondo
+  ValidateRect(GlPanel.Handle, nil);
   glDraw;
   Inc(fpsclock);
   SwapBuffers(DC);
@@ -3459,10 +3464,11 @@ end; // not picking: water.
       DrawGroupChain(GlPanel.Width, GlPanel.Height);
     end;
     DrawCorner(GlPanel.Width, GlPanel.Height, fpstext, Session.Countdown);
-    if inmenu then
+    dimmer.Go(Ord(inmenu));
+    if dimmer.Value > 0 then
     begin
-      DrawDim(GlPanel.Width, GlPanel.Height);
-      DrawMenuLogo(GlPanel.Width, GlPanel.Height, wnd_main.RightEdge, wnd_main.BottomEdge);
+      DrawDim(GlPanel.Width, GlPanel.Height, dimmer.Value);
+      DrawMenuLogo(GlPanel.Width, GlPanel.Height, wnd_main.RightEdge, wnd_main.BottomEdge, dimmer.Value);
     end;
     DrawToast(GlPanel.Width, GlPanel.Height, inmenu);
     hovername := GroupNames(grouphover, hovercolor);
@@ -5068,7 +5074,9 @@ begin
 
 	Reg.CloseKey;
 
-  DoubleBuffered := True;
+  // De fabrica es True. La vista la tapa entera, y la LCL llena un bufer del tamano de la mayor
+  // ventana que lo use cada vez que dibuja cualquier control.
+  DoubleBuffered := False;
   DarkTitle(Self);
 
 	TempDC:= GetDC(GetDesktopWindow());
@@ -5223,6 +5231,7 @@ end;
 // El menu y los paneles que existen desde el principio.
 procedure TGtaEditor.createmenus;
 begin
+  dimmer := TMotion.Create;
   Panel5.Visible := False;   // la barra de arriba; solo guarda botones que ya no se usan
   btn_menu := TDarkButton.Make(Self, #$E2#$89#$A1 + '  Menu', 0, 0, 74, MENU_H, btn_menuClick);   // tres rayas
   btn_menu.TabStop := False;

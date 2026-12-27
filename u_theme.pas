@@ -4,6 +4,8 @@
 
     TDarkButton    boton; Flat para barras y menus, Primary para el principal.
     TDarkCheck     casilla con su texto.
+    TDarkTabs      pestanas: una siempre abierta, y debajo lo suyo. Quien las usa cambia el
+                   contenido en OnChange.
     TDarkSplitter  separador entre dos zonas de un panel.
     TDarkForm      ventana modal, con el aspecto de los paneles. Enter pulsa DefaultButton; Esc la cierra si
                    EscCloses.
@@ -17,13 +19,14 @@ unit u_theme;
 interface
 
 uses
-  Windows, Classes, SysUtils, Math, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, LCLType, u_overlay;
+  Windows, Classes, SysUtils, Math, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, LCLType, u_overlay, u_motion;
 
 type
   TDarkButton = class(TCustomControl)
   private
     FHover, FDown, FPrimary, FFlat, FActive: boolean;
     FDetail: string;
+    FBack, FFore: TColorFade;
     procedure SetPrimary(value: boolean);
     procedure SetActive(value: boolean);
   protected
@@ -41,6 +44,7 @@ type
   public
     ModalResult: TModalResult;   // si no es mrNone, cierra su ventana
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     constructor Make(where: TWinControl; const text: string; x, y, w, h: integer; click_: TNotifyEvent);
     procedure Click; override;
     property Primary: boolean read FPrimary write SetPrimary;
@@ -56,6 +60,7 @@ type
   TDarkCheck = class(TCustomControl)
   private
     FChecked, FHover: boolean;
+    FTick, FEdge: TColorFade;
     FOnChange: TNotifyEvent;
     procedure SetChecked(value: boolean);
   protected
@@ -70,8 +75,45 @@ type
     procedure KeyDown(var Key: word; Shift: TShiftState); override;
   public
     constructor Make(where: TWinControl; const text: string; x, y, w: integer; change: TNotifyEvent);
+    destructor Destroy; override;
     procedure Click; override;
     property Checked: boolean read FChecked write SetChecked;
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
+  { Para que cada seccion de un panel sea una ventana con su pestana. Va en una fila propia, y
+    se enlazan en orden con Add: la primera es la 0.
+      FTabs := TDarkTabs.Make(Self, 28, TabChange);
+      FTabs.Add('All objects');   FTabs.Add('Saved', 'Texto de ayuda'); }
+  TDarkTabs = class(TCustomControl)
+  private
+    FItems: array of record
+      text, hint: string;
+      shown: boolean;
+      fore: TColorFade;
+    end;
+    FIndex, FHover: integer;      // FHover: la que hay bajo el raton, o -1
+    FLeft, FRight: TMotion;       // los lados de la abierta
+    FOnChange: TNotifyEvent;
+    procedure MoveStep(Sender: TObject);
+    procedure SetIndex(value: integer);
+    procedure SetShown(tab: integer; value: boolean);
+    function GetShown(tab: integer): boolean;
+    procedure Place(animate: boolean);
+    function TabRect(tab: integer): TRect;
+    function TabAt(x: integer): integer;
+  protected
+    procedure Paint; override;
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: integer); override;
+    procedure MouseMove(Shift: TShiftState; X, Y: integer); override;
+    procedure MouseLeave; override;
+  public
+    // y: solo para el orden, si hay mas controles alineados arriba.
+    constructor Make(where: TWinControl; y: integer; change: TNotifyEvent);
+    destructor Destroy; override;
+    procedure Add(const text: string; const hint_: string = '');
+    property Index: integer read FIndex write SetIndex;      // cambiarla aqui no llama a OnChange
+    property Shown[tab: integer]: boolean read GetShown write SetShown;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
 
@@ -86,6 +128,8 @@ type
   private
     FFirst: TWinControl;
     FTitle: TPanel;
+    FFade: TMotion;
+    procedure FadeStep(Sender: TObject);
     procedure FormKeys(Sender: TObject; var Key: word; Shift: TShiftState);
     procedure CloseClick(Sender: TObject);
     procedure TitleMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
@@ -96,7 +140,9 @@ type
   public
     DefaultButton: TDarkButton;
     EscCloses: boolean;
+    Fades: boolean;      // aparece poco a poco; no, si lleva dentro una vista de OpenGL
     constructor CreateNew(AOwner: TComponent; Num: integer = 0); override;
+    destructor Destroy; override;
     function ShowModal: integer; override;
     function AddText(const text: string; x, y: integer; color: TColor = OVERLAY_TEXT): TLabel;
     // Campo de texto con los colores del tema, dentro de un marco.
@@ -155,6 +201,15 @@ begin
   TabStop        := True;
   Cursor         := crHandPoint;
   ControlStyle   := ControlStyle + [csOpaque];
+  FBack := TColorFade.Create(Self);
+  FFore := TColorFade.Create(Self);
+end;
+
+destructor TDarkButton.Destroy;
+begin
+  FreeAndNil(FBack);
+  FreeAndNil(FFore);
+  inherited;
 end;
 
 constructor TDarkButton.Make(where: TWinControl; const text: string; x, y, w, h: integer; click_: TNotifyEvent);
@@ -189,6 +244,8 @@ begin
   if Enabled = False then
     fore := OFF_TEXT;
 
+  back := FBack.Toward(back);
+  fore := FFore.Toward(fore);
   Canvas.Brush.Color := back;
   Canvas.Pen.Color   := back;
   if FFlat = False then
@@ -320,7 +377,16 @@ begin
   Parent   := where;
   Caption  := text;
   FOnChange := change;
+  FTick := TColorFade.Create(Self);
+  FEdge := TColorFade.Create(Self);
   SetBounds(x, y, w, 20);
+end;
+
+destructor TDarkCheck.Destroy;
+begin
+  FreeAndNil(FTick);
+  FreeAndNil(FEdge);
+  inherited;
 end;
 
 procedure TDarkCheck.Paint;
@@ -328,24 +394,30 @@ const
   BOX = 14;
 var
   y: integer;
+  tick, edge: TColor;
 begin
   y := (Height - BOX) div 2;
   Canvas.Brush.Color := OVERLAY_BACK;
   Canvas.FillRect(ClientRect);
 
   Canvas.Pen.Width   := 1;
-  Canvas.Pen.Color   := OVERLAY_LINE;
   Canvas.Brush.Color := OVERLAY_FIELD;
+  edge := OVERLAY_LINE;
   if FHover and Enabled then
-    Canvas.Pen.Color := OVERLAY_DIM;
+    edge := OVERLAY_DIM;
   if Focused then
-    Canvas.Pen.Color := OVERLAY_MARK;
+    edge := OVERLAY_MARK;
+  Canvas.Pen.Color := FEdge.Toward(edge);
   Canvas.Rectangle(0, y, BOX, y + BOX);
-  if FChecked then
+  tick := OVERLAY_FIELD;      // sin marcar, del color del fondo
+  if FChecked and Enabled then
+    tick := OVERLAY_MARK
+  else if FChecked then
+    tick := OFF_TEXT;
+  tick := FTick.Toward(tick);
+  if tick <> OVERLAY_FIELD then
   begin
-    Canvas.Pen.Color := OVERLAY_MARK;
-    if Enabled = False then
-      Canvas.Pen.Color := OFF_TEXT;
+    Canvas.Pen.Color := tick;
     Canvas.Pen.Width := 2;
     Canvas.Polyline([Point(3, y + 7), Point(6, y + 10), Point(11, y + 4)]);
     Canvas.Pen.Width := 1;
@@ -431,6 +503,197 @@ begin
   Invalidate;
 end;
 
+{ TDarkTabs }
+
+const
+  TABS_H  = 28;
+  TAB_PAD = 13;      // a cada lado del texto
+
+constructor TDarkTabs.Make(where: TWinControl; y: integer; change: TNotifyEvent);
+begin
+  Create(where);
+  DoubleBuffered := True;
+  ControlStyle   := ControlStyle + [csOpaque];
+  FHover    := -1;
+  FLeft     := TMotion.Create(MoveStep);
+  FRight    := TMotion.Create(MoveStep);
+  FOnChange := change;
+  Cursor    := crHandPoint;
+  ShowHint  := True;
+  Parent    := where;
+  SetBounds(0, y, 200, TABS_H);
+  Align     := alTop;
+end;
+
+destructor TDarkTabs.Destroy;
+var
+  i: integer;
+begin
+  for i := 0 to High(FItems) do
+    FItems[i].fore.Free;
+  FItems := nil;
+  FreeAndNil(FLeft);
+  FreeAndNil(FRight);
+  inherited;
+end;
+
+procedure TDarkTabs.Add(const text, hint_: string);
+var
+  n: integer;
+begin
+  n := Length(FItems);
+  SetLength(FItems, n + 1);
+  FItems[n].text  := text;
+  FItems[n].hint  := hint_;
+  FItems[n].shown := True;
+  FItems[n].fore  := TColorFade.Create(Self);
+  Place(False);
+end;
+
+var
+  ruler: TBitmap = nil;     // para medir textos sin la ventana, que quiza aun no exista
+
+function TDarkTabs.TabRect(tab: integer): TRect;
+var
+  i, w: integer;
+begin
+  Result := Rect(0, 0, 0, Height);
+  if ruler = nil then
+    ruler := TBitmap.Create;
+  ruler.Canvas.Font.Assign(Font);
+  for i := 0 to tab do
+  begin
+    w := 0;
+    if FItems[i].shown then
+      w := ruler.Canvas.TextWidth(FItems[i].text) + 2 * TAB_PAD;
+    Result.Left  := Result.Right;
+    Result.Right := Result.Left + w;
+  end;
+end;
+
+function TDarkTabs.TabAt(x: integer): integer;
+begin
+  for Result := 0 to High(FItems) do
+    if FItems[Result].shown and (x >= TabRect(Result).Left) and (x < TabRect(Result).Right) then
+      exit;
+  Result := -1;
+end;
+
+// Lleva el marco a la abierta.
+procedure TDarkTabs.Place(animate: boolean);
+var
+  r: TRect;
+begin
+  if FIndex > High(FItems) then
+    exit;
+  r := TabRect(FIndex);
+  if animate then
+  begin
+    FLeft.Go(r.Left);
+    FRight.Go(r.Right);
+  end
+  else
+  begin
+    FLeft.Jump(r.Left);
+    FRight.Jump(r.Right);
+  end;
+end;
+
+procedure TDarkTabs.MoveStep(Sender: TObject);
+begin
+  Invalidate;
+end;
+
+procedure TDarkTabs.SetIndex(value: integer);
+begin
+  if value = FIndex then
+    exit;
+  FIndex := value;
+  Place(IsVisible);
+  Invalidate;
+end;
+
+function TDarkTabs.GetShown(tab: integer): boolean;
+begin
+  Result := FItems[tab].shown;
+end;
+
+procedure TDarkTabs.SetShown(tab: integer; value: boolean);
+begin
+  if FItems[tab].shown = value then
+    exit;
+  FItems[tab].shown := value;
+  Place(False);
+  Invalidate;
+end;
+
+procedure TDarkTabs.Paint;
+var
+  i: integer;
+  r: TRect;
+  color_: TColor;
+begin
+  if (FLeft.Moving or FRight.Moving) = False then
+    Place(False);      // la letra o las pestanas pueden ser otras
+  Canvas.Brush.Color := OVERLAY_BACK;
+  Canvas.FillRect(ClientRect);
+  Canvas.Brush.Color := OVERLAY_LINE;
+  Canvas.FillRect(0, Height - 1, Width, Height);
+  // la abierta se une con lo que tiene debajo
+  r := Rect(Round(FLeft.Value), 0, Round(FRight.Value), Height);
+  Canvas.FillRect(r);
+  Canvas.Brush.Color := OVERLAY_BACK;
+  Canvas.FillRect(r.Left + 1, 2, r.Right - 1, Height);
+  Canvas.Brush.Color := OVERLAY_MARK;
+  Canvas.FillRect(r.Left, 0, r.Right, 2);
+
+  Canvas.Font.Assign(Font);
+  Canvas.Brush.Style := bsClear;
+  for i := 0 to High(FItems) do
+    if FItems[i].shown then
+    begin
+      color_ := OVERLAY_DIM;
+      if (i = FIndex) or (i = FHover) then
+        color_ := OVERLAY_TEXT;
+      r := TabRect(i);
+      Canvas.Font.Color := FItems[i].fore.Toward(color_);
+      Canvas.TextOut(r.Left + TAB_PAD, (Height - Canvas.TextHeight('X')) div 2 + 1, FItems[i].text);
+    end;
+  Canvas.Brush.Style := bsSolid;
+end;
+
+procedure TDarkTabs.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: integer);
+var
+  tab: integer;
+begin
+  inherited;
+  tab := TabAt(X);
+  if (Button <> mbLeft) or (tab < 0) or (tab = FIndex) then
+    exit;
+  Index := tab;
+  if Assigned(FOnChange) then
+    FOnChange(Self);
+end;
+
+procedure TDarkTabs.MouseMove(Shift: TShiftState; X, Y: integer);
+begin
+  inherited;
+  if TabAt(X) = FHover then
+    exit;
+  FHover := TabAt(X);
+  Hint   := '';
+  if FHover >= 0 then
+    Hint := FItems[FHover].hint;
+  Invalidate;
+end;
+
+procedure TDarkTabs.MouseLeave;
+begin
+  inherited;
+  FHover := -1;
+  Invalidate;
+end;
+
 { TDarkSplitter }
 
 constructor TDarkSplitter.Create(AOwner: TComponent);
@@ -472,6 +735,19 @@ begin
   KeyPreview  := True;
   OnKeyDown   := FormKeys;
   EscCloses   := True;
+  Fades       := True;
+  FFade       := TMotion.Create(FadeStep);
+end;
+
+destructor TDarkForm.Destroy;
+begin
+  FreeAndNil(FFade);
+  inherited;
+end;
+
+procedure TDarkForm.FadeStep(Sender: TObject);
+begin
+  AlphaBlendValue := Round(255 * FFade.Value);
 end;
 
 procedure TDarkForm.DoShow;
@@ -485,6 +761,13 @@ end;
 function TDarkForm.ShowModal: integer;
 begin
   AddTitle;
+  if Fades and AnimationsAllowed then
+  begin
+    AlphaBlendValue := 0;
+    AlphaBlend      := True;
+    FFade.Jump(0);
+    FFade.Go(1, FADE_MS);
+  end;
   Result := inherited ShowModal;
 end;
 

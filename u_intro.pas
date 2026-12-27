@@ -58,9 +58,6 @@ type
     property Running: boolean read FRunning;
   end;
 
-// False si en Windows estan apagadas las animaciones.
-function AnimationsAllowed: boolean;
-
 // Donde deja TOverlayPanel.ShowCentered un panel de w x h.
 function IntroCorner(vieww, viewh, w, h: integer): TPoint;
 
@@ -109,15 +106,6 @@ const
   DRIVER_ANGLE = 46.93;
   DRIVER_HALF  = 23;    // medio grosor del mango
   GROOVES  = 8;         // alrededor del mango: asi quedan dos a la vista donde las tiene el logo
-
-function AnimationsAllowed: boolean;
-const
-  GET_ANIMATION = $1042;   // SPI_GETCLIENTAREAANIMATION
-var
-  on_: BOOL;
-begin
-  Result := (SystemParametersInfo(GET_ANIMATION, 0, @on_, 0) = False) or on_;
-end;
 
 function IntroCorner(vieww, viewh, w, h: integer): TPoint;
 begin

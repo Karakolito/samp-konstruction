@@ -12,7 +12,7 @@ unit u_menulogo;
 
 interface
 
-procedure DrawMenuLogo(vieww, viewh, right, bottom: integer);
+procedure DrawMenuLogo(vieww, viewh, right, bottom: integer; part: double);
 
 implementation
 
@@ -174,7 +174,7 @@ begin
     DeleteObject(bitmaps[i]);
 end;
 
-procedure DrawMenuLogo(vieww, viewh, right, bottom: integer);
+procedure DrawMenuLogo(vieww, viewh, right, bottom: integer; part: double);
 const
   GAP = 16;
   OPACITY = 0.4;     // para que destaque el menu
@@ -204,7 +204,7 @@ begin
   glEnable(GL_TEXTURE_2D);
   glBindTexture(GL_TEXTURE_2D, texture);
   glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);   // el color ya viene multiplicado
-  glColor4f(OPACITY, OPACITY, OPACITY, OPACITY);
+  glColor4f(OPACITY * part, OPACITY * part, OPACITY * part, OPACITY * part);
   glBegin(GL_QUADS);
   glTexCoord2f(0, 0);
   glVertex2f(x, y);

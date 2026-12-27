@@ -8,8 +8,8 @@
   cualquiera sale la misma lista (FDrop); FTarget dice para quien: BRUSH_ITSELF o el objeto.
 
   "Edit", en cada fila, abre lo demas de ese objeto (u_brushobject): textura, color, nota... En
-  amarillo, si tiene algo puesto. "Saved brushes" abre los pinceles guardados (u_savedbrushes).
-  Los dos salen al lado y se cierran con este.
+  amarillo, si tiene algo puesto. Sale al lado y se cierra con este. La pestana "Saved brushes"
+  son los pinceles guardados (u_savedbrushes).
 
   La lista de objetos ensena ROWS objetos a la vez; con mas, la rueda la recorre. }
 unit u_brushpanel;
@@ -46,7 +46,8 @@ type
     FFirst: integer;         // el objeto de la primera fila
     FHead, FEmpty, FMore: TLabel;
     FShowing: boolean;       // se estan poniendo al dia, no los cambia la persona
-    FBody: TPanel;
+    FTabs: TDarkTabs;
+    FBody: TPanel;           // la primera pestana
     FGroup, FChoices: TPaintBox;   // el elegido, y la lista de todos
     FDrop: TPanel;
     FTarget: integer;              // para quien es la lista
@@ -80,7 +81,7 @@ type
     procedure AmountDone(Sender: TObject);
     procedure RemoveClick(Sender: TObject);
     procedure EditClick(Sender: TObject);
-    procedure SavedClick(Sender: TObject);
+    procedure TabChange(Sender: TObject);
     procedure PaintImage(Sender: TObject);
     procedure Scroll(delta: integer);
     procedure BackToView;
@@ -114,6 +115,7 @@ const
   ROW_H       = 46;
   BRUSH_ITSELF = -1;
   BODY_H      = LIST_TOP + ROWS * ROW_H + 22;
+  PANEL_H     = BODY_H + 74;
   BAR_STEPS   = 200;
   NEW_AMOUNT  = 5;
   GROUP_HINT  = 'The group for everything you paint, except the objects below that have their own';
@@ -161,12 +163,14 @@ var
 begin
   inherited Create(AOwner);
   Title   := 'Brush';
-  AddButton('Saved brushes', SavedClick).Width := 96;
+  FTabs := TDarkTabs.Make(Self, 28, TabChange);
+  FTabs.Add('Brush');
+  FTabs.Add('Saved brushes');
   OnWheel := Scroll;
 
   FBody := TPanel.Create(Self);
   FBody.Parent := Self;
-  FBody.SetBounds(0, 40, PANEL_WIDTH - 16, BODY_H);   // debajo del titulo
+  FBody.SetBounds(0, 80, PANEL_WIDTH - 16, BODY_H);   // debajo de las pestanas
   FBody.Align := alTop;
   FBody.BevelOuter  := bvNone;
   FBody.ParentColor := True;
@@ -316,7 +320,9 @@ begin
   Painter.RemoveMissing;
   ShowSettings;
   ShowRows;
-  ShowOver(GtaEditor.GlPanel, 0, PANEL_WIDTH, BODY_H + 40);
+  FTabs.Index := 0;
+  TabChange(nil);
+  ShowOver(GtaEditor.GlPanel, 0, PANEL_WIDTH, PANEL_H);
   Painter.Active := True;
   GtaEditor.brushicon.Active := True;
 end;
@@ -335,6 +341,8 @@ end;
 
 function Twnd_brush.KeyPress_(key: word): boolean;
 begin
+  if FTabs.Index = 1 then
+    exit(wnd_savedbrushes.KeyPress_(key));
   Result := (key = VK_RETURN) and (GtaEditor.ActiveControl is TEdit);
   if Result then
     BackToView;    // al salir del campo se aplica
@@ -879,24 +887,33 @@ end;
 procedure Twnd_brush.EditClick(Sender: TObject);
 begin
   BackToView;
-  if wnd_savedbrushes <> nil then
-    wnd_savedbrushes.HidePanel;
   if wnd_brushobject = nil then
     wnd_brushobject := Twnd_brushobject.Create(GtaEditor);
   wnd_brushobject.Open(FFirst + TControl(Sender).Tag);
 end;
 
-procedure Twnd_brush.SavedClick(Sender: TObject);
+procedure Twnd_brush.TabChange(Sender: TObject);
 begin
   BackToView;
   if wnd_brushobject <> nil then
     wnd_brushobject.HidePanel;
-  if wnd_savedbrushes = nil then
-    wnd_savedbrushes := Twnd_savedbrushes.Create(GtaEditor);
-  if wnd_savedbrushes.Visible then
-    wnd_savedbrushes.HidePanel
-  else
+  if FTabs.Index = 1 then
+  begin
+    if wnd_savedbrushes = nil then
+    begin
+      wnd_savedbrushes := Twnd_savedbrushes.Create(GtaEditor);
+      wnd_savedbrushes.MakePage(Self);
+    end;
+    FBody.Visible := False;
     wnd_savedbrushes.Open;
+  end
+  else
+  begin
+    if wnd_savedbrushes <> nil then
+      wnd_savedbrushes.HidePanel;
+    FBody.Visible := True;
+    FBody.Top     := 80;      // otra vez debajo de las pestanas
+  end;
 end;
 
 end.

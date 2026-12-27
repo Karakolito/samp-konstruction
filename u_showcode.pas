@@ -1,5 +1,5 @@
-{ Panel "Pawn Code": el mapa como codigo, objetos arriba y vehiculos abajo. Lo
-  rellena TGtaEditor.gencode segun Format_ y Centered. }
+{ Panel "Pawn Code": el mapa como codigo, objetos arriba y vehiculos abajo, con una pestana
+  por formato. Lo rellena TGtaEditor.gencode segun Format_ y Centered. }
 unit u_showcode;
 
 {$mode delphi}
@@ -14,9 +14,9 @@ type
 
   Twnd_showcode = class(TOverlayPanel)
   private
-    FFormats: array[TCodeFormat] of TLabel;
+    FTabs: TDarkTabs;
     FCentered: TDarkCheck;
-    procedure FormatClick(Sender: TObject);
+    procedure TabChange(Sender: TObject);
     procedure Rebuild(Sender: TObject);
     procedure ExportClick(Sender: TObject);
     function GetCentered: boolean;
@@ -39,12 +39,10 @@ uses
 constructor Twnd_showcode.Create(AOwner: TComponent);
 const
   NAMES: array[TCodeFormat] of string = ('CreateObject', 'CreateDynamicObject', 'Raw data', 'IPL');
-  WIDTHS: array[TCodeFormat] of integer = (96, 142, 72, 48);
 var
   top: TPanel;
   split: TDarkSplitter;
   f: TCodeFormat;
-  x: integer;
 
   function code(align_: TAlign): TMemo;
   begin
@@ -62,23 +60,18 @@ begin
   Title := 'Pawn Code';
   AddButton('Export .pwn', ExportClick).Width := 80;
 
+  FTabs := TDarkTabs.Make(Self, 28, TabChange);
+  for f := Low(f) to High(f) do
+    FTabs.Add(NAMES[f]);
+
   top := TPanel.Create(Self);
   top.Parent := Self;
-  top.SetBounds(0, 40, 200, 38);   // debajo del titulo
+  top.SetBounds(0, 80, 200, 38);   // debajo de las pestanas
   top.Align  := alTop;
   top.BevelOuter  := bvNone;
   top.ParentColor := True;
-  x := 2;
-  for f := Low(f) to High(f) do
-  begin
-    FFormats[f] := MakeButton(top, NAMES[f], FormatClick);
-    FFormats[f].Tag := Ord(f);
-    FFormats[f].SetBounds(x, 6, WIDTHS[f], 22);
-    Inc(x, WIDTHS[f] + 4);
-  end;
-  MarkButton(FFormats[cfObject], True);
-  FCentered := TDarkCheck.Make(top, 'Centered', x + 12, 7, 90, Rebuild);
-  MakeButton(top, 'Rebuild', Rebuild).SetBounds(x + 112, 6, 64, 22);
+  MakeButton(top, 'Rebuild', Rebuild).SetBounds(2, 9, 64, 22);
+  FCentered := TDarkCheck.Make(top, 'Centered', 80, 10, 90, Rebuild);
 
   lin_cars := code(alBottom);
   lin_cars.Height := 180;
@@ -100,13 +93,9 @@ begin
   Result := FCentered.Checked;
 end;
 
-procedure Twnd_showcode.FormatClick(Sender: TObject);
-var
-  f: TCodeFormat;
+procedure Twnd_showcode.TabChange(Sender: TObject);
 begin
-  Format_ := TCodeFormat(TLabel(Sender).Tag);
-  for f := Low(f) to High(f) do
-    MarkButton(FFormats[f], f = Format_);
+  Format_ := TCodeFormat(FTabs.Index);
   GtaEditor.gencode;
 end;
 

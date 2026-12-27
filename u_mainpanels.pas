@@ -12,7 +12,7 @@ unit u_mainpanels;
 interface
 
 uses
-  Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme, u_hotkeys;
+  Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme, u_motion, u_hotkeys;
 
 type
   TMenuCondition = function: boolean of object;
@@ -61,7 +61,8 @@ type
 
   { El menu de pausa, arriba a la izquierda. Cada opcion abre a su derecha una ventana o varias
     (Base); las que no caben en la fila pasan debajo de las primeras, y si tampoco caben, la
-    rueda las desplaza. Lo que se abra desde ellas (Dock) va despues. Al cerrar el menu se
+    rueda las desplaza. Lo que se abra desde ellas (Dock) va despues. Una raya amarilla va
+    hasta la opcion abierta. Al cerrar el menu se
     recuerda lo abierto, y sale igual al volver; tambien al pasar de una opcion a otra. }
   Twnd_main = class(Twnd_menu)
   private
@@ -69,10 +70,16 @@ type
     FRow: TDockRow;                     // sus ventanas, y detras lo que se ha abierto desde ellas
     FBase: integer;                     // cuantas son las suyas
     FKept: array[0..2] of TDockRow;     // lo que habia abierto desde cada opcion
-    FScroll: integer;
+    FScroll, FBottom: integer;          // lo desplazado, y lo mas que se puede
+    FScrolling: TMotion;
+    FMark: TPanel;                      // la raya
+    FMarkAt: TMotion;
     FBack: TDarkButton;
     FAtStart: boolean;                  // ver OpenAtStart
     procedure BackClick(Sender: TObject);
+    procedure ScrollStep(Sender: TObject);
+    procedure MarkStep(Sender: TObject);
+    procedure PlaceMark;
     function TopEdge: integer;
     procedure ShowAlone;
     procedure CloseSub;
@@ -86,6 +93,7 @@ type
   public
     RightEdge, BottomEdge: integer;     // hasta donde llegan las ventanas, en la vista
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     procedure Open;
     procedure OpenAtStart;              // solo "Editor Options", desde el panel de inicio, y un boton para volver
     procedure ShowSub(i: integer);      // abre esa opcion, y el menu si no lo esta; o la cierra
@@ -225,7 +233,7 @@ var
 begin
   i := TDarkButton(Sender).Tag;
   FMarked := -1;
-  if CanUse(i) then
+  if CanUse(i) and (IsOpen(i) = False) then     // su ventana ya esta abierta
     FItems[i].action(Sender);
 end;
 
@@ -308,6 +316,45 @@ begin
   FBack.TabStop := False;
   FBack.Font.Height := ITEM_FONT;
   FBack.Visible := False;
+  FScrolling := TMotion.Create(ScrollStep);
+  FMarkAt    := TMotion.Create(MarkStep);
+  FMark := TPanel.Create(Self);
+  FMark.Parent     := Self;
+  FMark.BevelOuter := bvNone;
+  FMark.Color      := OVERLAY_MARK;
+  FMark.Visible    := False;
+  FMark.SetBounds(EDGE, 0, 3, ITEM_H);
+end;
+
+destructor Twnd_main.Destroy;
+begin
+  FreeAndNil(FScrolling);
+  FreeAndNil(FMarkAt);
+  inherited;
+end;
+
+procedure Twnd_main.MarkStep(Sender: TObject);
+begin
+  FMark.Top := Round(FMarkAt.Value);
+end;
+
+// Lleva la raya a la opcion abierta, si hay.
+procedure Twnd_main.PlaceMark;
+begin
+  if (FSub < 0) or FAtStart then
+  begin
+    FMark.Visible := False;
+    exit;
+  end;
+  if FMark.Visible then
+    FMarkAt.Go(FItems[FSub].button.Top)
+  else
+  begin
+    FMarkAt.Jump(FItems[FSub].button.Top);
+    MarkStep(nil);
+    FMark.Visible := True;
+    FMark.BringToFront;
+  end;
 end;
 
 // Hasta donde llegan por arriba las ventanas: debajo del boton Menu, si esta.
@@ -367,8 +414,7 @@ end;
 procedure Twnd_main.Open;
 begin
   ShowAlone;
-  if FLast >= 0 then
-    ShowSub(FLast);
+  ShowSub(Max(0, FLast));     // siempre hay una abierta
 end;
 
 procedure Twnd_main.Take(panel: TOverlayPanel; w, h: integer);
@@ -398,10 +444,12 @@ begin
     ShowAlone;
   again := i = FSub;
   CloseSub;
+  FScrolling.Jump(0);
   if CanFocus then
     SetFocus;
   if again then
   begin
+    PlaceMark;
     Arrange;
     exit;
   end;
@@ -418,6 +466,7 @@ begin
         Take(panel, w, h);
   end;
   FBase := Length(FRow);
+  PlaceMark;
   Arrange;
   if i = 0 then
   begin
@@ -469,6 +518,7 @@ begin
     exit;
   FLast := FSub;
   CloseSub;
+  FMark.Visible := False;
   GtaEditor.btn_menu.Active := False;
   inherited;
   if FAtStart = False then
@@ -568,7 +618,8 @@ begin
   BottomEdge := Pack(False);
   if BottomEdge > view.Height - OVERLAY_GAP then
     BottomEdge := Pack(True);
-  FScroll := EnsureRange(FScroll, 0, Max(0, BottomEdge - (view.Height - OVERLAY_GAP)));
+  FBottom := Max(0, BottomEdge - (view.Height - OVERLAY_GAP));
+  FScroll := EnsureRange(FScroll, 0, FBottom);
   for i := 0 to FBase - 1 do
     FRow[i].panel.ShowAt(view, places[i].x, places[i].y - FScroll, FRow[i].w, FRow[i].h);
   Dec(BottomEdge, FScroll);
@@ -610,7 +661,16 @@ end;
 
 procedure Twnd_main.Scroll(delta: integer);
 begin
-  Dec(FScroll, delta div 2);     // un paso de la rueda son 120
+  if FScrolling.Moving = False then
+    FScrolling.Jump(FScroll);
+  FScrolling.Go(EnsureRange(FScrolling.Target - delta / 2, 0, FBottom));     // un paso de la rueda son 120
+end;
+
+procedure Twnd_main.ScrollStep(Sender: TObject);
+begin
+  if FScroll = Round(FScrolling.Value) then
+    exit;
+  FScroll := Round(FScrolling.Value);
   Arrange;
 end;
 

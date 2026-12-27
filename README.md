@@ -150,7 +150,7 @@ agruparlo y crearlo con el mismo nombre; los que ya están en el mapa no cambian
 Cada uno es un archivo de la carpeta `Prefabs` del juego, que se puede copiar para compartirlo. En el código, cada pieza lo lleva en
 su comentario (`// [prefab: Casa #3]`), así que el mapa se abre bien aunque el prefab ya no esté guardado.
 
-Buscadores, en un panel sobre la vista 3D (Esc lo cierra):
+Buscadores, en un panel sobre la vista 3D (Esc lo cierra). Sus secciones son pestañas, y cada una conserva su búsqueda y su posición:
 
 - "Object Finder" (tecla B) muestra todos los objetos y los busca por nombre o ID. Un clic enseña sus datos y una
   vista previa (arrastrar la gira, la rueda la acerca). Doble clic lo crea delante de la cámara, lo
@@ -180,7 +180,7 @@ círculo y arrastrando se sigue pintando. El botón derecho sigue moviendo la c�
 - "Group" pone todo lo pintado en un grupo: uno de los del mapa o "New group", que se crea con el primer trazo y recibe también los siguientes. Para empezar otro, se elige "New group" de nuevo. Cada objeto de la lista puede ir a otro grupo con su propio selector; en "Same as brush" va al del pincel.
 - "Add the selected ones" copia cada objeto con todo lo suyo: texturas, colores, textos, nota, "Static Object" y distancia de dibujado. El mismo modelo puede estar varias veces si no son iguales.
 - "Edit", en cada objeto, abre "Brush object", donde se cambia todo eso; en amarillo, si tiene algo puesto. "Textures, colors and text" abre el Texture Finder y sus cuadros, que ahí cambian el objeto del pincel y no lo seleccionado. Ctrl+Z no deshace estos cambios, y lo ya pintado no cambia.
-- "Saved brushes" guarda el pincel con un nombre: sus ajustes y sus objetos con lo que llevan. Ahí se cargan, se renombran y se borran. Cada uno es un archivo de la carpeta `Brushes` del juego, que se puede copiar para compartirlo.
+- La pestaña "Saved brushes" guarda el pincel con un nombre: sus ajustes y sus objetos con lo que llevan. Ahí se cargan, se renombran y se borran. Cada uno es un archivo de la carpeta `Brushes` del juego, que se puede copiar para compartirlo.
 - Los objetos del pincel no cuentan como suelo, así que no se apilan. El agua tampoco: se pinta en el fondo.
 
 Debajo de "Material index", "Color and text" cambia el index elegido de los objetos creados que estén seleccionados: el
@@ -280,7 +280,7 @@ en `editor_mod_worldmap.jpg`, junto al programa; para dibujarlo de nuevo, por ej
 
 La suavidad de la cámara se ajusta en las constantes de `u_freecamera.pas`.
 
-El aspecto es común: colores y paneles en `u_overlay.pas`; botones, casillas, ventanas y mensajes en `u_theme.pas`.
+El aspecto es común: colores y paneles en `u_overlay.pas`; botones, casillas, pestañas, ventanas y mensajes en `u_theme.pas`; animaciones en `u_motion.pas`.
 
 ## Diferencias con la versión Delphi
 

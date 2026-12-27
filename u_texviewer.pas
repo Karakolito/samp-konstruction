@@ -9,6 +9,10 @@
   Pixels, Width y Height.
   Con OnActivate, el doble clic llama a ese evento y se amplia con clic derecho; con
   OnMark, el clic derecho llama a ese y se amplia con EnlargeSelected.
+
+  Con una clave en AddPending, la miniatura se guarda al vaciar la lista y vuelve a salir al
+  momento si la siguiente tambien la tiene: al buscar, o al cambiar de pestana. Solo vale si
+  la imagen de esa clave no cambia.
 }
 unit u_texviewer;
 
@@ -17,8 +21,8 @@ unit u_texviewer;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
-  OpenGL12, u_overlay, u_theme;
+  Windows, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
+  OpenGL12, u_overlay, u_theme, u_motion;
 
 type
   TPixelArray = array of longword;  // BGRA, primera fila arriba
@@ -28,6 +32,9 @@ type
   private
     FHasAlpha: boolean;
     FPending: boolean; // falta leer la imagen
+    FKey: string;      // la de AddPending
+    FKept: boolean;    // Thumb es de FCache
+    FBorn: double;     // cuando se cargo la miniatura, que aparece poco a poco; 0, ya esta entera
     procedure MakeThumb;
   public
     Name, Source: string;
@@ -69,6 +76,12 @@ type
   private
     FBar: TScrollBar;  // en pasos de SCROLL_STEP pixeles
     FItems: TList;
+    FCache: TStringList;     // las miniaturas con clave
+    FScroll: TMotion;        // lo desplazado, en pixeles
+    FShowing: boolean;       // la barra se mueve sola, no la arrastra la persona
+    FHot: integer;           // la que hay bajo el raton, o -1
+    FHotGlow, FPick: TMotion;   // lo resaltadas que estan esa y la elegida
+    FEnter: TMotion;         // al cambiar de pestana, lo que le falta a la lista para llegar
     FBox: TPaintBox;
     FSelected: integer;
     FMessage: string;
@@ -82,6 +95,15 @@ type
     FThumbs: integer;  // miniaturas cargadas bajo demanda
     procedure MoreTimer(Sender: TObject);
     procedure DropHiddenThumbs;
+    procedure DropCache;
+    procedure MakeThumb(index: integer);
+    procedure MotionStep(Sender: TObject);
+    procedure ScrollStep(Sender: TObject);
+    procedure SetHot(index: integer);
+    procedure BoxMouseMove(Sender: TObject; Shift: TShiftState; X, Y: integer);
+    procedure BoxMouseLeave(Sender: TObject);
+    function ItemAt(x, y: integer): integer;
+    function Bottom: integer;
     procedure Enlarge;
     procedure LoadPixels(index: integer);
     procedure UpdateBar;
@@ -101,7 +123,7 @@ type
     procedure Clear;
     // glid = 0 indica que el modelo pide la textura pero no se ha encontrado.
     procedure AddTexture(const aname, asource: string; glid: gluint; aused: boolean);
-    procedure AddPending(const aname, asource: string; awidth, aheight: integer; const anote: string = '');
+    procedure AddPending(const aname, asource: string; awidth, aheight: integer; const anote: string = ''; const akey: string = '');
     // emptymessage se muestra cuando no se ha anadido ninguna textura.
     procedure EndLoad(const emptymessage: string);
     procedure CloseEnlarged;
@@ -112,6 +134,8 @@ type
     procedure Mark(index: integer; marked: boolean);
     // La miniatura que hay bajo el raton, o -1.
     function ItemAtMouse: integer;
+    procedure Redraw;                    // tras cambiar Item(...).Marked
+    procedure SlideIn(side: integer);    // la lista entra desde la derecha (1) o la izquierda (-1)
     procedure ScrollTo(step: integer);
     function Scrolled: integer;
     procedure SetSide(space: integer);   // hueco extra hasta la ampliacion
@@ -133,14 +157,19 @@ const
   CELL_WIDTH  = 104;
   CELL_HEIGHT = 130;
   SCROLL_STEP = 13;    // asi la posicion cabe en los 16 bits de la barra
-  LOAD_BUDGET = 40;    // ms de carga seguidos, para no bloquear la ventana
+  LOAD_BUDGET = 12;    // ms de carga seguidos, para que todo se siga moviendo
+  BORN_MS     = 150;
+  ENTER_SHIFT = 36;    // pixeles, ver SlideIn
   MAX_THUMBS  = 1500;  // Windows limita los bitmaps que puede tener un programa
+
+function AlphaBlend(dc: HDC; x, y, w, h: longint; from: HDC; fx, fy, fw, fh: longint; blend: TBlendFunction): BOOL; stdcall; external 'msimg32.dll';
 
 { TTextureItem }
 
 destructor TTextureItem.Destroy;
 begin
-  Thumb.Free;
+  if FKept = False then
+    Thumb.Free;
   inherited;
 end;
 
@@ -356,6 +385,14 @@ constructor TTextureGallery.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FItems    := TList.Create;
+  FCache    := TStringList.Create;
+  FCache.Sorted        := True;
+  FCache.CaseSensitive := True;
+  FScroll   := TMotion.Create(ScrollStep);
+  FHotGlow  := TMotion.Create(MotionStep);
+  FPick     := TMotion.Create(MotionStep);
+  FEnter    := TMotion.Create(MotionStep);
+  FHot      := -1;
   FSelected := -1;
   FBack     := OVERLAY_FIELD;
   FFore     := OVERLAY_TEXT;
@@ -379,6 +416,8 @@ begin
   FBox.ShowHint    := True;
   FBox.OnPaint     := PaintItems;
   FBox.OnMouseDown := BoxMouseDown;
+  FBox.OnMouseMove  := BoxMouseMove;
+  FBox.OnMouseLeave := BoxMouseLeave;
   FBox.OnDblClick  := BoxDblClick;
   FBox.OnMouseWheel := Wheel;
   OnMouseWheel      := Wheel;
@@ -396,7 +435,13 @@ end;
 destructor TTextureGallery.Destroy;
 begin
   Clear;
+  DropCache;
+  FCache.Free;
   FItems.Free;
+  FreeAndNil(FScroll);
+  FreeAndNil(FHotGlow);
+  FreeAndNil(FPick);
+  FreeAndNil(FEnter);
   inherited;
 end;
 
@@ -409,7 +454,20 @@ begin
     TTextureItem(FItems[i]).Free;
   FItems.Clear;
   FSelected := -1;
+  FHot      := -1;
   FThumbs   := 0;
+  if FCache.Count > MAX_THUMBS then
+    DropCache;
+end;
+
+// Sin ninguna en uso: ver Clear y DropHiddenThumbs.
+procedure TTextureGallery.DropCache;
+var
+  i: integer;
+begin
+  for i := 0 to FCache.Count - 1 do
+    FCache.Objects[i].Free;
+  FCache.Clear;
 end;
 
 procedure TTextureGallery.AddTexture(const aname, asource: string; glid: gluint; aused: boolean);
@@ -425,7 +483,7 @@ begin
   item.MakeThumb;
 end;
 
-procedure TTextureGallery.AddPending(const aname, asource: string; awidth, aheight: integer; const anote: string);
+procedure TTextureGallery.AddPending(const aname, asource: string; awidth, aheight: integer; const anote, akey: string);
 var
   item: TTextureItem;
 begin
@@ -436,6 +494,7 @@ begin
   item.Width  := awidth;
   item.Height := aheight;
   item.Note   := anote;
+  item.FKey   := akey;
   item.FPending := True;
 end;
 
@@ -458,36 +517,61 @@ begin
   end;
 end;
 
+// La saca de FCache o lee la imagen.
+procedure TTextureGallery.MakeThumb(index: integer);
+var
+  item: TTextureItem;
+  i: integer;
+begin
+  item := TTextureItem(FItems[index]);
+  if (item.FKey <> '') and FCache.Find(item.FKey, i) then
+    item.Thumb := TBitmap(FCache.Objects[i])
+  else
+  begin
+    LoadPixels(index);
+    item.MakeThumb;
+    item.Pixels := nil;    // solo se conserva la miniatura
+    if item.Thumb = nil then
+      exit;
+    if AnimationsAllowed then
+      item.FBorn := PreciseTime;
+    if item.FKey <> '' then
+      FCache.AddObject(item.FKey, item.Thumb);
+  end;
+  item.FKept := item.FKey <> '';
+  Inc(FThumbs);
+end;
+
 procedure TTextureGallery.MoreTimer(Sender: TObject);
 begin
   FMore.Enabled := False;
   FBox.Invalidate;
 end;
 
-// Libera las miniaturas que no se ven; se vuelven a leer si hace falta.
+// Libera las miniaturas; se vuelven a leer las que hagan falta.
 procedure TTextureGallery.DropHiddenThumbs;
 var
   i: integer;
-  r: TRect;
   item: TTextureItem;
 begin
   for i := 0 to FItems.Count - 1 do
   begin
     item := TTextureItem(FItems[i]);
-    r := CellRect(i);
-    if item.FPending and (item.Thumb <> nil) and
-      ((r.Bottom < 0) or (r.Top > FBox.Height)) then
-    begin
-      FreeAndNil(item.Thumb);
-      Dec(FThumbs);
-    end;
+    if item.FPending = False then
+      continue;
+    if item.FKept = False then
+      item.Thumb.Free;
+    item.Thumb := nil;
+    item.FKept := False;
   end;
+  FThumbs := 0;
+  DropCache;
 end;
 
 procedure TTextureGallery.EndLoad(const emptymessage: string);
 begin
   FMessage := emptymessage;
-  FBar.Position := 0;
+  FScroll.Jump(0);
   UpdateBar;
   FBox.Invalidate;
 end;
@@ -502,20 +586,81 @@ begin
   FBar.LargeChange := page;
   FBar.SmallChange := CELL_HEIGHT div SCROLL_STEP div 2;
   // Con PageSize, la ultima posicion util es Max - PageSize.
+  FShowing := True;
   FBar.PageSize := 0;
   FBar.Max      := Max(1, total);
   FBar.PageSize := Min(page, FBar.Max);
-  ScrollTo(FBar.Position);
+  FShowing := False;
+  if FScroll.Moving = False then
+    ScrollTo(Round(FScroll.Target / SCROLL_STEP));
 end;
 
 procedure TTextureGallery.ScrollTo(step: integer);
 begin
-  FBar.Position := EnsureRange(step, 0, Max(0, FBar.Max - FBar.PageSize));
+  FScroll.Jump(EnsureRange(step * SCROLL_STEP, 0, Bottom));
+  ScrollStep(nil);
 end;
 
+// Lo mas que se puede bajar, en pixeles.
+function TTextureGallery.Bottom: integer;
+begin
+  Result := Max(0, FBar.Max - FBar.PageSize) * SCROLL_STEP;
+end;
+
+procedure TTextureGallery.ScrollStep(Sender: TObject);
+begin
+  FShowing := True;
+  FBar.Position := Round(FScroll.Value / SCROLL_STEP);
+  FShowing := False;
+  if (Sender <> nil) and FBox.MouseEntered then
+    SetHot(ItemAtMouse);    // pasan por debajo del raton
+  FBox.Invalidate;
+end;
+
+// La ha movido la persona.
 procedure TTextureGallery.BarChange(Sender: TObject);
 begin
+  if FShowing then
+    exit;
+  FScroll.Jump(FBar.Position * SCROLL_STEP);
   FBox.Invalidate;
+end;
+
+procedure TTextureGallery.MotionStep(Sender: TObject);
+begin
+  FBox.Invalidate;
+end;
+
+procedure TTextureGallery.Redraw;
+begin
+  FBox.Invalidate;
+end;
+
+procedure TTextureGallery.SlideIn(side: integer);
+begin
+  if AnimationsAllowed = False then
+    exit;
+  FEnter.Jump(side);
+  FEnter.Go(0);
+end;
+
+procedure TTextureGallery.SetHot(index: integer);
+begin
+  if index = FHot then
+    exit;
+  FHot := index;
+  FHotGlow.Jump(0);
+  FHotGlow.Go(1, FADE_MS);
+end;
+
+procedure TTextureGallery.BoxMouseMove(Sender: TObject; Shift: TShiftState; X, Y: integer);
+begin
+  SetHot(ItemAt(X, Y));
+end;
+
+procedure TTextureGallery.BoxMouseLeave(Sender: TObject);
+begin
+  SetHot(-1);
 end;
 
 procedure TTextureGallery.Resize;
@@ -532,26 +677,34 @@ end;
 
 function TTextureGallery.CellRect(index: integer): TRect;
 begin
-  Result := Bounds((index mod Columns) * CELL_WIDTH, (index div Columns) * CELL_HEIGHT - FBar.Position * SCROLL_STEP,
+  Result := Bounds((index mod Columns) * CELL_WIDTH, (index div Columns) * CELL_HEIGHT - Round(FScroll.Value),
     CELL_WIDTH, CELL_HEIGHT);
+end;
+
+// La que ocupa ese punto, o -1.
+function TTextureGallery.ItemAt(x, y: integer): integer;
+begin
+  Result := -1;
+  if PtInRect(FBox.ClientRect, Point(x, y)) = False then
+    exit;
+  Inc(y, Round(FScroll.Value));
+  if x div CELL_WIDTH < Columns then
+    Result := y div CELL_HEIGHT * Columns + x div CELL_WIDTH;
+  if Result >= FItems.Count then
+    Result := -1;
 end;
 
 function TTextureGallery.Scrolled: integer;
 begin
-  Result := FBar.Position;
+  Result := Round(FScroll.Target / SCROLL_STEP);
 end;
 
 function TTextureGallery.ItemAtMouse: integer;
 var
-  i: integer;
   p: TPoint;
 begin
-  Result := -1;
   p      := FBox.ScreenToClient(Mouse.CursorPos);
-  if PtInRect(FBox.ClientRect, p) then
-    for i := 0 to FItems.Count - 1 do
-      if PtInRect(CellRect(i), p) then
-        exit(i);
+  Result := ItemAt(p.x, p.y);
 end;
 
 // En la esquina de la miniatura, con el borde oscuro para que se vea sobre cualquiera.
@@ -584,9 +737,35 @@ var
   i: integer;
   r, text: TRect;
   item: TTextureItem;
-  started: QWord;
+  started, now_: double;
+  top, bottom_: integer;
+
+  // La miniatura, que se va aclarando desde el fondo al poco de cargarse.
+  procedure DrawThumb(x, y: integer);
+  var
+    blend: TBlendFunction;
+    part: double;
+  begin
+    part := 1;
+    if item.FBorn > 0 then
+      part := (now_ - item.FBorn) / BORN_MS;
+    if part >= 1 then
+    begin
+      item.FBorn := 0;
+      FBox.Canvas.Draw(x, y, item.Thumb);
+      exit;
+    end;
+    blend.BlendOp             := AC_SRC_OVER;
+    blend.BlendFlags          := 0;
+    blend.SourceConstantAlpha := Round(255 * Max(0, part));
+    blend.AlphaFormat         := 0;
+    AlphaBlend(FBox.Canvas.Handle, x, y, item.Thumb.Width, item.Thumb.Height,
+      item.Thumb.Canvas.Handle, 0, 0, item.Thumb.Width, item.Thumb.Height, blend);
+    FMore.Enabled := True;
+  end;
+
 begin
-  started := GetTickCount64;
+  started := PreciseTime;
   if FThumbs > MAX_THUMBS then
     DropHiddenThumbs;
 
@@ -598,36 +777,38 @@ begin
     if FItems.Count = 0 then
       TextOut(6, 6, FMessage);
 
-    for i := 0 to FItems.Count - 1 do
+    // solo las filas a la vista: recorrer la lista entera se nota en cada imagen
+    top     := Round(FScroll.Value) div CELL_HEIGHT * Columns;
+    bottom_ := (Round(FScroll.Value) + FBox.Height) div CELL_HEIGHT * Columns + Columns - 1;
+    for i := top to Min(bottom_, FItems.Count - 1) do
     begin
       r := CellRect(i);
-      if (r.Bottom < ClipRect.Top) or (r.Top > ClipRect.Bottom) then
-        continue;
+      OffsetRect(r, Round(FEnter.Value * ENTER_SHIFT), 0);
       item := TTextureItem(FItems[i]);
       if item.FPending and (item.Thumb = nil) then
-        if GetTickCount64 - started < LOAD_BUDGET then
-        begin
-          LoadPixels(i);
-          item.MakeThumb;
-          item.Pixels := nil; // solo se conserva la miniatura
-          if item.Thumb <> nil then
-            Inc(FThumbs);
-        end
+        if PreciseTime - started < LOAD_BUDGET then
+          MakeThumb(i)
         else
           FMore.Enabled := True;
+      now_ := PreciseTime;
 
       Brush.Color := FBack;
       Font.Color  := FFore;
       if i = FSelected then
       begin
-        Brush.Color := FMarkBack;
-        Font.Color  := FMarkFore;
+        Brush.Color := BlendColor(OVERLAY_HOVER, FMarkBack, FPick.Value);
+        Font.Color  := BlendColor(FFore, FMarkFore, FPick.Value);
+        FillRect(r);
+      end
+      else if i = FHot then
+      begin
+        Brush.Color := BlendColor(FBack, OVERLAY_HOVER, FHotGlow.Value);
         FillRect(r);
       end;
 
       if item.Thumb <> nil then
-        Draw(r.Left + (CELL_WIDTH - item.Thumb.Width) div 2,
-          r.Top + 3 + (THUMB_SIZE - item.Thumb.Height) div 2, item.Thumb);
+        DrawThumb(r.Left + (CELL_WIDTH - item.Thumb.Width) div 2,
+          r.Top + 3 + (THUMB_SIZE - item.Thumb.Height) div 2);
 
       Brush.Style := bsClear;
       // En negrita, las que usa el modelo.
@@ -647,17 +828,16 @@ begin
 end;
 
 procedure TTextureGallery.BoxMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
-var
-  i: integer;
 begin
-  FSelected := -1;
+  if ItemAt(X, Y) <> FSelected then
+  begin
+    FPick.Jump(0);
+    FPick.Go(1, FADE_MS);
+  end;
+  FSelected := ItemAt(X, Y);
   FBox.Hint := '';
-  for i := 0 to FItems.Count - 1 do
-    if PtInRect(CellRect(i), Point(X, Y)) then
-    begin
-      FSelected := i;
-      FBox.Hint := TTextureItem(FItems[i]).Name;
-    end;
+  if FSelected <> -1 then
+    FBox.Hint := TTextureItem(FItems[FSelected]).Name;
   FBox.Invalidate;
 
   // Con la ampliacion ya abierta basta un clic para cambiar de textura.
@@ -679,7 +859,7 @@ end;
 // ventana principal y mueve la camara.
 procedure TTextureGallery.Wheel(Sender: TObject; Shift: TShiftState; WheelDelta: integer; MousePos: TPoint; var Handled: boolean);
 begin
-  ScrollTo(FBar.Position - WheelDelta * CELL_HEIGHT div SCROLL_STEP div 120);
+  FScroll.Go(EnsureRange(FScroll.Target - WheelDelta * CELL_HEIGHT / 120, 0, Bottom));
   Handled := True;
 end;
 
@@ -724,7 +904,7 @@ end;
 procedure TTextureGallery.Mark(index: integer; marked: boolean);
 begin
   Item(index).Marked := marked;
-  FBox.Invalidate;
+  Redraw;
 end;
 
 procedure TTextureGallery.Enlarge;

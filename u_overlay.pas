@@ -6,7 +6,10 @@
                  (StyleField da los colores a los campos de texto);
     KeyPress_:   las teclas propias, con el foco en el panel.
   Y desde el editor:
-    panel.ShowOver(GlPanel);   panel.HidePanel;   panel.Covers(x, y) }
+    panel.ShowOver(GlPanel);   panel.HidePanel;   panel.Covers(x, y)
+
+  Al abrirse entra deslizandose unos pixeles; Slides = False lo quita. Los botones cambian de
+  color poco a poco (u_motion). }
 unit u_overlay;
 
 {$mode delphi}
@@ -14,7 +17,7 @@ unit u_overlay;
 interface
 
 uses
-  Windows, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, LCLIntf;
+  Windows, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, LCLIntf, u_motion;
 
 const
   OVERLAY_BACK  = $001E1B19;   // BGR
@@ -40,11 +43,16 @@ type
   TOverlayButton = class(TLabel)
   private
     FKeys: string;
+    FHover: boolean;
+    FBack, FFore: TColorFade;
     procedure SetKeys(const value: string);
+    procedure SetHover(value: boolean);
   protected
     procedure Paint; override;
   public
     KeysBelow: boolean;
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     property Keys: string read FKeys write SetKeys;
   end;
 
@@ -53,6 +61,10 @@ type
     FTop: TPanel;
     FTitle, FClose: TLabel;
     FView: TWinControl;
+    FSlide: TMotion;         // de 1, apartado, a 0, en su sitio
+    FAway, FShift: TPoint;   // cuanto se aparta, y cuanto lo esta ahora
+    procedure Put(view: TWinControl; x, y, w, h: integer);
+    procedure SlideStep(Sender: TObject);
     procedure CloseClick(Sender: TObject);
     procedure CloseEnter(Sender: TObject);
     procedure CloseLeave(Sender: TObject);
@@ -78,10 +90,14 @@ type
     function AddDetail: TLabel;
   public
     Attached: boolean;   // ver Attach
+    Slides: boolean;     // si entra deslizandose
     OnHidden: TNotifyEvent;   // despues de cerrarse, por lo que sea
     OnWheel: TWheelEvent;     // la rueda, con el raton encima
     TopGap: integer;   // hasta el borde superior; de fabrica, debajo del icono de la camara
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    // Pasa a ocupar un hueco de otro panel, como una de sus pestanas: sin titulo ni borde.
+    procedure MakePage(where: TWinControl);
     // Lo muestra sobre view, a offset pixeles de su borde derecho. Con h = 0 llega
     // de arriba a abajo.
     procedure ShowOver(view: TWinControl; offset: integer = 0; w: integer = 460; h: integer = 0);
@@ -107,6 +123,8 @@ type
     FActive, FHover: boolean;
     FView: TWinControl;
     FCount: integer;
+    FLit: TMotion;       // 1, en amarillo
+    procedure LitStep(Sender: TObject);
     procedure SetActive(value: boolean);
     procedure SetCount(value: integer);
   protected
@@ -116,6 +134,7 @@ type
     procedure DblClick; override;
   public
     constructor Create(AOwner: TComponent; kind: TIconKind); reintroduce;
+    destructor Destroy; override;
     // Lo coloca; hay que repetirlo si cambia el tamano de la vista. slot: 0 es la
     // esquina, 1 a su izquierda...
     procedure Place(view: TWinControl; slot: integer);
@@ -161,6 +180,12 @@ implementation
 
 // Barras de desplazamiento oscuras; en Windows antiguos quedan como siempre.
 function SetWindowTheme(wnd: THandle; app, ids: PWideChar): longint; stdcall; external 'uxtheme.dll';
+
+var
+  sliding: array of record      // lo que se mueve en este paso, ver MoveSliding
+    panel: TOverlayPanel;
+    place: TPoint;
+  end;
 
 function ReadNumbers(const text: string; out values: array of double): integer;
 var
@@ -248,6 +273,8 @@ constructor TOverlayPanel.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   Visible     := False;
+  Slides      := True;
+  FSlide      := TMotion.Create(SlideStep);
   TopGap      := 2 * OVERLAY_GAP + OVERLAY_ICON;
   Width       := 460;
   BevelOuter  := bvNone;
@@ -285,10 +312,18 @@ begin
   FClose.OnMouseLeave := CloseLeave;
 end;
 
+destructor TOverlayPanel.Destroy;
+begin
+  FSlide.Free;
+  inherited;
+end;
+
 procedure TOverlayPanel.Paint;
 begin
   Canvas.Brush.Color := Color;
   Canvas.Pen.Color   := OVERLAY_LINE;
+  if BorderWidth = 0 then      // ver MakePage
+    Canvas.Pen.Color := Color;
   Canvas.Rectangle(0, 0, Width, Height);
 end;
 
@@ -316,6 +351,26 @@ begin
   field.Font.Color  := OVERLAY_TEXT;
 end;
 
+constructor TOverlayButton.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FBack := TColorFade.Create(Self);
+  FFore := TColorFade.Create(Self);
+end;
+
+destructor TOverlayButton.Destroy;
+begin
+  FreeAndNil(FBack);
+  FreeAndNil(FFore);
+  inherited;
+end;
+
+procedure TOverlayButton.SetHover(value: boolean);
+begin
+  FHover := value;
+  Invalidate;
+end;
+
 procedure TOverlayButton.SetKeys(const value: string);
 begin
   if FKeys = value then
@@ -330,20 +385,25 @@ const
 var
   x, y, h, textw, keysw: integer;
   shown: string;
+  back: TColor;
 begin
-  if FKeys = '' then
-  begin
-    inherited Paint;
-    exit;
-  end;
+  back := Color;
+  if FHover and ((back = OVERLAY_FIELD) or (back = OVERLAY_BACK)) then
+    back := OVERLAY_HOVER;      // el que ya esta resaltado se queda como esta
   Canvas.Font        := Font;
-  Canvas.Brush.Color := Color;
+  Canvas.Font.Color  := FFore.Toward(Font.Color);
+  Canvas.Brush.Color := FBack.Toward(back);
   Canvas.Brush.Style := bsSolid;
   Canvas.FillRect(ClientRect);
   Canvas.Brush.Style := bsClear;
   shown := FKeys;
   h     := Canvas.TextHeight('Mg');
   textw := Canvas.TextWidth(Caption);
+  if FKeys = '' then
+  begin
+    Canvas.TextOut((Width - textw) div 2, (Height - h) div 2, Caption);
+    exit;
+  end;
   keysw := Canvas.TextWidth(shown);
   if KeysBelow then
   begin
@@ -393,20 +453,28 @@ end;
 
 procedure TOverlayPanel.ButtonEnter(Sender: TObject);
 begin
-  if TLabel(Sender).Color = OVERLAY_FIELD then
-    TLabel(Sender).Color := OVERLAY_HOVER;
+  TOverlayButton(Sender).SetHover(True);
 end;
 
 procedure TOverlayPanel.ButtonLeave(Sender: TObject);
 begin
-  if TLabel(Sender).Color = OVERLAY_HOVER then
-    TLabel(Sender).Color := OVERLAY_FIELD;
+  TOverlayButton(Sender).SetHover(False);
 end;
 
 procedure TOverlayPanel.Attach;
 begin
   Attached := True;
   NoCloseButton;
+end;
+
+procedure TOverlayPanel.MakePage(where: TWinControl);
+begin
+  Attached     := True;
+  Slides       := False;
+  Parent       := where;
+  FTop.Visible := False;
+  BorderWidth  := 0;
+  Align        := alClient;
 end;
 
 function TOverlayPanel.AddButton(const text: string; click: TNotifyEvent): TLabel;
@@ -443,12 +511,83 @@ begin
   end;
 end;
 
+// Lo pone en ese sitio y, si no se veia, empieza a entrar: desde el lado de la vista que le
+// queda mas cerca o, si va en el centro, desde abajo.
+procedure TOverlayPanel.Put(view: TWinControl; x, y, w, h: integer);
+const
+  DISTANCE = 20;
+var
+  left_, right_: integer;
+begin
+  if Visible = False then
+  begin
+    FSlide.Jump(0);
+    FShift := Point(0, 0);
+    if Slides and AnimationsAllowed then
+    begin
+      left_  := x - Parent.ScreenToClient(view.ClientToScreen(Point(0, 0))).x;
+      right_ := view.Width - left_ - w;
+      FAway  := Point(0, 0);
+      if Abs(left_ - right_) < 2 * OVERLAY_GAP then
+        FAway.y := DISTANCE
+      else if left_ > right_ then
+        FAway.x := DISTANCE
+      else
+        FAway.x := -DISTANCE;
+      FShift := FAway;
+      FSlide.Jump(1);
+      FSlide.Go(0);
+    end;
+  end;
+  SetBounds(x + FShift.x, y + FShift.y, w, h);
+end;
+
+procedure TOverlayPanel.SlideStep(Sender: TObject);
+var
+  next: TPoint;
+begin
+  next := Point(Round(FAway.x * FSlide.Value), Round(FAway.y * FSlide.Value));
+  if (next.x = FShift.x) and (next.y = FShift.y) then
+    exit;
+  // desde donde este ahora: la ventana ha podido cambiar de tamano
+  if HandleAllocated then
+  begin
+    SetLength(sliding, Length(sliding) + 1);
+    sliding[High(sliding)].panel := Self;
+    sliding[High(sliding)].place := Point(Left - FShift.x + next.x, Top - FShift.y + next.y);
+  end
+  else
+    SetBounds(Left - FShift.x + next.x, Top - FShift.y + next.y, Width, Height);
+  FShift := next;
+end;
+
+// Al acabar el paso, todos a la vez: uno a uno tardan el doble, y el menu mueve hasta diez.
+procedure MoveSliding;
+var
+  i: integer;
+  batch: HDWP;
+begin
+  if Length(sliding) = 0 then
+    exit;
+  batch := BeginDeferWindowPos(Length(sliding));
+  for i := 0 to High(sliding) do
+    if batch <> 0 then
+      batch := DeferWindowPos(batch, sliding[i].panel.Handle, 0, sliding[i].place.x, sliding[i].place.y,
+        0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  if (batch = 0) or (EndDeferWindowPos(batch) = False) then
+    for i := 0 to High(sliding) do
+      with sliding[i] do
+        panel.SetBounds(place.x, place.y, panel.Width, panel.Height);
+  sliding := nil;
+end;
+
 procedure TOverlayPanel.ShowOver(view: TWinControl; offset, w, h: integer);
 var
   corner: TPoint;
-  full: boolean;
+  full, before: boolean;
   wanted: integer;
 begin
+  before := Visible;
   FView  := view;
   Parent := GetParentForm(view);
   corner := Parent.ScreenToClient(view.ClientToScreen(Point(0, 0)));
@@ -459,25 +598,30 @@ begin
     h := Min(wanted, h);
   w := Max(200, Min(w, view.Width - offset - 2 * OVERLAY_GAP));
   Anchors := [];
-  SetBounds(corner.x + view.Width - offset - w - OVERLAY_GAP, corner.y + TopGap, w, h);
+  Put(view, corner.x + view.Width - offset - w - OVERLAY_GAP, corner.y + TopGap, w, h);
   if full then
     Anchors := [akTop, akRight, akBottom]
   else
     Anchors := [akTop, akRight];
   Visible := True;
   BringToFront;
-  DarkBars(Self);
+  if before = False then
+    DarkBars(Self);
 end;
 
 procedure TOverlayPanel.ShowAt(view: TWinControl; x, y, w, h: integer);
 var
   corner: TPoint;
+  before: boolean;
 begin
+  before  := Visible;
   FView   := view;
   Parent  := GetParentForm(view);
   corner  := Parent.ScreenToClient(view.ClientToScreen(Point(0, 0)));
   Anchors := [akLeft, akTop];
-  SetBounds(corner.x + x, corner.y + y, w, h);
+  Put(view, corner.x + x, corner.y + y, w, h);
+  if before then
+    exit;       // al desplazar el menu se repite en cada paso
   Visible := True;
   BringToFront;
   DarkBars(Self);
@@ -562,6 +706,18 @@ constructor TOverlayIcon.Create(AOwner: TComponent; kind: TIconKind);
 begin
   inherited Create(AOwner);
   FKind := kind;
+  FLit  := TMotion.Create(LitStep);
+end;
+
+destructor TOverlayIcon.Destroy;
+begin
+  FreeAndNil(FLit);
+  inherited;
+end;
+
+procedure TOverlayIcon.LitStep(Sender: TObject);
+begin
+  Invalidate;
 end;
 
 procedure TOverlayIcon.Place(view: TWinControl; slot: integer);
@@ -597,8 +753,7 @@ var
   var
     len, ux, uy: double;
   begin
-    if FActive or FHover then
-      color := OVERLAY_MARK;
+    color := BlendColor(color, OVERLAY_MARK, FLit.Value);
     len := Sqrt(Sqr(x - CX) + Sqr(y - CY));
     ux  := (x - CX) / len * K;
     uy  := (y - CY) / len * K;
@@ -620,9 +775,7 @@ var
     with big.Canvas do
     begin
       Pen.Width   := 1;
-      Brush.Color := OVERLAY_TEXT;
-      if FActive or FHover then
-        Brush.Color := OVERLAY_MARK;
+      Brush.Color := BlendColor(OVERLAY_TEXT, OVERLAY_MARK, FLit.Value);
       Pen.Color := Brush.Color;
       // de cine: los dos rollos, el cuerpo y el objetivo a la derecha
       Ellipse(6 * K, 7 * K, 15 * K, 16 * K);
@@ -641,9 +794,7 @@ var
     with big.Canvas do
     begin
       Pen.Width   := 1;
-      Brush.Color := OVERLAY_TEXT;
-      if FActive or FHover then
-        Brush.Color := OVERLAY_MARK;
+      Brush.Color := BlendColor(OVERLAY_TEXT, OVERLAY_MARK, FLit.Value);
       Pen.Color := Brush.Color;
       Polygon([Point(10 * K, 17 * K), Point(13 * K, 10 * K), Point(22 * K, 10 * K), Point(26 * K, 17 * K)]); // techo
       RoundRect(5 * K, 16 * K, 31 * K, 24 * K, 4 * K, 4 * K);  // carroceria
@@ -663,9 +814,7 @@ var
   begin
     with big.Canvas do
     begin
-      Brush.Color := OVERLAY_TEXT;
-      if FActive or FHover then
-        Brush.Color := OVERLAY_MARK;
+      Brush.Color := BlendColor(OVERLAY_TEXT, OVERLAY_MARK, FLit.Value);
       Pen.Color := Brush.Color;
       Pen.Width := 1;
       Polygon([Point(16 * K, 17 * K), Point(27 * K, 6 * K), Point(30 * K, 6 * K), Point(30 * K, 9 * K), Point(19 * K, 20 * K)]);
@@ -680,9 +829,7 @@ var
     with big.Canvas do
     begin
       Brush.Color := OVERLAY_BACK;
-      Pen.Color   := OVERLAY_TEXT;
-      if FActive or FHover then
-        Pen.Color := OVERLAY_MARK;
+      Pen.Color   := BlendColor(OVERLAY_TEXT, OVERLAY_MARK, FLit.Value);
       Pen.Width := 2 * K;
       PolyBezier([Point(7 * K, 13 * K), Point(12 * K, 5 * K), Point(24 * K, 5 * K), Point(29 * K, 13 * K),
         Point(24 * K, 21 * K), Point(12 * K, 21 * K), Point(7 * K, 13 * K)]);
@@ -700,6 +847,7 @@ var
 var
   text: string;
 begin
+  FLit.Go(Ord(FActive or FHover), FADE_MS);
   big := TBitmap.Create;
   try
     big.PixelFormat := pf24bit;
@@ -806,4 +954,6 @@ begin
   Canvas.TextOut(10 + Canvas.TextWidth(FName), (Height - Canvas.TextHeight(FText)) div 2, FText);
 end;
 
+initialization
+  AfterStep := MoveSliding;
 end.

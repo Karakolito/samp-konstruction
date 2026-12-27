@@ -56,7 +56,7 @@ procedure DrawSide(n, x, y, vieww, viewh: integer; const text: string; alpha: si
 procedure StartRules(x, y, w, h: integer);
 procedure DrawRule(n, x, y, vieww, viewh: integer; const text: string; r, g, b: single);
 // Oscurece lo dibujado hasta ahora: el menu esta abierto.
-procedure DrawDim(vieww, viewh: integer);
+procedure DrawDim(vieww, viewh: integer; part: double);
 procedure DrawNote(vieww, viewh: integer; const note, props, group: string; groupcolor: longword);
 // Entre los dos se dibuja en pixeles, desde arriba a la izquierda.
 procedure Begin2D(vieww, viewh: integer);
@@ -539,10 +539,10 @@ begin
   toaststart := GetTickCount64;
 end;
 
-procedure DrawDim(vieww, viewh: integer);
+procedure DrawDim(vieww, viewh: integer; part: double);
 begin
   Begin2D(vieww, viewh);
-  glColor4f(0, 0, 0, 0.68);
+  glColor4f(0, 0, 0, 0.68 * part);
   glBegin(GL_QUADS);
   glVertex2f(0, 0);
   glVertex2f(vieww, 0);
