@@ -245,7 +245,9 @@ begin
   ShowPage(0);
   // si la vista es tan baja que recorta el panel, sin animacion
   if animate and AnimationsAllowed and (Height = START_H) and (Width = START_W) then
-    Play;
+    Play
+  else
+    GtaEditor.showupdate;    // su tarjeta de la version, al lado
 end;
 
 // El panel espera fuera de la ventana, con el teclado, hasta que acaba la animacion.
@@ -290,12 +292,14 @@ begin
     exit;
   Intro.Finish;
   Center;
+  GtaEditor.showupdate;
 end;
 
 procedure Twnd_start.HidePanel;
 begin
   Intro.Finish;
   inherited HidePanel;
+  GtaEditor.showupdate;
 end;
 
 procedure Twnd_start.Reopen;
@@ -303,6 +307,7 @@ begin
   ShowCentered(GtaEditor.GlPanel, START_W, START_H);
   if FOptions.CanFocus then
     FOptions.SetFocus;
+  GtaEditor.showupdate;
 end;
 
 procedure Twnd_start.Center;

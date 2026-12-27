@@ -4047,7 +4047,10 @@ begin
     placemenubutton;
   end;
   if wnd_start <> nil then
+  begin
     wnd_start.Center;
+    showupdate;
+  end;
   if wnd_main <> nil then
     wnd_main.Arrange;
 
@@ -6183,7 +6186,7 @@ begin
   if keep <> wnd_main then
     wnd_main.HidePanel;   // antes que los suyos, para que los recuerde
   for i := ControlCount - 1 downto 0 do
-    if (Controls[i] is TOverlayPanel) and (Controls[i] <> keep) and (Controls[i] <> wnd_start) and
+    if (Controls[i] is TOverlayPanel) and (Controls[i] <> keep) and (Controls[i] <> wnd_start) and (Controls[i] <> wnd_version) and
       (Controls[i] <> wnd_objtools) then  // ese se aparta solo
       TOverlayPanel(Controls[i]).HidePanel;
 end;
@@ -6371,8 +6374,8 @@ begin
     hiddenicon.Place(GlPanel, 2 + Ord(caricon.Visible));
 end;
 
-// El boton de la version nueva: solo en el inicio, debajo del panel, y en el menu, arriba, para no
-// estorbar mientras se construye. Alli basta con un aviso.
+// Lo de las versiones: en el inicio, la tarjeta de al lado del panel; en el menu, un boton arriba si
+// hay una nueva. Mientras se construye basta con un aviso.
 procedure TGtaEditor.showupdate;
 var
   corner: TPoint;
@@ -6380,8 +6383,14 @@ var
   text: string;
 begin
   Updater.Poll;
-  atstart := (wnd_start <> nil) and wnd_start.Visible;
-  if (Updater.Notice = False) or (Intro.Running) or ((atstart or inmenu) = False) then
+  atstart := (wnd_start <> nil) and wnd_start.Visible and (Intro.Running = False);
+  if wnd_version = nil then
+    wnd_version := Twnd_version.Create(Self);
+  if atstart then
+    wnd_version.ShowBeside(wnd_start, GlPanel)
+  else
+    wnd_version.HidePanel;
+  if (Updater.Notice = False) or wnd_version.Visible or Intro.Running or ((atstart or inmenu) = False) then
   begin
     if btn_update.Visible then
       btn_update.Visible := False;

@@ -3,7 +3,8 @@
   Al abrirse, y si no se ha quitado en "Editor Options", pregunta en otro hilo cual es la
   ultima. Solo pide esa pagina: no envia nada de la persona ni de sus mapas. Si es posterior a
   la de este programa, Notice pasa a True y TGtaEditor.showupdate ensena el boton que abre la
-  ventana.
+  ventana. En el inicio, Twnd_version dice la version, si esta al dia y sus cambios, que se guardan
+  para cuando no haya conexion.
 
   Al aceptar, la ventana baja el .zip e InstallUpdate cambia los archivos:
     - lo bajado tiene que coincidir con la huella SHA-256 que da GitHub, y el programa que lleva
@@ -23,7 +24,7 @@ unit u_updates;
 interface
 
 uses
-  Windows, Classes, SysUtils;
+  Windows, Classes, SysUtils, Controls, StdCtrls, ExtCtrls, u_overlay;
 
 type
   TVersion = array[0..3] of integer;
@@ -63,7 +64,9 @@ type
     FJob: TDownload;
     FRelease: TRelease;
     FFault, FSkip, FToast: string;
+    FNotes, FNotesOf: string;         // los cambios de una version, y cual
     FAutomatic: boolean;
+    procedure KeepNotes;
     procedure SetState(value: TUpdateState);
     procedure SetAutomatic(value: boolean);
     procedure Save;
@@ -76,14 +79,31 @@ type
     procedure Skip;                   // no avisar mas de esta
     function Notice: boolean;         // hay una de la que avisar
     function Status: string;
+    // Cambios de la nueva o, si no hay, de esta. '' si no se saben.
+    function Changes(out version: string): string;
     function TakeToast: string;       // lo que haya que decir sobre la vista, una vez
     property State: TUpdateState read FState;
     property Release: TRelease read FRelease;
     property Automatic: boolean read FAutomatic write SetAutomatic;
   end;
 
+  // Al lado del panel de inicio o, si no cabe, debajo y sin los cambios.
+  Twnd_version = class(TOverlayPanel)
+  private
+    FStatus, FHead, FButton: TLabel;
+    FFrame: TPanel;
+    FNotes: TMemo;
+    FDrawn: string;          // lo que ya muestra
+    procedure ButtonClick(Sender: TObject);
+    procedure Sync;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure ShowBeside(start: TOverlayPanel; view: TWinControl);
+  end;
+
 var
   Updater: TUpdater;
+  wnd_version: Twnd_version;
 
 // La de este programa, como 1.3.0.
 function CurrentVersion: string;
@@ -101,8 +121,8 @@ procedure InstallUpdate(data: TMemoryStream; const release: TRelease);
 implementation
 
 uses
-  Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, Registry, WinInet, fpjson, jsonparser, zipper,
-  FileUtil, LazFileUtils, LCLIntf, u_overlay, u_theme, u_gllabel, u_session, u_edit;
+  Math, Graphics, Forms, Registry, WinInet, fpjson, jsonparser, zipper,
+  FileUtil, LazFileUtils, LCLIntf, u_theme, u_gllabel, u_session, u_edit;
 
 const
   API_URL    = 'https://api.github.com/repos/Karakolito/samp-konstruction/releases/latest';
@@ -553,6 +573,11 @@ begin
         FAutomatic := reg.ReadBool('update_check');
       if reg.ValueExists('update_skip') then
         FSkip := reg.ReadString('update_skip');
+      if reg.ValueExists('update_notes') and reg.ValueExists('update_notes_of') then
+      begin
+        FNotes   := reg.ReadString('update_notes');
+        FNotesOf := reg.ReadString('update_notes_of');
+      end;
     end;
   finally
     reg.Free;
@@ -604,6 +629,8 @@ begin
       if ParseRelease(text, FRelease) = False then
         FFault := 'GitHub gave an answer that was not expected';
     end;
+    if (FFault = '') and known and (CompareVersions(FRelease.version, own) = 0) then
+      KeepNotes;
     if FFault <> '' then
       SetState(usFailed)
     else if known and (CompareVersions(FRelease.version, own) > 0) then
@@ -668,13 +695,47 @@ function TUpdater.Status: string;
 begin
   case FState of
     usChecking:  Result := 'Checking...';
-    usCurrent:   Result := 'It is the latest version.';
+    usCurrent:   Result := 'Up to date: it is the latest version.';
     usAvailable: Result := Format('Version %s is available.', [FRelease.name]);
     usFailed:    Result := FFault + '.';
     usInstalled: Result := Format('Version %s opens next time.', [FRelease.name]);
     else
       Result := '';
   end;
+end;
+
+// Guarda los cambios de Release, que es la de este programa o la que se acaba de instalar.
+procedure TUpdater.KeepNotes;
+var
+  reg: TRegistry;
+begin
+  if (FNotes = FRelease.notes) and (FNotesOf = FRelease.name) then
+    exit;
+  FNotes   := FRelease.notes;
+  FNotesOf := FRelease.name;
+  reg := TRegistry.Create;
+  try
+    reg.RootKey := HKEY_CURRENT_USER;
+    if reg.OpenKey(editor_regkey, True) then
+    begin
+      reg.WriteString('update_notes', FNotes);
+      reg.WriteString('update_notes_of', FNotesOf);
+    end;
+  finally
+    reg.Free;
+  end;
+end;
+
+function TUpdater.Changes(out version: string): string;
+begin
+  version := FRelease.name;
+  Result  := FRelease.notes;
+  if FState in [usAvailable, usInstalled] then
+    exit;
+  version := CurrentVersion;
+  Result  := '';
+  if FNotesOf = version then
+    Result := FNotes;
 end;
 
 function TUpdater.TakeToast: string;
@@ -684,6 +745,9 @@ begin
 end;
 
 { ---- Ventana ---- }
+
+// Las novedades se escriben para la pagina: aqui, sin sus marcas.
+function PlainNotes(const notes: string): string; forward;
 
 type
   TUpdateWindow = class(TDarkForm)
@@ -703,7 +767,6 @@ type
     destructor Destroy; override;
   end;
 
-// Las novedades se escriben para la pagina: aqui, sin sus marcas.
 function PlainNotes(const notes: string): string;
 var
   lines: TStringList;
@@ -909,6 +972,7 @@ begin
   if done = False then
     exit;
   Updater.SetState(usInstalled);
+  Updater.KeepNotes;
   relaunching := True;
   GtaEditor.Close;
   // si no se ha podido guardar el proyecto y prefiere no cerrar
@@ -917,6 +981,126 @@ begin
     relaunching := False;
     ShowToast(Updater.Status);
   end;
+end;
+
+{ ---- Tarjeta del inicio ---- }
+
+const
+  CARD_W    = 330;
+  CARD_LOW  = 100;           // alto sin los cambios
+  CARD_GAP  = 12;
+  GOOD      = $006EC85C;     // verde
+
+constructor Twnd_version.Create(AOwner: TComponent);
+
+  function text(y: integer): TLabel;
+  begin
+    Result := TLabel.Create(Self);
+    Result.Parent   := Self;
+    Result.AutoSize := False;
+    Result.SetBounds(10, y, CARD_W - 20, 16);
+    Result.Anchors  := [akLeft, akTop, akRight];
+  end;
+
+begin
+  inherited Create(AOwner);
+  Attach;                    // se va con el panel de inicio, no con Esc
+  BigTitle;
+  Title   := 'Version ' + CurrentVersion;
+  Width   := CARD_W;
+  Height  := 386;
+  FStatus := text(40);
+  FHead   := text(70);
+  FHead.Font.Style := [fsBold];
+
+  FFrame := TPanel.Create(Self);
+  FFrame.Parent      := Self;
+  FFrame.BevelOuter  := bvNone;
+  FFrame.Color       := OVERLAY_FIELD;
+  FFrame.BorderWidth := 8;
+  FFrame.SetBounds(10, 92, Width - 20, Height - 92 - 48);
+  FFrame.Anchors     := [akLeft, akTop, akRight, akBottom];
+  FNotes := TMemo.Create(Self);
+  FNotes.Parent      := FFrame;
+  FNotes.Align       := alClient;
+  FNotes.BorderStyle := bsNone;
+  FNotes.Color       := OVERLAY_FIELD;
+  FNotes.Font.Color  := OVERLAY_TEXT;
+  FNotes.ReadOnly    := True;
+  FNotes.TabStop     := False;
+  FNotes.ScrollBars  := ssAutoVertical;
+
+  FButton := MakeButton(Self, '', ButtonClick);
+  FButton.SetBounds(10, Height - 38, Width - 20, 28);
+  FButton.Anchors := [akLeft, akRight, akBottom];
+end;
+
+procedure Twnd_version.ButtonClick(Sender: TObject);
+begin
+  if Updater.State = usAvailable then
+    OpenUpdateWindow
+  else
+    Updater.Check;
+  Sync;
+end;
+
+procedure Twnd_version.Sync;
+var
+  version, notes, status, now_: string;
+begin
+  notes  := Updater.Changes(version);
+  status := Updater.Status;
+  if Updater.State = usNone then
+    status := 'It does not look for updates when it opens.';
+  now_ := IntToStr(Ord(Updater.State)) + status + #0 + version + #0 + notes;
+  if now_ = FDrawn then
+    exit;
+  FDrawn := now_;
+
+  FStatus.Caption    := status;
+  FStatus.Font.Color := OVERLAY_DIM;
+  if Updater.State = usCurrent then
+    FStatus.Font.Color := GOOD
+  else if Updater.State in [usAvailable, usInstalled] then
+    FStatus.Font.Color := OVERLAY_MARK;
+
+  FHead.Caption := 'Changes in version ' + version;
+  if notes <> '' then
+    FNotes.Text := PlainNotes(notes)
+  else if Updater.State = usChecking then
+    FNotes.Text := ''
+  else
+    FNotes.Text := 'Press "Check now" to read the changes.';
+
+  FButton.Caption := 'Check now';
+  if Updater.State = usAvailable then
+    FButton.Caption := Format('Update to version %s...', [version]);
+  FButton.Enabled := (Updater.State in [usChecking, usInstalled]) = False;
+  MarkButton(FButton, Updater.State = usAvailable);
+end;
+
+procedure Twnd_version.ShowBeside(start: TOverlayPanel; view: TWinControl);
+var
+  corner: TPoint;
+  x, y: integer;
+  beside: boolean;
+begin
+  corner := start.Parent.ScreenToClient(view.ClientToScreen(Point(0, 0)));
+  x := start.Left - corner.x;
+  y := start.Top - corner.y;
+  beside := x + start.Width + 2 * CARD_GAP + CARD_W <= view.Width;
+  if (beside = False) and (y + start.Height + 2 * CARD_GAP + CARD_LOW > view.Height) then
+  begin
+    HidePanel;               // no cabe: queda el boton, si hay una nueva
+    exit;
+  end;
+  FHead.Visible  := beside;
+  FFrame.Visible := beside;
+  Sync;
+  if beside then
+    ShowAt(view, x + start.Width + CARD_GAP, y, CARD_W, start.Height)
+  else
+    ShowAt(view, x, y + start.Height + CARD_GAP, start.Width, CARD_LOW);
 end;
 
 initialization
