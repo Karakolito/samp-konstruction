@@ -1,7 +1,7 @@
 { Actualizaciones del editor, desde las versiones publicadas en GitHub.
 
-  Al abrirse, y si no se ha quitado en "Editor Options", pregunta en otro hilo cual es la
-  ultima. Solo pide esa pagina: no envia nada de la persona ni de sus mapas. Si es posterior a
+  Al abrirse y despues cada CHECK_EVERY, si no se ha quitado en "Editor Options", pregunta en otro
+  hilo cual es la ultima. Las de despues son calladas: solo se nota si hay una nueva. Solo pide esa pagina: no envia nada de la persona ni de sus mapas. Si es posterior a
   la de este programa, Notice pasa a True y TGtaEditor.showupdate ensena el boton que abre la
   ventana. En el inicio, Twnd_version dice la version, si esta al dia y sus cambios, que se guardan
   para cuando no haya conexion.
@@ -62,6 +62,10 @@ type
   private
     FState: TUpdateState;
     FJob: TDownload;
+    FQuiet: boolean;                  // FJob es de las que se hacen solas cada poco
+    FNext: QWord;                     // cuando toca la siguiente de esas
+    FHold: boolean;                   // la ventana esta abierta: Release no puede cambiar
+    FSeen: string;                    // la version cuya ventana ya se ha abierto
     FRelease: TRelease;
     FFault, FSkip, FToast: string;
     FNotes, FNotesOf: string;         // los cambios de una version, y cual
@@ -75,9 +79,10 @@ type
     destructor Destroy; override;
     procedure Start;                  // al abrirse el editor
     procedure Check;                  // pregunta ahora
-    procedure Poll;                   // cada poco, para recoger la respuesta
+    procedure Poll;                   // en cada imagen: recoge la respuesta y, si toca, pregunta
     procedure Skip;                   // no avisar mas de esta
     function Notice: boolean;         // hay una de la que avisar
+    function Unseen: boolean;         // y no se ha abierto su ventana
     function Status: string;
     // Cambios de la nueva o, si no hay, de esta. '' si no se saben.
     function Changes(out version: string): string;
@@ -132,6 +137,7 @@ const
   MAX_ANSWER = 1 shl 20;
   MAX_ZIP    = 200 shl 20;
   TIMEOUT    = 15000;                  // ms
+  CHECK_EVERY = 5 * 60 * 1000;         // ms; GitHub deja preguntar 60 veces por hora
 
 var
   relaunching: boolean = False;
@@ -602,33 +608,55 @@ end;
 
 procedure TUpdater.Check;
 begin
-  if (FJob <> nil) or (FState = usInstalled) then
+  if ((FJob <> nil) and (FQuiet = False)) or (FState = usInstalled) then
     exit;
   FSkip := '';         // si la pide, quiere verla
   Save;
   SetState(usChecking);
-  FJob := TDownload.Create(API_URL, '', MAX_ANSWER);
+  if FJob = nil then
+    FJob := TDownload.Create(API_URL, '', MAX_ANSWER);
+  FQuiet := False;     // si ya estaba preguntando sola, vale esa respuesta
 end;
 
 procedure TUpdater.Poll;
 var
   job: TDownload;
-  text: string;
+  text, fault, before: string;
+  found: TRelease;
 begin
-  if (FJob = nil) or (FJob.Finished = False) then
+  if FHold then
     exit;
-  job  := FJob;
-  FJob := nil;
+  if FJob = nil then
+  begin
+    if (FAutomatic = False) or (FState = usInstalled) or (GetTickCount64 < FNext) then
+      exit;
+    FQuiet := True;
+    FJob   := TDownload.Create(API_URL, '', MAX_ANSWER);
+    exit;
+  end;
+  if FJob.Finished = False then
+    exit;
+  job   := FJob;
+  FJob  := nil;
+  FNext := GetTickCount64 + CHECK_EVERY;
   try
-    if FState <> usChecking then
+    if (FQuiet = False) and (FState <> usChecking) then
       exit;            // solo tenia que limpiar
-    FFault := job.Fault;
-    if FFault = '' then
+    fault := job.Fault;
+    if fault = '' then
     begin
       SetString(text, PChar(job.Data.Memory), job.Data.Size);
-      if ParseRelease(text, FRelease) = False then
-        FFault := 'GitHub gave an answer that was not expected';
+      if ParseRelease(text, found) = False then
+        fault := 'GitHub gave an answer that was not expected';
     end;
+    if FQuiet and ((fault <> '') or (FAutomatic = False)) then
+      exit;            // sin conexion, por ejemplo: sigue lo que se sabia, y ya preguntara otra vez
+    before := '';
+    if FState = usAvailable then
+      before := FRelease.name;
+    FFault := fault;
+    if fault = '' then
+      FRelease := found;
     if (FFault = '') and known and (CompareVersions(FRelease.version, own) = 0) then
       KeepNotes;
     if FFault <> '' then
@@ -636,8 +664,8 @@ begin
     else if known and (CompareVersions(FRelease.version, own) > 0) then
     begin
       SetState(usAvailable);
-      if Notice and (FToast = '') then
-        FToast := Format('Version %s is available. Install it from the menu', [FRelease.name]);
+      if Notice and (FToast = '') and (FRelease.name <> before) then    // de cada una, una vez
+        FToast := Format('Version %s of the editor is available', [FRelease.name]);
     end
     else
       SetState(usCurrent);
@@ -689,6 +717,11 @@ end;
 function TUpdater.Notice: boolean;
 begin
   Result := (FState = usAvailable) and (FRelease.name <> FSkip);
+end;
+
+function TUpdater.Unseen: boolean;
+begin
+  Result := Notice and (FRelease.name <> FSeen);
 end;
 
 function TUpdater.Status: string;
@@ -963,12 +996,18 @@ begin
   if Updater.State <> usAvailable then
     exit;
   Updater.TakeToast;
-  wnd := TUpdateWindow.CreateNew(GtaEditor);
+  Updater.FHold := True;
   try
-    done := wnd.ShowModal = mrOk;
+    wnd := TUpdateWindow.CreateNew(GtaEditor);
+    try
+      done := wnd.ShowModal = mrOk;
+    finally
+      wnd.Free;
+    end;
   finally
-    wnd.Free;
+    Updater.FHold := False;
   end;
+  Updater.FSeen := Updater.Release.name;
   if done = False then
     exit;
   Updater.SetState(usInstalled);
@@ -1051,7 +1090,7 @@ begin
   notes  := Updater.Changes(version);
   status := Updater.Status;
   if Updater.State = usNone then
-    status := 'It does not look for updates when it opens.';
+    status := 'It does not look for updates on its own.';
   now_ := IntToStr(Ord(Updater.State)) + status + #0 + version + #0 + notes;
   if now_ = FDrawn then
     exit;

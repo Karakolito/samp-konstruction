@@ -57,11 +57,12 @@ aquí son las de fábrica.
 Al abrir el programa, el panel de inicio entra con una animación de unos dos segundos y medio (`u_intro.pas`; las piezas del logo las hace `logo.py`); cualquier tecla o un clic en
 la vista la salta. No sale si en Windows están apagados los efectos de animación.
 
-Al abrirse mira en GitHub si hay una versión nueva; no envía nada de tus mapas. Al lado del panel de inicio se lee la versión que tienes,
+Al abrirse, y después cada 5 minutos en segundo plano, mira en GitHub si hay una versión nueva; no envía nada de tus mapas. Al lado del panel de inicio se lee la versión que tienes,
 si está al día y sus cambios, que también se ven sin conexión después de la primera vez. Si hay una nueva, salen los suyos y un botón,
 también junto a "Menu" al abrir el menú: enseña las novedades y "Update and restart" la instala y vuelve a abrir el editor, con el proyecto
-guardado. Si algo falla, se queda la que había. "Skip this version" no avisa más de esa. En "Editor Options" > "Updates" se puede buscar
-a mano o quitar la búsqueda al abrir.
+guardado. Si algo falla, se queda la que había. Si
+sale una mientras construyes, avisa y deja ese botón arriba hasta que lo abras. "Skip this version" no avisa más de esa. En "Editor Options" > "Updates" se puede buscar
+a mano o quitar la búsqueda automática.
 
 "Map Options" hace lo mismo que el panel de inicio y además guarda (Ctrl+S), importa desde el portapapeles
 ("Import Paste"), borra el mapa y muestra su código. Importar añade los objetos de un `.pwn` o `.txt` al mapa

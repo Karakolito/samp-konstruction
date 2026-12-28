@@ -570,7 +570,7 @@ begin
   Inc(s.FTop, 27);
   FUpdateText := s.AddText('', 2, s.FTop, PANEL_WIDTH - 24, OVERLAY_DIM);
   Inc(s.FTop, 22);
-  FAutomatic := TDarkCheck.Make(s.FBody, 'Look for updates when the editor opens', 2, s.FTop, PANEL_WIDTH - 24, nil);
+  FAutomatic := TDarkCheck.Make(s.FBody, 'Look for updates every 5 minutes', 2, s.FTop, PANEL_WIDTH - 24, nil);
   FAutomatic.TabStop  := False;
   FAutomatic.Checked  := Updater.Automatic;
   FAutomatic.OnChange := UpdateAutomatic;

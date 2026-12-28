@@ -6474,12 +6474,15 @@ begin
 end;
 
 // Lo de las versiones: en el inicio, la tarjeta de al lado del panel; en el menu, un boton arriba si
-// hay una nueva. Mientras se construye basta con un aviso.
+// hay una nueva. Mientras se construye, un aviso y el mismo boton, hasta que se abra su ventana.
 procedure TGtaEditor.showupdate;
+const
+  ICONS_W = 230;     // lo que ocupan los iconos de arriba a la derecha, con todos
 var
   corner: TPoint;
-  atstart: boolean;
+  atstart, building: boolean;
   text: string;
+  beside: TControl;
 begin
   Updater.Poll;
   atstart := (wnd_start <> nil) and wnd_start.Visible and (Intro.Running = False);
@@ -6489,24 +6492,33 @@ begin
     wnd_version.ShowBeside(wnd_start, GlPanel)
   else
     wnd_version.HidePanel;
-  if (Updater.Notice = False) or wnd_version.Visible or Intro.Running or ((atstart or inmenu) = False) then
+  corner := ScreenToClient(GlPanel.ClientToScreen(Point(0, 0)));
+  building := hasopenmap and (starting = False) and (inmenu = False);
+  if building then
+  begin
+    text := Updater.TakeToast;
+    if text <> '' then
+      ShowToast(text);
+  end;
+  // a la derecha de los demas de arriba, si cabe antes de los iconos
+  beside := btn_count;
+  if pivotmark.Visible then
+    beside := pivotmark;
+  building := building and btn_count.Visible and Updater.Unseen and
+    (beside.Left + beside.Width + 6 + 200 < corner.x + GlPanel.Width - ICONS_W);
+  if (Updater.Notice = False) or wnd_version.Visible or Intro.Running or ((atstart or inmenu or building) = False) then
   begin
     if btn_update.Visible then
       btn_update.Visible := False;
-    if hasopenmap and (starting = False) and (inmenu = False) then
-    begin
-      text := Updater.TakeToast;
-      if text <> '' then
-        ShowToast(text);
-    end;
     exit;
   end;
 
   text := Format('Version %s is available', [Updater.Release.name]);
   if btn_update.Caption <> text then
     btn_update.Caption := text;
-  corner := ScreenToClient(GlPanel.ClientToScreen(Point(0, 0)));
-  if atstart and (wnd_start.Top + wnd_start.Height + 12 + 34 <= corner.y + GlPanel.Height) then
+  if building then
+    btn_update.SetBounds(beside.Left + beside.Width + 6, btn_menu.Top, 200, MENU_H)
+  else if atstart and (wnd_start.Top + wnd_start.Height + 12 + 34 <= corner.y + GlPanel.Height) then
     btn_update.SetBounds(wnd_start.Left, wnd_start.Top + wnd_start.Height + 12, wnd_start.Width, 34)
   else if btn_menu.Visible then
     btn_update.SetBounds(btn_menu.Left + btn_menu.Width + 6, btn_menu.Top, 200, MENU_H)
