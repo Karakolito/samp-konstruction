@@ -15,8 +15,8 @@
     <VersionInfo>
       <UseVersionInfo Value="True"/>
       <MajorVersionNr Value="1"/>
-      <MinorVersionNr Value="4"/>
-      <RevisionNr Value="2"/>
+      <MinorVersionNr Value="5"/>
+      <RevisionNr Value="0"/>
       <StringTable FileDescription="SA:MP Konstruction: Map Editor" ProductName="SA:MP Konstruction: Map Editor"/>
     </VersionInfo>
     <BuildModes Count="1">
