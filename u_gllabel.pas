@@ -26,6 +26,9 @@ unit u_gllabel;
 
 interface
 
+uses
+  Types;
+
 const
   MENU_H = 26;   // alto del boton Menu, que va encima de DrawCorner
   MAX_SIDES = 80;
@@ -44,6 +47,7 @@ function Option(const text: string; checked: boolean): THint;
 procedure DrawHints(vieww, viewh: integer; const hints: array of THint; hover: integer);
 function HintAt(x, y: integer): integer;
 procedure HideHints;
+function HintBox: TRect;                                          // el cuadro de controles; sin ancho, si no se ve
 procedure ShowToast(const text: string);
 procedure DrawToast(vieww, viewh: integer; low: boolean);   // low: abajo; con el menu, arriba lo taparia
 // detail: en pequeno, a la derecha.
@@ -526,6 +530,11 @@ begin
   Result := -1;
   if (x >= hintx) and (y >= hinty) and (x < hintx + hintw) and (y < hinty + hinth) then
     Result := EnsureRange((y - hinty - PAD_X) div LINE_H, 0, (hinth - 2 * PAD_X) div LINE_H - 1);
+end;
+
+function HintBox: TRect;
+begin
+  Result := Bounds(hintx, hinty, hintw, hinth);
 end;
 
 procedure HideHints;

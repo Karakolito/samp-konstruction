@@ -60,7 +60,7 @@ var
 implementation
 
 uses
-  u_edit, u_Objects, u_objprops, u_rawpos, u_gllabel, u_groups, u_prefabs, u_objfinder, u_pivot, u_ingroups;
+  u_edit, u_Objects, u_objprops, u_rawpos, u_gllabel, u_groups, u_prefabs, u_objfinder, u_pivot, u_ingroups, u_tutorial;
 
 const
   PANEL_WIDTH  = OBJTOOLS_WIDTH;
@@ -175,7 +175,8 @@ begin
   corner := GtaEditor.ScreenToClient(view.ClientToScreen(Point(view.Width, view.Height)));
   place  := Rect(corner.x - OVERLAY_GAP - PANEL_WIDTH, corner.y - OVERLAY_GAP - PANEL_HEIGHT, corner.x, corner.y);
   for i := 0 to GtaEditor.ControlCount - 1 do
-    if (GtaEditor.Controls[i] is TOverlayPanel) and (GtaEditor.Controls[i] <> Self) and GtaEditor.Controls[i].Visible and
+    if (GtaEditor.Controls[i] is TOverlayPanel) and (GtaEditor.Controls[i] <> Self) and
+      (GtaEditor.Controls[i] <> wnd_tutorial) and GtaEditor.Controls[i].Visible and
       IntersectRect(common, place, GtaEditor.Controls[i].BoundsRect) then
       exit(True);
 end;

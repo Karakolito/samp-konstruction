@@ -56,6 +56,7 @@ function ComboProblem(hk: THotkey; combo: integer): string;     // por que no va
 function AssignHotkey(hk: THotkey; combo: integer): THotkey;    // la que se queda sin tecla, o hkNone
 function DefaultCombo(hk: THotkey): integer;
 function HotkeyChanged(hk: THotkey): boolean;            // no es la de fabrica
+function HotkeyById(const id: string): THotkey;          // hkNone si no hay
 procedure ResetHotkeys;
 procedure LoadHotkeys;
 
@@ -127,6 +128,14 @@ const
 
 var
   combos: array[THotkey] of integer;
+
+function HotkeyById(const id: string): THotkey;
+begin
+  for Result := High(THotkey) downto Low(THotkey) do
+    if HOTKEYS[Result].id = id then
+      exit;
+  Result := hkNone;
+end;
 
 function DefaultCombo(hk: THotkey): integer;
 begin

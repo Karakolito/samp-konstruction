@@ -883,7 +883,7 @@ function GetOpenGLPos(X, Y: integer): Tvector3f;   // el punto del mapa dibujado
 
 implementation
 
-uses LazFileUtils, u_workaxes, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_path, u_pathpanel, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups, u_updates;
+uses LazFileUtils, u_workaxes, u_tutorial, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_path, u_pathpanel, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups, u_updates;
 
 {$R *.lfm}
 
@@ -5351,6 +5351,7 @@ begin
   pivotmark.Visible   := False;
 
   LoadHotkeys;
+  Tutorial.Load;
   wnd_main := Twnd_main.Create(Self);   // en el orden de Twnd_main.ShowSub
   wnd_main.AddItem('Map Options', hkMapOptions, btn_mapoptionsClick, nil);
   wnd_main.AddItem('Editor Options', hkEditorOptions, btn_editoroptionsClick, nil);
@@ -6284,7 +6285,7 @@ begin
     wnd_main.HidePanel;   // antes que los suyos, para que los recuerde
   for i := ControlCount - 1 downto 0 do
     if (Controls[i] is TOverlayPanel) and (Controls[i] <> keep) and (Controls[i] <> wnd_start) and (Controls[i] <> wnd_version) and
-      (Controls[i] <> wnd_objtools) then  // ese se aparta solo
+      (Controls[i] <> wnd_tutorial) and (Controls[i] <> wnd_objtools) then  // esos se apartan solos
       TOverlayPanel(Controls[i]).HidePanel;
 end;
 
@@ -6485,6 +6486,7 @@ var
   beside: TControl;
 begin
   Updater.Poll;
+  Tutorial.Sync;
   atstart := (wnd_start <> nil) and wnd_start.Visible and (Intro.Running = False);
   if wnd_version = nil then
     wnd_version := Twnd_version.Create(Self);
@@ -6506,7 +6508,7 @@ begin
     beside := pivotmark;
   building := building and btn_count.Visible and Updater.Unseen and
     (beside.Left + beside.Width + 6 + 200 < corner.x + GlPanel.Width - ICONS_W);
-  if (Updater.Notice = False) or wnd_version.Visible or Intro.Running or ((atstart or inmenu or building) = False) then
+  if (Updater.Notice = False) or wnd_version.Visible or Intro.Running or ((atstart or (inmenu and (starting = False)) or building) = False) then
   begin
     if btn_update.Visible then
       btn_update.Visible := False;

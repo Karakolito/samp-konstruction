@@ -19,7 +19,7 @@ uses
   u_mainpanels, u_ruler, u_worldmap;
 
 type
-  TSection = (osLoading, osWater, osLight, osObjects, osAxes, osWorldMap, osAutosave, osUpdates);
+  TSection = (osLoading, osWater, osLight, osObjects, osAxes, osWorldMap, osAutosave, osUpdates, osTutorial);
 
   Twnd_section = class(TOverlayPanel)
   private
@@ -57,7 +57,8 @@ type
     FMaps: array[TWorldMapStyle] of TLabel;
     FGameLight, FWeather, FHour, FPrelight, FInside: TLabel;
     FUpdate, FUpdateText: TLabel;
-    FAutomatic: TDarkCheck;
+    FAutomatic, FTutorial: TDarkCheck;
+    FAgain: TLabel;
     FMinutes: TEdit;             // para otros minutos
     procedure BuildLoading(s: Twnd_section);
     procedure BuildWater(s: Twnd_section);
@@ -67,6 +68,10 @@ type
     procedure BuildWorldMap(s: Twnd_section);
     procedure BuildAutosave(s: Twnd_section);
     procedure BuildUpdates(s: Twnd_section);
+    procedure BuildTutorial(s: Twnd_section);
+    procedure TutorialClick(Sender: TObject);
+    procedure TutorialAgain(Sender: TObject);
+    procedure TutorialChanged(Sender: TObject);
     procedure UpdateClick(Sender: TObject);
     procedure UpdateAutomatic(Sender: TObject);
     procedure UpdateChanged(Sender: TObject);
@@ -97,7 +102,7 @@ var
 implementation
 
 uses
-  u_edit, u_tags, u_updates, u_session, u_hotkeys, u_gamelight;
+  u_edit, u_tags, u_updates, u_session, u_hotkeys, u_gamelight, u_tutorial;
 
 const
   PANEL_WIDTH = 330;   // de cada seccion
@@ -243,7 +248,7 @@ end;
 
 constructor Twnd_options.Create(AOwner: TComponent);
 const
-  SECTIONS: array[TSection] of string = ('Loading', 'Water', 'Light and effects', 'Objects', 'Axes and ruler', 'World Map', 'Autosave', 'Updates');
+  SECTIONS: array[TSection] of string = ('Loading', 'Water', 'Light and effects', 'Objects', 'Axes and ruler', 'World Map', 'Autosave', 'Updates', 'Tutorial');
 var
   s: TSection;
 begin
@@ -262,6 +267,7 @@ begin
       osWorldMap: BuildWorldMap(FSections[s]);
       osAutosave: BuildAutosave(FSections[s]);
       osUpdates:  BuildUpdates(FSections[s]);
+      osTutorial: BuildTutorial(FSections[s]);
     end;
     AddSection(FSections[s], PANEL_WIDTH, FSections[s].FTop + 40);
   end;
@@ -576,6 +582,37 @@ begin
   FAutomatic.OnChange := UpdateAutomatic;
   Inc(s.FTop, 26);
   Updater.OnChange := UpdateChanged;
+end;
+
+procedure Twnd_options.BuildTutorial(s: Twnd_section);
+begin
+  FTutorial := TDarkCheck.Make(s.FBody, 'Tutorial mode', 2, s.FTop, 154, nil);
+  FTutorial.TabStop  := False;
+  FTutorial.Checked  := Tutorial.Active;
+  FTutorial.OnChange := TutorialClick;
+  Dec(s.FTop, 2);
+  FAgain := s.AddChoice('Show all again', PANEL_WIDTH - 118, 100, TutorialAgain);
+  Inc(s.FTop, 26);
+  s.AddText('Explains each panel, and each button under the mouse.', 2, s.FTop, PANEL_WIDTH - 24, OVERLAY_DIM);
+  Inc(s.FTop, 22);
+  Tutorial.OnChange := TutorialChanged;
+  TutorialChanged(nil);
+end;
+
+procedure Twnd_options.TutorialClick(Sender: TObject);
+begin
+  Tutorial.Active := FTutorial.Checked;
+end;
+
+procedure Twnd_options.TutorialAgain(Sender: TObject);
+begin
+  Tutorial.ShowAgain;
+end;
+
+procedure Twnd_options.TutorialChanged(Sender: TObject);
+begin
+  FTutorial.Checked := Tutorial.Active;
+  FAgain.Visible    := Tutorial.Active;
 end;
 
 procedure Twnd_options.UpdateClick(Sender: TObject);

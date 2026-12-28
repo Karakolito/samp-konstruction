@@ -64,6 +64,10 @@ guardado. Si algo falla, se queda la que había. Si
 sale una mientras construyes, avisa y deja ese botón arriba hasta que lo abras. "Skip this version" no avisa más de esa. En "Editor Options" > "Updates" se puede buscar
 a mano o quitar la búsqueda automática.
 
+**Modo tutorial** ("Editor Options" > "Tutorial"): una tarjeta explica lo que tienes abierto o seleccionado, con las teclas que uses, y al dejar el ratón en un botón se
+lee para qué sirve. "Got it" quita la tarjeta de ese tema, "Turn off" apaga el modo y "Show all again" las vuelve a mostrar todas. Viene encendido la primera vez que se usa el
+editor. Los textos están en `u_tutorialtext.pas`: al añadir un panel o un botón, hay que darle los suyos.
+
 "Map Options" hace lo mismo que el panel de inicio y además guarda (Ctrl+S), importa desde el portapapeles
 ("Import Paste"), borra el mapa y muestra su código. Importar añade los objetos de un `.pwn` o `.txt` al mapa
 abierto y lleva la cámara a la zona donde hay más. "Delete Map" no borra el archivo guardado.
