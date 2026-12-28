@@ -242,13 +242,14 @@ begin
     else
       FPivot.Caption := PIVOT_TEXT;
   end;
-  ShowGroup;
+  if Visible = False then
+  begin
+    TopGap := Max(OVERLAY_GAP, GtaEditor.GlPanel.Height - PANEL_HEIGHT - OVERLAY_GAP);
+    ShowOver(GtaEditor.GlPanel, 0, PANEL_WIDTH, PANEL_HEIGHT);
+    Anchors := [akRight, akBottom];
+  end;
+  ShowGroup;     // despues de mostrarse: mide textos, y para eso hace falta la ventana
   NameKeys;
-  if Visible then
-    exit;
-  TopGap := Max(OVERLAY_GAP, GtaEditor.GlPanel.Height - PANEL_HEIGHT - OVERLAY_GAP);
-  ShowOver(GtaEditor.GlPanel, 0, PANEL_WIDTH, PANEL_HEIGHT);
-  Anchors := [akRight, akBottom];
 end;
 
 // Las dos teclas juntas, "Shift+Q/E", o las que haya: se pueden cambiar en "Controls".
