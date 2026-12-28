@@ -233,7 +233,7 @@ function TEffect.OutOfSight: boolean;
 begin
   Result := (Ghost = False) and ((Ipl > High(city.IPL)) or (Item > High(city.IPL[Ipl].InstObjects)) or
     (city.IPL[Ipl].InstObjects[Item] <> Inst));
-  Result := Result or Inst.deleted or Inst.unseen or (Inst.id <> Model);
+  Result := Result or Inst.deleted or Inst.unseen or Inst.replaced or (Inst.id <> Model);
   if Result then
     exit;
   Distance := LengthOf(Vec(Matrix[3][0] - CenX, Matrix[3][1] - CenY, Matrix[3][2] - CenZ));

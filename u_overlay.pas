@@ -114,7 +114,7 @@ type
     property Title: string read GetTitle write SetTitle;
   end;
 
-  TIconKind = (ikCamera, ikAxis, ikCar, ikHidden, ikBrush);
+  TIconKind = (ikCamera, ikAxis, ikCar, ikHidden, ikBrush, ikPath);
 
   // Icono en la esquina superior derecha de la vista (Place) o dentro de un panel.
   TOverlayIcon = class(TCustomControl)
@@ -810,6 +810,30 @@ var
   end;
 
   // En diagonal: el mango arriba a la derecha y las cerdas, en punta, abajo a la izquierda.
+  // Un camino en curva con sus puntos.
+  procedure DrawPath;
+
+    procedure Dot(x, y: integer);
+    begin
+      big.Canvas.Ellipse((x - 4) * K, (y - 4) * K, (x + 4) * K, (y + 4) * K);
+    end;
+
+  begin
+    with big.Canvas do
+    begin
+      Pen.Color   := BlendColor(OVERLAY_TEXT, OVERLAY_MARK, FLit.Value);
+      Pen.Width   := 2 * K;
+      Brush.Style := bsClear;
+      PolyBezier([Point(8 * K, 28 * K), Point(10 * K, 12 * K), Point(25 * K, 25 * K), Point(28 * K, 8 * K)]);
+      Brush.Style := bsSolid;
+      Brush.Color := Pen.Color;
+      Pen.Width   := 1;
+      Dot(8, 28);
+      Dot(18, 18);
+      Dot(28, 8);
+    end;
+  end;
+
   procedure DrawBrush;
   begin
     with big.Canvas do
@@ -867,6 +891,8 @@ begin
       DrawHidden
     else if FKind = ikBrush then
       DrawBrush
+    else if FKind = ikPath then
+      DrawPath
     else
     begin
       Arrow(15, 6, $00FF9040);    // Z, X e Y con los colores de los ejes

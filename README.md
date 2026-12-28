@@ -197,6 +197,17 @@ círculo y arrastrando se sigue pintando. El botón derecho sigue moviendo la c�
 - La pestaña "Saved brushes" guarda el pincel con un nombre: sus ajustes y sus objetos con lo que llevan. Ahí se cargan, se renombran y se borran. Cada uno es un archivo de la carpeta `Brushes` del juego, que se puede copiar para compartirlo.
 - Los objetos del pincel no cuentan como suelo, así que no se apilan. El agua tampoco: se pinta en el fondo.
 
+"Path" (tecla L, o su icono, junto al del pincel) reparte objetos a lo largo de un camino: vallas, barandillas, farolas...
+Cada clic en el mapa marca un punto, y arrastrando uno se mueve. La vista enseña en azul cómo quedaría; Enter o "Create" lo
+crea, y Ctrl+Z quita el último punto o, si no hay, deshace el camino entero.
+
+- "Pieces" son los objetos, en orden: al acabar la lista se empieza otra vez. "In a row" es cuántos seguidos de cada uno. "Add the selected ones" los copia con sus texturas, nota y propiedades.
+- "Spacing": "Joined" pone uno detrás de otro según lo que mide cada uno, con "Gap" metros entre ellos; "Distance", uno cada tantos metros; "Amount", tantos en todo el camino.
+- "To the side" los aparta de la línea y, con "Both sides", pone otra fila al otro lado. "Height" y "Turn" se suman a cada uno.
+- "Fit to the path" pone el lado largo de la pieza a lo largo del camino y reparte lo que sobre o falte entre ellas, para que acaben justo en el último punto. Con "Straight", también en cada esquina. Si no caben enteras, se montan un poco.
+- "On the ground" sigue el terreno entre los puntos y "Lean on slopes" las inclina en las cuestas.
+- "Paths in the map" es la lista de los ya creados: ir a uno, cambiarlo o borrarlo. Si se ha movido entero, "Edit" lo encuentra en su sitio nuevo. Al aplicar los cambios se sustituyen todas sus piezas, también las que se hayan retocado a mano. Va en el `.map`, en una línea `// map path:`.
+
 Debajo de "Material index", "Color and text" cambia el index elegido de los objetos creados que estén seleccionados: el
 color de la textura y su opacidad, o un texto con su letra, tamaño, alineación, color y fondo. Con `{RRGGBB}` dentro del
 texto se cambia de color a mitad. "Image" es la resolución del texto; más alta, más nítido y letras más pequeñas.

@@ -108,6 +108,7 @@ type
 
     visibility: boolean;
     unseen: boolean;     // oculto para trabajar con otros: ver hideselection. No se guarda
+    replaced: boolean;   // se esta cambiando su camino, y se ve lo que va a haber: ver u_path
 
     newmaterials: TObjectMaterials;   // no modificar en el sitio: ver u_materials
     lookcache: TObject;               // lo que se deduce de ellos: MaterialsLook, en u_materials

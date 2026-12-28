@@ -60,26 +60,19 @@ type
 
   TSpot = array[0..2] of double;
 
-  TObjectBrush = class
-  private
-    FActive, FPainting, FFirst, FOnView: boolean;
+  // Una lista de objetos para poner en el mapa y lo que hace falta para ponerlos en el suelo.
+  // Lo comun del pincel y de los caminos (u_path).
+  TObjectKit = class
+  protected
+    FFine: boolean;                   // alturas con mas detalle
     FCanvas: THiddenCanvas;
     FFailed: boolean;
-    FHit, FAt: TSpot;                 // lo que hay bajo el raton, y hasta donde se ha pintado
-    FHasHit: boolean;
-    FMouse: TPoint;                   // con que se busco FHit
-    FCam: TCamera;
-    FTime, FShowUntil: QWord;
+    FHit: TSpot;                      // lo que hay bajo el raton: FindHit
     FScanned: double;                 // radio con que se hizo el mapa de alturas; 0, no hay
     FScanTime: QWord;                 // y cuando
     FSide: integer;
     FHeights: array of single;        // de FSide x FSide, desde FLeft, FBottom
     FLeft, FBottom, FCell: double;
-    FDiscs, FPoints: array of TSpot;  // de este trazo
-    FCount: integer;
-    FInto: array of integer;          // los grupos a los que ha ido este trazo
-    FHoldTime: QWord;                 // hasta cuando se ha contado con el boton apretado
-    FHeld: double;                    // objetos que tocan desde entonces
     function Ready_: boolean;
     function MouseSpot(out x, y: integer): boolean;
     function FindHit(x, y: integer): boolean;
@@ -88,6 +81,42 @@ type
     procedure FindGround(const centers: array of TSpot);
     function GroundAt(x, y: double; out z: double): boolean;
     function SlopeAt(x, y: double; out normal: TSpot): boolean;
+  public
+    Kinds: array of TBrushKind;
+    Radius: integer;                  // lo que se mira del suelo alrededor de cada punto
+    AllowSame: boolean;               // se puede repetir un objeto igual
+    destructor Destroy; override;
+    // Con source, un objeto del mapa, se copia todo lo suyo (CopyLook). False si ya estaba igual
+    // (sin AllowSame), si no cabe o si no es un objeto. El mismo puede estar varias veces si no
+    // son iguales.
+    function Add(id, amount: integer; group: integer = SAME_GROUP; source: TINST = nil): boolean;
+    procedure Remove(index: integer);
+    procedure Clear;
+    procedure RemoveMissing;               // los que no estan en este juego
+    procedure Changed(index: integer);     // se ha cambiado su look
+    function Customized(index: integer): boolean;   // si su look tiene algo puesto
+    procedure Prepare(index: integer);     // mira su modelo, si no se habia mirado
+    function Skips(inst: TINST): boolean;  // no cuenta como suelo
+    // Para guardarlos: 'id:cantidad;...', con ':none' o ':new' detras si tienen grupo propio y
+    // '/distancia/texturas/nota y demas' si tienen algo de eso. Los grupos son de cada mapa: el
+    // que tenga uno del mapa se guarda como ':new'.
+    function KindsText: string;
+    procedure ReadKinds(const text: string);
+  end;
+
+  TObjectBrush = class(TObjectKit)
+  private
+    FActive, FPainting, FFirst, FOnView: boolean;
+    FAt: TSpot;                       // hasta donde se ha pintado
+    FHasHit: boolean;
+    FMouse: TPoint;                   // con que se busco FHit
+    FCam: TCamera;
+    FTime, FShowUntil: QWord;
+    FDiscs, FPoints: array of TSpot;  // de este trazo
+    FCount: integer;
+    FInto: array of integer;          // los grupos a los que ha ido este trazo
+    FHoldTime: QWord;                 // hasta cuando se ha contado con el boton apretado
+    FHeld: double;                    // objetos que tocan desde entonces
     function Painted(x, y: double): boolean;
     procedure Dab(const center: TSpot);
     function RandomKind: integer;
@@ -97,11 +126,9 @@ type
     procedure KeepPlacing;
     procedure SetActive(value: boolean);
   public
-    Kinds: array of TBrushKind;
-    Radius, Strength, Group, Rate: integer;
+    Strength, Group, Rate: integer;
     RandomTurn, FollowSlope, KeepAdding: boolean;
     constructor Create;
-    destructor Destroy; override;
     procedure Update;
     procedure Draw;
     procedure Press;
@@ -109,20 +136,6 @@ type
     procedure LeaveMap;               // se cierra el mapa: sus grupos ya no valen
     procedure Drop;                   // deja el trazo a medias, con lo que haya puesto
     procedure ShowSize;               // ensena el circulo un momento, aunque el raton este fuera
-    // Con source, un objeto del mapa, se copia todo lo suyo (CopyLook). False si ya estaba igual,
-    // si no cabe o si no es un objeto. El mismo puede estar varias veces si no son iguales.
-    function Add(id, amount: integer; group: integer = SAME_GROUP; source: TINST = nil): boolean;
-    procedure Remove(index: integer);
-    procedure Clear;
-    procedure RemoveMissing;               // los que no estan en este juego
-    procedure Changed(index: integer);     // se ha cambiado su look
-    function Customized(index: integer): boolean;   // si su look tiene algo puesto
-    procedure Prepare(index: integer);     // mira su modelo, si no se habia mirado
-    // Para guardarlos: 'id:cantidad;...', con ':none' o ':new' detras si tienen grupo propio y
-    // '/distancia/texturas/nota y demas' si tienen algo de eso. Los grupos son de cada mapa: el
-    // que tenga uno del mapa se guarda como ':new'.
-    function KindsText: string;
-    procedure ReadKinds(const text: string);
     procedure SaveTo(lines: TStrings);     // lineas nombre=valor
     procedure LoadFrom(lines: TStrings);   // en lugar de lo que hubiera
     property Active: boolean read FActive write SetActive;
@@ -131,6 +144,7 @@ type
 
 var
   Painter: TObjectBrush;
+  GroundKit: TObjectKit;     // para quien se mira el suelo en TGtaEditor.drawground
 
 // Copia lo que tiene un objeto aparte de su modelo, su sitio y su grupo.
 procedure CopyLook(source, target: TINST);
@@ -211,7 +225,7 @@ begin
   RandomTurn := True;
 end;
 
-destructor TObjectBrush.Destroy;
+destructor TObjectKit.Destroy;
 begin
   Clear;
   inherited Destroy;    // el lienzo se va con la ventana
@@ -219,7 +233,7 @@ end;
 
 { ---- Los objetos ---- }
 
-function TObjectBrush.Add(id, amount: integer; group: integer = SAME_GROUP; source: TINST = nil): boolean;
+function TObjectKit.Add(id, amount: integer; group: integer = SAME_GROUP; source: TINST = nil): boolean;
 var
   i: integer;
   look: TINST;
@@ -234,7 +248,7 @@ begin
   if (source <> nil) and source.added then
     CopyLook(source, look);
   for i := 0 to High(Kinds) do
-    if (Kinds[i].id = id) and (LookToText(Kinds[i].look) = LookToText(look)) then
+    if (AllowSame = False) and (Kinds[i].id = id) and (LookToText(Kinds[i].look) = LookToText(look)) then
     begin
       look.Free;
       exit;
@@ -249,7 +263,7 @@ begin
   Result   := True;
 end;
 
-procedure TObjectBrush.Remove(index: integer);
+procedure TObjectKit.Remove(index: integer);
 var
   i: integer;
 begin
@@ -261,13 +275,13 @@ begin
   FScanned := 0;
 end;
 
-procedure TObjectBrush.Clear;
+procedure TObjectKit.Clear;
 begin
   while Length(Kinds) > 0 do
     Remove(High(Kinds));
 end;
 
-procedure TObjectBrush.RemoveMissing;
+procedure TObjectKit.RemoveMissing;
 var
   i: integer;
 begin
@@ -276,13 +290,13 @@ begin
       Remove(i);
 end;
 
-procedure TObjectBrush.Changed(index: integer);
+procedure TObjectKit.Changed(index: integer);
 begin
   FreeAndNil(Kinds[index].image);
   Kinds[index].ready := False;
 end;
 
-function TObjectBrush.Customized(index: integer): boolean;
+function TObjectKit.Customized(index: integer): boolean;
 begin
   with Kinds[index].look do
     Result := (newmaterials <> nil) or (note <> '') or isstatic or (draw_distance > 0);
@@ -290,7 +304,7 @@ end;
 
 { Muchos modelos tienen el origen abajo, a veces con algo enterrado, como las raices: esos van
   tal cual. Los que lo tienen mas arriba, como las cajas, se suben hasta apoyarlos. }
-procedure TObjectBrush.Prepare(index: integer);
+procedure TObjectKit.Prepare(index: integer);
 const
   BURIED = 0.2;    // parte de la altura que puede quedar bajo el suelo a proposito
 var
@@ -320,7 +334,7 @@ begin
   end;
 end;
 
-function TObjectBrush.KindsText: string;
+function TObjectKit.KindsText: string;
 var
   i: integer;
 begin
@@ -338,7 +352,7 @@ begin
   end;
 end;
 
-procedure TObjectBrush.ReadKinds(const text: string);
+procedure TObjectKit.ReadKinds(const text: string);
 var
   parts: TStringList;
   i, gap, group: integer;
@@ -411,7 +425,16 @@ end;
 
 { ---- El suelo ---- }
 
-function TObjectBrush.Ready_: boolean;
+function TObjectKit.Skips(inst: TINST): boolean;
+var
+  i: integer;
+begin
+  Result := inst.id = SKIN_ID;
+  for i := 0 to High(Kinds) do
+    Result := Result or (Kinds[i].id = inst.id);
+end;
+
+function TObjectKit.Ready_: boolean;
 begin
   if (FCanvas.id = 0) and (FFailed = False) then
   begin
@@ -422,7 +445,7 @@ begin
 end;
 
 // El punto de la vista donde se pintaria. False si el raton no esta en ella.
-function TObjectBrush.MouseSpot(out x, y: integer): boolean;
+function TObjectKit.MouseSpot(out x, y: integer): boolean;
 var
   p: TPoint;
 begin
@@ -436,7 +459,7 @@ end;
   que hay ahi. La profundidad es la de en medio de todos los pixeles: asi un cable que pase por
   delante no se lleva el pincel. De cerca un cable llena esos pixeles: se compara con lo que
   hay en un cuadro mas ancho que las cosas finas, y si casi todo esta mas lejos, vale eso. }
-function TObjectBrush.FindHit(x, y: integer): boolean;
+function TObjectKit.FindHit(x, y: integer): boolean;
 var
   proj, modl: TMatrix4d;
   viewport: TVector4i;
@@ -502,6 +525,7 @@ begin
     glMultMatrixd(@proj);
     glMatrixMode(GL_MODELVIEW);
     glViewport(0, 0, AIM_WIDE, AIM_WIDE);
+    GroundKit := Self;
     GtaEditor.drawground(modl);
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
     glReadPixels(0, 0, AIM_WIDE, AIM_WIDE, GL_DEPTH_COMPONENT, GL_FLOAT, @depths[0]);
@@ -531,7 +555,7 @@ begin
 end;
 
 // Las alturas de un cuadrado, visto desde arriba, entre top y bottom.
-procedure TObjectBrush.ReadLayer(cx, cy, top, bottom, half: double; var layer: array of single);
+procedure TObjectKit.ReadLayer(cx, cy, top, bottom, half: double; var layer: array of single);
 var
   view: TMatrix4d;
   i: integer;
@@ -552,6 +576,7 @@ begin
   UseCanvas(FCanvas.id);
   try
     glViewport(0, 0, FSide, FSide);
+    GroundKit := Self;
     GtaEditor.drawground(view);
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
     glReadPixels(0, 0, FSide, FSide, GL_DEPTH_COMPONENT, GL_FLOAT, @layer[0]);
@@ -576,7 +601,7 @@ end;
     de arriba solo donde abajo no se ve nada: una cuesta que sube mas que eso;
   - si no, vale lo de arriba, menos lo que tapan las cosas finas, como los cables, que si no
     partirian el suelo en trozos. }
-procedure TObjectBrush.ScanGround(const centers: array of TSpot);
+procedure TObjectKit.ScanGround(const centers: array of TSpot);
 const
   AROUND: array[0..3] of TPoint = ((X: 1; Y: 0), (X: -1; Y: 0), (X: 0; Y: 1), (X: 0; Y: -1));
 var
@@ -608,7 +633,7 @@ begin
   half  := Radius * (1 + MARGIN) + Max(high_[0] - low[0], high_[1] - low[1]) / 2 + 1;
   reach := half * 1.5 + 3;
   // con mas detalle del necesario, el editor iba a saltos al mover el pincel
-  if FPainting then
+  if FFine then
     d := Max(MIN_CELL, Radius / PAINT_DIV)
   else
     d := Max(MIN_CELL, Radius / HOVER_DIV);
@@ -715,7 +740,7 @@ begin
 end;
 
 // Deja en FHeights las alturas alrededor de esos puntos. Si las que hay valen, no hace nada.
-procedure TObjectBrush.FindGround(const centers: array of TSpot);
+procedure TObjectKit.FindGround(const centers: array of TSpot);
 const
   SAME = 0.3;    // el suelo que se conoce y el que se senala son el mismo
 var
@@ -733,7 +758,7 @@ begin
     ScanGround(centers);
 end;
 
-function TObjectBrush.GroundAt(x, y: double; out z: double): boolean;
+function TObjectKit.GroundAt(x, y: double; out z: double): boolean;
 var
   u, v: double;
   i, k, at: integer;
@@ -764,7 +789,7 @@ begin
 end;
 
 // Hacia donde mira el suelo. False si no se sabe o si es un escalon.
-function TObjectBrush.SlopeAt(x, y: double; out normal: TSpot): boolean;
+function TObjectKit.SlopeAt(x, y: double; out normal: TSpot): boolean;
 const
   STEEP = 1.75;    // unos 60 grados
 var
@@ -1038,6 +1063,7 @@ begin
   FInto     := nil;
   FFirst    := True;
   FPainting := True;
+  FFine     := True;
   FHeld     := 0;
   FHoldTime := GetTickCount64 + HOLD_MS;
   FScanned  := 0;      // con mas detalle
@@ -1088,6 +1114,7 @@ begin
   if FPainting = False then
     exit;
   FPainting := False;
+  FFine     := False;
   FDiscs    := nil;
   FPoints   := nil;
   FScanned  := 0;

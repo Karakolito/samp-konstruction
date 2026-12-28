@@ -927,7 +927,7 @@ const
     for i := 0 to High(city.IPL[L].InstObjects) do
       with city.IPL[L].InstObjects[i] do
       begin
-        if (groupids = nil) or deleted or unseen or (added = False) or (visibility = False) then
+        if (groupids = nil) or deleted or unseen or replaced or (added = False) or (visibility = False) then
           continue;
         which := hovered;
         if ((hovered > 0) and InGroup(city.IPL[L].InstObjects[i], hovered)) <> onlyhovered then

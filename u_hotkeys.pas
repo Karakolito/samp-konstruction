@@ -24,7 +24,7 @@ type
   THotkey = (hkNone,
     // se mantienen pulsadas, con cualquier otra a la vez: ver HOLD_KEYS
     hkForward, hkBack, hkLeft, hkRight, hkLook, hkFast,
-    hkMapOptions, hkEditorOptions, hkExport, hkCamera, hkBrush, hkObjects, hkTextures, hkWorldMap,
+    hkMapOptions, hkEditorOptions, hkExport, hkCamera, hkBrush, hkPath, hkObjects, hkTextures, hkWorldMap,
     hkRuler, hkPivot, hkAxes,
     hkCopy, hkPaste, hkUndo, hkRedo, hkSave, hkDelete, hkInsert, hkClone, hkCloneMove,
     hkTurnLeft, hkTurnRight, hkTurnXLeft, hkTurnXRight, hkTurnYLeft, hkTurnYRight,   // ver TURN_KEYS
@@ -86,6 +86,7 @@ const
     (id: 'export'; name: 'Export Map'; combo: Ord('K')),
     (id: 'camera'; name: 'Camera'; combo: Ord('C')),
     (id: 'brush'; name: 'Brush'; combo: Ord('X')),
+    (id: 'path'; name: 'Path'; combo: Ord('L')),
     (id: 'objects'; name: 'Object Finder'; combo: Ord('B')),
     (id: 'textures'; name: 'Texture Finder'; combo: Ord('T')),
     (id: 'world_map'; name: 'World Map'; combo: Ord('M')),

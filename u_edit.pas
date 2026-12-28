@@ -224,6 +224,7 @@ type
     procedure closepanels(keep: TObject);
     procedure cameraiconClick(Sender: TObject);
     procedure brushiconClick(Sender: TObject);
+    procedure pathiconClick(Sender: TObject);
     procedure axisiconClick(Sender: TObject);
     procedure cariconClick(Sender: TObject);
     procedure updateicons;
@@ -413,7 +414,7 @@ type
 		 procedure WMNCHitTest(var Msg: TWMNCHitTest) ; message WM_NCHitTest; 
   public
     { Public declarations }
-    cameraicon, brushicon, axisicon, caricon, hiddenicon: TOverlayIcon;
+    cameraicon, brushicon, pathicon, axisicon, caricon, hiddenicon: TOverlayIcon;
     coordstext, rotationtext: TOverlayText;   // del objeto activo
     btn_axes: TDarkButton;       // junto a "Menu": el angulo de los ejes
     btn_count: TDarkButton;      // cuantos objetos hay creados y cuantos del mapa borrados
@@ -878,7 +879,7 @@ function GetOpenGLPos(X, Y: integer): Tvector3f;   // el punto del mapa dibujado
 
 implementation
 
-uses LazFileUtils, u_workaxes, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups, u_updates;
+uses LazFileUtils, u_workaxes, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_path, u_pathpanel, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups, u_updates;
 
 {$R *.lfm}
 
@@ -1771,6 +1772,9 @@ begin
     Painter.Release    // se solto con otra ventana delante y no llego el aviso
   else
     Painter.Update;
+  if (PathMaker.Dragging >= 0) and (keys[VK_LBUTTON] <= 13) then
+    PathMaker.Release;
+  PathMaker.Update;
   axiscursor;
   updateicons;
   hovernote;
@@ -2138,20 +2142,12 @@ var
       PrelitLight(0);
   end;
 
-  // No se dibuja: borrado u oculto; en drawplace, creado; en drawground, del pincel.
+  // No se dibuja: borrado u oculto; en drawplace, creado; en drawground, de lo que se esta poniendo.
   function absent(inst: TINST): boolean;
-  var
-    i: integer;
   begin
     if placing then
       exit(inst.added and (inst <> placeground));
-    Result := inst.deleted or inst.unseen;
-    if probing and (Result = False) then
-    begin
-      Result := inst.id = SKIN_ID;
-      for i := 0 to High(Painter.Kinds) do
-        Result := Result or (Painter.Kinds[i].id = inst.id);
-    end;
+    Result := inst.deleted or inst.unseen or inst.replaced or (probing and GroundKit.Skips(inst));
   end;
 
   procedure defer(iplfile, IplItem: integer);
@@ -2876,9 +2872,9 @@ var
         if absent(inst) then
           exit;
       end
-      else if unseen and (deleted = False) then
+      else if (unseen or replaced) and (deleted = False) then
       begin
-        if lodobject = False then
+        if unseen and (lodobject = False) then
           Inc(unseencount);
         exit;
       end;
@@ -3431,6 +3427,7 @@ end; // not picking: water.
     if cleanview = False then
       AxisPicker.Draw;
     Painter.Draw;
+    PathMaker.Draw;
     if cleanview = False then
     begin
       DrawGroupTints;
@@ -3442,7 +3439,7 @@ end; // not picking: water.
       Effects.Draw;
     if cleanview = False then
       DrawTags(GlPanel.Width, GlPanel.Height);
-    if (cleanview = False) and (Painter.Active = False) then
+    if (cleanview = False) and (Painter.Active = False) and (PathMaker.Marking = False) then
       Pivot.Draw;
     if axisready then
     begin
@@ -3998,17 +3995,21 @@ begin
   brushicon.OnClick := brushiconClick;
   brushicon.Place(GlPanel, 1);
   brushicon.Visible := False;
+  pathicon := TOverlayIcon.Create(Self, ikPath);
+  pathicon.OnClick := pathiconClick;
+  pathicon.Place(GlPanel, 2);
+  pathicon.Visible := False;
   hiddenicon := TOverlayIcon.Create(Self, ikHidden);
   hiddenicon.OnClick := hiddeniconClick;
   hiddenicon.ShowHint := True;
-  hiddenicon.Place(GlPanel, 2);
+  hiddenicon.Place(GlPanel, 3);
   hiddenicon.Visible := False;
   axisicon := TOverlayIcon.Create(Self, ikAxis);
   axisicon.OnClick := axisiconClick;   // Twnd_objtools lo coloca, y los dos textos
   caricon := TOverlayIcon.Create(Self, ikCar);
   caricon.Visible := False;
   caricon.OnClick := cariconClick;
-  caricon.Place(GlPanel, 2);
+  caricon.Place(GlPanel, 3);
   placemenubutton;
   coordstext := TOverlayText.Create(Self);
   coordstext.OnMouseUp := coordsMouseUp;
@@ -4042,8 +4043,9 @@ begin
   begin
     cameraicon.Place(GlPanel, 0);
     brushicon.Place(GlPanel, 1);
-    hiddenicon.Place(GlPanel, 2);
-    caricon.Place(GlPanel, 2);
+    pathicon.Place(GlPanel, 2);
+    hiddenicon.Place(GlPanel, 3);
+    caricon.Place(GlPanel, 3);
     placemenubutton;
   end;
   if wnd_start <> nil then
@@ -4375,7 +4377,7 @@ end;
 function TGtaEditor.shortcutsallowed(typing: boolean): boolean;
 begin
   Result := maploaded and (inmenu = False) and (starting = False) and (pnl_addide.Visible = False) and (Gizmo.Dragging = False) and
-    (Painter.Painting = False) and (typing or not ((ActiveControl is TCustomEdit) or (ActiveControl is TCustomComboBox)));
+    (Painter.Painting = False) and (PathMaker.Dragging < 0) and (typing or not ((ActiveControl is TCustomEdit) or (ActiveControl is TCustomComboBox)));
 end;
 
 // Deja de mirar con el raton, que vuelve a donde estaba.
@@ -4474,6 +4476,13 @@ begin
         exit;
       end;
     end;
+
+  if (key = VK_RETURN) and PathMaker.Marking and shortcutsallowed then
+  begin
+    PathMaker.Make;
+    key := 0;
+    exit;
+  end;
 
   // nada que cerrar ni que quitar de la seleccion
   if (key = VK_ESCAPE) and (lb_selection.Items.Count = 0) and (gcp = False) and (Gizmo.Dragging = False) and
@@ -4590,7 +4599,9 @@ begin
         pasteheld := True;
       end;
       hkUndo:
-        if undostack.Items.Count = 0 then
+        if PathMaker.Marking and (PathMaker.Points <> nil) then
+          PathMaker.UndoPoint
+        else if undostack.Items.Count = 0 then
           ShowToast('Nothing to undo')
         else
         begin
@@ -4621,6 +4632,7 @@ begin
       end;
       hkCamera:   cameraiconClick(nil);
       hkBrush:    brushiconClick(nil);
+      hkPath:     pathiconClick(nil);
       hkObjects:  openobjfinder;
       hkTextures: opentexfinder;
       hkWorldMap: openworldmap;
@@ -4809,6 +4821,13 @@ begin
   begin
     if gcp = False then
       Painter.Press;
+    exit;
+  end;
+
+  if (Sender <> nil) and (button = mbLeft) and PathMaker.Marking then
+  begin
+    if gcp = False then
+      PathMaker.Press(X, Y);
     exit;
   end;
 
@@ -5064,6 +5083,8 @@ begin
 	end;
 	if Reg.ValueExists('brush_group') and Reg.readbool('brush_group') then
 		Painter.Group := NEW_GROUP;
+	if Reg.ValueExists('path_settings') then
+		PathMaker.ReadSettings(Reg.readstring('path_settings'));
 	if Reg.ValueExists('raw_vehicle') then
 		RawPlacer.Vehicle := EnsureRange(Reg.readinteger('raw_vehicle'), 400, 611);
 	if Reg.ValueExists('autosave_minutes') then
@@ -5146,7 +5167,7 @@ procedure TGtaEditor.GlPanelDblClick(Sender: TObject);
 var
   pt: TPoint;
 begin
-  if inmenu or starting or Painter.Active or AxisPicker.Active then
+  if inmenu or starting or Painter.Active or PathMaker.Marking or AxisPicker.Active then
     exit;
   GetCursorPos(pt);
   pt := GlPanel.ScreenToClient(pt);
@@ -5325,6 +5346,17 @@ begin
     wnd_brush.Open;
 end;
 
+procedure TGtaEditor.pathiconClick(Sender: TObject);
+begin
+  if wnd_path = nil then
+    wnd_path := Twnd_path.Create(Self);
+  closepanels(wnd_path);
+  if wnd_path.Visible then
+    wnd_path.HidePanel
+  else
+    wnd_path.Open;
+end;
+
 procedure TGtaEditor.axisiconClick(Sender: TObject);
 begin
   if wnd_object = nil then
@@ -5406,6 +5438,8 @@ begin
     wnd_brush.Sync;
   if wnd_brushobject <> nil then
     wnd_brushobject.Sync;
+  if (wnd_path <> nil) and wnd_path.Visible then
+    wnd_path.Sync;
   if (wnd_savedbrushes <> nil) and wnd_savedbrushes.Visible then
     wnd_savedbrushes.Sync;
 end;
@@ -6343,6 +6377,8 @@ begin
     cameraicon.Visible := not (starting or inmenu);
   if brushicon.Visible <> cameraicon.Visible then
     brushicon.Visible := cameraicon.Visible;
+  if pathicon.Visible <> cameraicon.Visible then
+    pathicon.Visible := cameraicon.Visible;
   if btn_axes.Visible <> cameraicon.Visible then
     btn_axes.Visible := cameraicon.Visible;
   if btn_count.Visible <> cameraicon.Visible then
@@ -6371,7 +6407,7 @@ begin
   end;
   // deja su sitio al de los colores del vehiculo cuando sale
   if hiddenicon.Visible and (caricon <> nil) and ((hiddenicon.Left = caricon.Left) = caricon.Visible) then
-    hiddenicon.Place(GlPanel, 2 + Ord(caricon.Visible));
+    hiddenicon.Place(GlPanel, 3 + Ord(caricon.Visible));
 end;
 
 // Lo de las versiones: en el inicio, la tarjeta de al lado del panel; en el menu, un boton arriba si
@@ -6516,7 +6552,7 @@ begin
               objects.Add(format('CreateObject(%d, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f, %0.5f%s);', [id, Location[0], Location[1], Location[2], rux, ruy, ruz, drawdistancetext(draw_distance)]));
             AddObjectCode(objects, city.IPL[L].InstObjects[i], False, True);
           end;
-    Result := MapInfoText + WorkAxes.FileLine + GroupLines + positions.Text + list.Text + objects.Text;
+    Result := MapInfoText + WorkAxes.FileLine + GroupLines + PathLines + positions.Text + list.Text + objects.Text;
   finally
     positions.Free;
     list.Free;
@@ -7030,6 +7066,7 @@ begin
   mapopen := False;
   RawPlacer.Cancel;
   Painter.LeaveMap;
+  PathMaker.LeaveMap;
   ClearMapInfo;
   ClearGroups;
   ClearPlaced;
@@ -7341,6 +7378,7 @@ begin
   if button = mbLeft then
   begin
     Painter.Release;
+    PathMaker.Release;
     AxisPicker.Release;
   end;
   if button <> mbRight then
@@ -8200,7 +8238,7 @@ begin
   if (pivotmark <> nil) and pivotmark.Visible then
     Result := Result or PtInRect(pivotmark.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
   if caricon <> nil then
-    Result := Result or cameraicon.Covers(x, y) or brushicon.Covers(x, y) or caricon.Covers(x, y) or hiddenicon.Covers(x, y);
+    Result := Result or cameraicon.Covers(x, y) or brushicon.Covers(x, y) or pathicon.Covers(x, y) or caricon.Covers(x, y) or hiddenicon.Covers(x, y);
 end;
 
 function TGtaEditor.cursorinview: boolean;
@@ -8628,6 +8666,7 @@ begin
 	Reg.writeinteger('brush_rate', Painter.Rate);
 	Reg.writestring('brush_objects', Painter.KindsText);
 	Reg.writebool('brush_group', Painter.Group <> NO_GROUP);
+	Reg.writestring('path_settings', PathMaker.SettingsText);
 	Reg.writeinteger('raw_vehicle', RawPlacer.Vehicle);
 	Reg.writebool('show_objanim', cb_objanim.checked);
 	Reg.writebool('snap_created', Snapper.Mine);
@@ -9704,7 +9743,7 @@ var
 begin
   GetCursorPos(pt);
   pt := GlPanel.ScreenToClient(pt);
-  if (maploaded = False) or inmenu or RawPlacer.Active or Painter.Active or gcp or sweeping or mousecontrol or Gizmo.Dragging or pnl_addide.Visible or
+  if (maploaded = False) or inmenu or RawPlacer.Active or Painter.Active or PathMaker.Marking or gcp or sweeping or mousecontrol or Gizmo.Dragging or pnl_addide.Visible or
     (pt.x < 0) or (pt.y < 0) or (pt.x >= GlPanel.Width) or (pt.y >= GlPanel.Height) or
     overlayat(pt.x, pt.y) or (HintAt(pt.x, pt.y) >= 0) then
   begin
@@ -9999,7 +10038,7 @@ var
   shown: array of TMapItem;
 begin
   Result := False;
-  if (showaxis = False) or cleanview or Painter.Active or AxisPicker.Active then
+  if (showaxis = False) or cleanview or Painter.Active or PathMaker.Marking or AxisPicker.Active then
     exit;
 
   if Gizmo.Dragging = False then
@@ -10333,6 +10372,28 @@ begin
     exit;
   end;
 
+  if PathMaker.Marking then
+  begin
+    Add(KeyHint('Click', 'Add a point', False));
+    if PathMaker.Points <> nil then
+    begin
+      Add(KeyHint('Drag', 'Move a point', PathMaker.Dragging >= 0));
+      AddHot(hkUndo, 'Take out the last point');
+    end
+    else if undostack.Items.Count > 0 then
+      AddHot(hkUndo, 'Undo');
+    if redosteps.Count > 0 then
+      AddHot(hkRedo, 'Redo');
+    if (Length(PathMaker.Points) >= 2) and (PathMaker.Pieces <> nil) then
+      if PathMaker.Editing <> nil then
+        Add(KeyHint('Enter', 'Apply the changes', False))
+      else
+        Add(KeyHint('Enter', 'Create the pieces', False));
+    Add(KeyHint('Esc', 'Close the path', False));
+    DrawHints(GlPanel.Width, GlPanel.Height, rows, -1);
+    exit;
+  end;
+
   shift := Gizmo.Dragging and (keys[vk_shift] > 13);
   ctrl  := Gizmo.Dragging and (keys[vk_control] > 13);
   if Gizmo.Dragging and (Gizmo.Hot >= ghRotX) then
@@ -10403,6 +10464,7 @@ begin
       AddHot(hkWorldMap, 'World Map', (wnd_worldmap <> nil) and wnd_worldmap.Visible);
       AddHot(hkCamera, 'Camera', (wnd_camera <> nil) and wnd_camera.Visible);
       AddHot(hkBrush, 'Brush');
+      AddHot(hkPath, 'Path', (wnd_path <> nil) and wnd_path.Visible);
     end;
   end;
 
@@ -10855,6 +10917,7 @@ begin
 
   BeginGroupImport(lines);
   BeginPrefabImport;
+  BeginPathImport(lines);
   positions := ImportRawPos(lines);
   created := TStringList.Create;
   notes  := TStringList.Create;
@@ -11024,6 +11087,7 @@ begin
   created.Free;
   notes.Free;
   lines.Free;   // la copia de PawnStatements
+  EndPathImport;
   Result := length(city.IPL[iplidx].InstObjects) - before + removed + positions;
   if Result > 0 then
     mapedited();
