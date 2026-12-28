@@ -770,6 +770,8 @@ $F1AB07
   axisrot:    array[0..2] of single;    // con un objeto, sus angulos; si no, lo girado
   clickmoved: boolean = False;          // el ultimo clic movio un eje
   axissaved:  boolean = False;          // ya hay paso de deshacer de este arrastre
+  axisown:    boolean = False;          // en este giro, cada objeto sobre su sitio: Ctrl + Shift
+  axisowns:   array of TVector3f;       // y sobre que punto gira cada uno
   axishidden: boolean = False;          // puntero oculto mientras se mueve con los ejes
   axiscentered: boolean = False;        // puntero puesto en el centro de los ejes...
   axiscenter: Tpoint;                   // ...aqui, en la pantalla
@@ -3441,7 +3443,7 @@ end; // not picking: water.
       Effects.Draw;
     if cleanview = False then
       DrawTags(GlPanel.Width, GlPanel.Height);
-    if (cleanview = False) and (Painter.Active = False) and (PathMaker.Marking = False) then
+    if (cleanview = False) and (Painter.Active = False) and (PathMaker.TakesClicks = False) then
       Pivot.Draw;
     if axisready then
     begin
@@ -4496,6 +4498,13 @@ begin
     key := 0;
     exit;
   end;
+  if (key = VK_ESCAPE) and (PathMaker.Aiming >= 0) then
+  begin
+    PathMaker.Aiming := -1;    // solo eso: "Direction" sigue abierto
+    escused := True;
+    key := 0;
+    exit;
+  end;
   for i := ControlCount - 1 downto 0 do
     if (Controls[i] is TOverlayPanel) and Controls[i].Visible then
     begin
@@ -4864,7 +4873,7 @@ begin
     exit;
   end;
 
-  if (Sender <> nil) and (button = mbLeft) and PathMaker.Marking then
+  if (Sender <> nil) and (button = mbLeft) and PathMaker.TakesClicks then
   begin
     if gcp = False then
       PathMaker.Press(X, Y);
@@ -4908,6 +4917,20 @@ begin
       begin
         axisstart := axispos;
         axissaved := False;
+        axisown   := False;
+        SetLength(axisowns, Length(axisobjs));
+        for i := 0 to High(axisobjs) do
+        begin
+          axisowns[i] := axisobjs[i].Location;
+          // un prefab gira entero
+          if PrefabOf(axisobjs[i].item.ipl, axisobjs[i].item.item) > 0 then
+            with GetPose(PrefabOf(axisobjs[i].item.ipl, axisobjs[i].item.item)) do
+            begin
+              axisowns[i][0] := pos[0];
+              axisowns[i][1] := pos[1];
+              axisowns[i][2] := pos[2];
+            end;
+        end;
         SetLength(moving, Length(axisobjs));
         for i := 0 to High(axisobjs) do
           moving[i] := axisobjs[i].item;
@@ -5207,7 +5230,7 @@ procedure TGtaEditor.GlPanelDblClick(Sender: TObject);
 var
   pt: TPoint;
 begin
-  if inmenu or starting or Painter.Active or PathMaker.Marking or AxisPicker.Active then
+  if inmenu or starting or Painter.Active or PathMaker.TakesClicks or AxisPicker.Active then
     exit;
   GetCursorPos(pt);
   pt := GlPanel.ScreenToClient(pt);
@@ -9783,7 +9806,7 @@ var
 begin
   GetCursorPos(pt);
   pt := GlPanel.ScreenToClient(pt);
-  if (maploaded = False) or inmenu or RawPlacer.Active or Painter.Active or PathMaker.Marking or gcp or sweeping or mousecontrol or Gizmo.Dragging or pnl_addide.Visible or
+  if (maploaded = False) or inmenu or RawPlacer.Active or Painter.Active or PathMaker.TakesClicks or gcp or sweeping or mousecontrol or Gizmo.Dragging or pnl_addide.Visible or
     (pt.x < 0) or (pt.y < 0) or (pt.x >= GlPanel.Width) or (pt.y >= GlPanel.Height) or
     overlayat(pt.x, pt.y) or (HintAt(pt.x, pt.y) >= 0) then
   begin
@@ -10078,7 +10101,7 @@ var
   shown: array of TMapItem;
 begin
   Result := False;
-  if (showaxis = False) or cleanview or Painter.Active or PathMaker.Marking or AxisPicker.Active then
+  if (showaxis = False) or cleanview or Painter.Active or PathMaker.TakesClicks or AxisPicker.Active then
     exit;
 
   if Gizmo.Dragging = False then
@@ -10180,6 +10203,14 @@ begin
 
   snap := keys[vk_shift] > 13;
   slow := keys[vk_control] > 13;
+  // Con las dos, cada uno sobre si mismo. Se queda asi hasta soltar el raton: si no, al dejar
+  // antes una tecla darian un salto. Ya asi, cada tecla sola sigue haciendo lo suyo.
+  if (Gizmo.Hot >= ghRotX) and (Length(axisobjs) > 1) and snap and slow then
+  begin
+    axisown := True;
+    snap    := False;
+    slow    := False;
+  end;
   slow := Gizmo.Drag(x, y, snap, slow, axispos, axisrot[0], axisrot[1], axisrot[2]) and (slow = False);
 
   axes := [];
@@ -10187,7 +10218,7 @@ begin
     if Gizmo.Moves(k) then
       Include(axes, k);
   // sin Shift ni Ctrl, la regla: con uno mandan los demas objetos y con el otro, la mano
-  if slow and (snap = False) and (Ruler.Mode <> rmOff) and Ruler.Magnet then
+  if slow and (snap = False) and (axisown = False) and (Ruler.Mode <> rmOff) and Ruler.Magnet then
     alignruler(axes, Min(RULER_PIXELS * Gizmo.PixelSize, RULER_MAX));
 
   if snap and (Gizmo.Hot < ghRotX) then
@@ -10282,9 +10313,12 @@ var
   changed: boolean;
   inst: TINST;
   target: array of TAxisObject;
+  turned, center: TVector3f;
 begin
   changed := False;
-  if Gizmo.Hot >= ghRotX then
+  if axisown then
+    axispos := axisstart
+  else if Gizmo.Hot >= ghRotX then
     axispos := Gizmo.TurnedPoint(axisstart);   // los ejes van con lo que gira alrededor del pivote
   SetLength(target, Length(axisobjs));
   for i := 0 to High(axisobjs) do
@@ -10306,7 +10340,15 @@ begin
         target[i].ruy := inst.ruy;
         target[i].ruz := inst.ruz;
         Gizmo.TurnedAngles(axisobjs[i].rux, axisobjs[i].ruy, axisobjs[i].ruz, target[i].rux, target[i].ruy, target[i].ruz);
-        target[i].Location := Gizmo.TurnedPoint(axisobjs[i].Location);
+        turned := Gizmo.TurnedPoint(axisobjs[i].Location);
+        if axisown then
+        begin
+          center := Gizmo.TurnedPoint(axisowns[i]);
+          for k := 0 to 2 do
+            target[i].Location[k] := axisowns[i][k] + (turned[k] - center[k]);   // el mismo, si es suelto
+        end
+        else
+          target[i].Location := turned;
       end;
     end
     else
@@ -10412,6 +10454,13 @@ begin
     exit;
   end;
 
+  if PathMaker.Aiming >= 0 then
+  begin
+    Add(KeyHint('Click', 'Where the piece looks', True));
+    Add(KeyHint('Esc', 'Cancel', False));
+    DrawHints(GlPanel.Width, GlPanel.Height, rows, -1);
+    exit;
+  end;
   if PathMaker.Marking then
   begin
     Add(KeyHint('Click', 'Add a point', False));
@@ -10441,6 +10490,8 @@ begin
     Add(KeyHint('Drag', 'Rotate', False));
     Add(KeyHint('Shift', 'Snap to 5'#$C2#$B0, shift));
     Add(KeyHint('Ctrl', 'Slow rotation', ctrl));
+    if lb_selection.Items.Count > 1 then
+      Add(KeyHint('Ctrl+Shift', 'Turn each one in its place', shift and ctrl));
   end
   else
   begin

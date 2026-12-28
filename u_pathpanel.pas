@@ -2,6 +2,9 @@
   los puntos que se marcan en el mapa. Lo que hace esta en u_path (PathMaker); aqui solo se
   cambian sus piezas y sus ajustes, y la vista ensena al momento como quedaria.
 
+  En cada pieza, "Edit" abre lo que lleva puesto (u_brushobject, el mismo del pincel) y
+  "Direction", hacia donde mira (u_pathface). Los dos salen al lado, uno cada vez.
+
   La segunda pestana es la lista de los caminos ya creados (Paths): ir a uno, cambiarlo o
   borrarlo. Al cambiar uno se vuelve a la primera con sus puntos y sus ajustes, y "Create" pasa
   a ser "Apply".
@@ -34,7 +37,7 @@ type
     FPieces: array[0..PIECE_ROWS - 1] of record
       back: TPanel;
       image: TPaintBox;
-      name, less, more, remove: TLabel;
+      name, less, more, remove, edit, face: TLabel;
       amount: TEdit;
     end;
     FSpacing: array[0..2] of TLabel;       // en el orden de TPathSpacing
@@ -56,9 +59,10 @@ type
     function Text(where: TWinControl; const caption_: string; x, y: integer; color: TColor; const hint_: string = ''): TLabel;
     function Button(where: TWinControl; const caption_: string; x, y, w: integer; click: TNotifyEvent; const hint_: string = ''): TLabel;
     procedure BackToView;
-    procedure Changed;
+    procedure CloseSides;
+    procedure PieceEditClick(Sender: TObject);
+    procedure FaceClick(Sender: TObject);
     procedure ShowOptions;
-    procedure ShowPieces;
     procedure ShowPaths;
     procedure FieldChange(Sender: TObject);
     procedure FieldExit(Sender: TObject);
@@ -86,6 +90,8 @@ type
     procedure Open;
     procedure HidePanel; override;
     procedure Sync;             // en cada imagen
+    procedure Changed;          // para los de al lado: algo de una pieza
+    procedure ShowPieces;
     function KeyPress_(key: word): boolean; override;
   end;
 
@@ -95,12 +101,12 @@ var
 implementation
 
 uses
-  CameraClass, u_edit, u_Objects, u_objfinder, u_gllabel, u_brush, u_path;
+  CameraClass, u_edit, u_Objects, u_objfinder, u_gllabel, u_brush, u_path, u_brushobject, u_pathface;
 
 const
   PANEL_WIDTH = 330;
   PIECES_TOP  = 108;
-  PIECE_H     = 34;
+  PIECE_H     = 58;
   SPACING_TOP = PIECES_TOP + PIECE_ROWS * PIECE_H + 24;
   FIELDS_TOP  = SPACING_TOP + 30;
   LINE_TOP    = FIELDS_TOP + 56;
@@ -123,7 +129,7 @@ const
     'Between one piece and the next, from one to the next, or how many on each side',
     'Added to each piece. Negative goes down',
     'Away from the line. With "Both sides", a row on each',
-    'Added to each piece, around its own axis');
+    'Added to each piece that turns with the path. "Direction" sets it for one of them');
   CHECK_TEXT: array[TPathCheck] of string = ('Follow the path', 'Lean on slopes', 'On the ground', 'Both sides', 'Fit to the path', 'Group them');
   CHECK_HINT: array[TPathCheck] of string = (
     'Pieces turn with the path. Without it all of them face the same way',
@@ -241,6 +247,12 @@ begin
       amount.Color       := OVERLAY_BACK;
       more   := Button(back, '+', 252, 5, 20, StepClick);
       remove := Button(back, #$C3#$97, 282, 5, 22, RemoveClick, 'Take it out');
+      edit := Button(back, 'Edit', 38, 31, 60, PieceEditClick, 'Its textures, color, text, note and properties, before placing it');
+      face := Button(back, '', 102, 31, 170, FaceClick, 'Where it looks: along the path, one direction, at a point or random');
+      edit.Color   := OVERLAY_BACK;
+      face.Color   := OVERLAY_BACK;
+      edit.Tag     := i;
+      face.Tag     := i;
       less.Color   := OVERLAY_BACK;
       more.Color   := OVERLAY_BACK;
       remove.Color := OVERLAY_BACK;
@@ -335,6 +347,7 @@ end;
 procedure Twnd_path.HidePanel;
 begin
   inherited;
+  CloseSides;
   PathMaker.Open := False;
   GtaEditor.pathicon.Active := False;
 end;
@@ -351,9 +364,19 @@ begin
   GtaEditor.ActiveControl := GtaEditor.GlPanel;
 end;
 
+// Los que salen al lado, que son de una pieza.
+procedure Twnd_path.CloseSides;
+begin
+  if wnd_brushobject <> nil then
+    wnd_brushobject.HidePanel;
+  if wnd_pathface <> nil then
+    wnd_pathface.HidePanel;
+end;
+
 procedure Twnd_path.TabChange(Sender: TObject);
 begin
   BackToView;
+  CloseSides;
   FBody.Visible := FTabs.Index = 0;
   FList.Visible := FTabs.Index = 1;
   if FBody.Visible then
@@ -410,6 +433,8 @@ begin
       ShowPaths;
     exit;
   end;
+  if wnd_pathface <> nil then
+    wnd_pathface.Sync;
   clear_  := 'Clear';
   create_ := 'Create';
   with PathMaker do
@@ -597,6 +622,15 @@ begin
       name.Hint    := name.Caption;
       amount.Text  := IntToStr(PathMaker.Kinds[FFirst + i].amount);
       image.Invalidate;
+      if face.Caption <> FaceText(PathMaker.Kinds[FFirst + i].face) then
+        face.Caption := FaceText(PathMaker.Kinds[FFirst + i].face);
+      // en amarillo si tienen algo puesto
+      MarkButton(edit, PathMaker.Customized(FFirst + i));
+      if PathMaker.Customized(FFirst + i) = False then
+        edit.Color := OVERLAY_BACK;
+      MarkButton(face, (PathMaker.Kinds[FFirst + i].face.mode <> fmPath) or (PathMaker.Kinds[FFirst + i].face.turn <> 0));
+      if face.Font.Color <> OVERLAY_MARK then
+        face.Color := OVERLAY_BACK;
     end;
   FHead.Caption := 'Pieces';
   if count > 1 then
@@ -702,9 +736,30 @@ begin
     SetAmount(row, StrToIntDef(FPieces[row].amount.Text, PathMaker.Kinds[FFirst + row].amount));
 end;
 
+procedure Twnd_path.PieceEditClick(Sender: TObject);
+begin
+  BackToView;
+  if wnd_pathface <> nil then
+    wnd_pathface.HidePanel;
+  if wnd_brushobject = nil then
+    wnd_brushobject := Twnd_brushobject.Create(GtaEditor);
+  wnd_brushobject.Open(PathMaker, FFirst + TControl(Sender).Tag);
+end;
+
+procedure Twnd_path.FaceClick(Sender: TObject);
+begin
+  BackToView;
+  if wnd_brushobject <> nil then
+    wnd_brushobject.HidePanel;
+  if wnd_pathface = nil then
+    wnd_pathface := Twnd_pathface.Create(GtaEditor);
+  wnd_pathface.Open(FFirst + TControl(Sender).Tag);
+end;
+
 procedure Twnd_path.RemoveClick(Sender: TObject);
 begin
   BackToView;
+  CloseSides;     // el suyo puede ser este, o cambiar de numero
   PathMaker.Remove(FFirst + TControl(Sender).Tag);
   PathMaker.Pieces := nil;      // eran con las de antes
   ShowPieces;
@@ -765,6 +820,7 @@ begin
   if FFirstPath + TControl(Sender).Tag > High(FLive) then
     exit;
   path := Paths[FLive[FFirstPath + TControl(Sender).Tag]];
+  CloseSides;
   if Sqrt(Sqr(Camera.Position[0] - path.points[0][0]) + Sqr(Camera.Position[1] - path.points[0][1])) > FAR_AWAY then
     PathMaker.ShowPath(path);
   PathMaker.Edit(path);

@@ -47,6 +47,19 @@ const
   SAME_GROUP = -2;     // solo de un objeto: el del pincel
 
 type
+  // Hacia donde mira una pieza de un camino: con el camino, siempre igual, a un punto, o al azar.
+  TFaceMode = (fmPath, fmFixed, fmPoint, fmRandom);
+
+  TSpot = array[0..2] of double;
+
+  TFacing = record
+    mode: TFaceMode;
+    turn: double;            // grados: de mas, o con fmFixed, los que son
+    aimed: boolean;          // target ya se ha marcado
+    target: TSpot;           // con fmPoint
+    seed: integer;           // con fmRandom: otro numero, otros angulos
+  end;
+
   TBrushKind = record
     id, amount: integer;
     look: TINST;             // como son los que se pintan; no esta en el mapa
@@ -56,9 +69,8 @@ type
     ready: boolean;          // ya se han mirado las dos cosas
     carry: double;           // lo que falta para el siguiente
     used: integer;           // puestos en este trazo
+    face: TFacing;           // solo en los caminos: ver u_path
   end;
-
-  TSpot = array[0..2] of double;
 
   // Una lista de objetos para poner en el mapa y lo que hace falta para ponerlos en el suelo.
   // Lo comun del pincel y de los caminos (u_path).
@@ -99,7 +111,7 @@ type
     function Skips(inst: TINST): boolean;  // no cuenta como suelo
     // Para guardarlos: 'id:cantidad;...', con ':none' o ':new' detras si tienen grupo propio y
     // '/distancia/texturas/nota y demas' si tienen algo de eso. Los grupos son de cada mapa: el
-    // que tenga uno del mapa se guarda como ':new'.
+    // que tenga uno del mapa se guarda como ':new'. Antes de la '/', ':f' y su face, si la tiene.
     function KindsText: string;
     procedure ReadKinds(const text: string);
   end;
@@ -334,6 +346,46 @@ begin
   end;
 end;
 
+// 'modo,giro,marcado,x,y,z,semilla', y al reves.
+function FaceToText(const face: TFacing): string;
+begin
+  with face do
+    Result := Format('%d,%.3f,%d,%.3f,%.3f,%.3f,%d', [Ord(mode), turn, Ord(aimed), target[0], target[1], target[2], seed], Dots);
+end;
+
+function TextToFace(const text: string): TFacing;
+var
+  parts: TStringList;
+  i: integer;
+  v: array[0..6] of double;
+begin
+  FillChar(Result, SizeOf(Result), 0);
+  parts := TStringList.Create;
+  try
+    parts.StrictDelimiter := True;
+    parts.Delimiter       := ',';
+    parts.DelimitedText   := text;
+    if parts.Count <> Length(v) then
+      exit;
+    for i := 0 to High(v) do
+    begin
+      v[i] := StrToFloatDef(parts[i], 0, Dots);
+      if IsNan(v[i]) or (Abs(v[i]) > 1E6) then
+        v[i] := 0;
+    end;
+  finally
+    parts.Free;
+  end;
+  Result.mode  := TFaceMode(EnsureRange(Round(v[0]), 0, Ord(High(TFaceMode))));
+  Result.turn  := EnsureRange(v[1], -360, 360);
+  Result.aimed := v[2] <> 0;
+  for i := 0 to 2 do
+    Result.target[i] := v[3 + i];
+  Result.seed := Round(v[6]);
+  if (Result.mode = fmPoint) and (Result.aimed = False) then
+    Result.mode := fmPath;
+end;
+
 function TObjectKit.KindsText: string;
 var
   i: integer;
@@ -346,6 +398,8 @@ begin
       Result := Result + ':none'
     else if Kinds[i].group <> SAME_GROUP then
       Result := Result + ':new';
+    if (Kinds[i].face.mode <> fmPath) or (Kinds[i].face.turn <> 0) then
+      Result := Result + ':f' + FaceToText(Kinds[i].face);
     if Customized(i) then
       Result := Result + '/' + LookToText(Kinds[i].look);
     Result := Result + ';';
@@ -358,6 +412,7 @@ var
   i, gap, group: integer;
   amount: string;
   look: TINST;
+  face: TFacing;
 begin
   parts := TStringList.Create;
   look  := TINST.Create;
@@ -378,6 +433,12 @@ begin
         amount := Copy(amount, 1, Pos('/', amount) - 1);
       end;
       look.added := True;
+      face := TextToFace('');
+      if Pos(':f', amount) > 0 then
+      begin
+        face   := TextToFace(Copy(amount, Pos(':f', amount) + 2, MaxInt));
+        amount := Copy(amount, 1, Pos(':f', amount) - 1);
+      end;
       group  := SAME_GROUP;
       if Pos(':none', amount) > 0 then
         group := NO_GROUP
@@ -385,7 +446,8 @@ begin
         group := NEW_GROUP;
       if Pos(':', amount) > 0 then
         amount := Copy(amount, 1, Pos(':', amount) - 1);
-      Add(StrToIntDef(Copy(parts[i], 1, gap - 1), -1), StrToIntDef(amount, 1), group, look);
+      if Add(StrToIntDef(Copy(parts[i], 1, gap - 1), -1), StrToIntDef(amount, 1), group, look) then
+        Kinds[High(Kinds)].face := face;
     end;
   finally
     look.Free;

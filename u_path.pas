@@ -2,11 +2,12 @@
   marcan en el mapa. Lo abre el panel "Path" (u_pathpanel), que cambia lo que hay aqui:
 
     PathMaker.Kinds     las piezas, en orden; amount es cuantas seguidas de cada una. Al acabar
-                        la lista se empieza otra vez
+                        la lista se empieza otra vez. En face, hacia donde mira cada una
     PathMaker.Options   como se reparten (TPathOptions)
     PathMaker.Points    los puntos marcados
     PathMaker.Touch     hay que llamarlo tras cambiar cualquiera de los tres
     PathMaker.Marking   los clics en la vista marcan puntos, o mueven el que tengan debajo
+    PathMaker.Aiming    el siguiente clic es el punto al que mira esa pieza de Kinds; -1, ninguna
 
   Y desde el editor:
     PathMaker.Update    en cada imagen: mira el suelo que falte y vuelve a repartir
@@ -83,12 +84,14 @@ type
     FRails: array of TRail;
     FBelow: boolean;                 // los carriles buscan el suelo
     FDrag: integer;                  // el punto que se lleva el raton, o -1
+    FAiming: integer;                // ver Aiming
     FMouse: TPoint;
     FTime, FRetry: QWord;
     FModels: array of TModelPreview; // uno por cada Kinds
     FEditing: TMadePath;
     procedure SetOpen(value: boolean);
     procedure SetMarking(value: boolean);
+    procedure SetAiming(value: integer);
     function BuildLine: TRail;
     procedure SetRails;
     function ScanSome: boolean;
@@ -110,6 +113,7 @@ type
     procedure Touch;
     procedure Update;
     procedure Draw;
+    function TakesClicks: boolean;       // los clics en la vista son suyos, y no eligen objetos
     procedure Press(x, y: integer);
     procedure Release;
     procedure UndoPoint;
@@ -124,6 +128,7 @@ type
     procedure ReadSettings(const text: string);
     property Open: boolean read FOpen write SetOpen;          // el panel esta abierto
     property Marking: boolean read FMarking write SetMarking;
+    property Aiming: integer read FAiming write SetAiming;
     property Dragging: integer read FDrag;
     property Editing: TMadePath read FEditing;                // el que se esta cambiando, o nil
   end;
@@ -206,7 +211,8 @@ end;
 
 constructor TPathMaker.Create;
 begin
-  FDrag  := -1;
+  FDrag   := -1;
+  FAiming := -1;
   Radius := 2;      // lo que se mira alrededor de cada punto del suelo
   AllowSame := True;
   with Options do
@@ -250,6 +256,7 @@ begin
     exit;
   FOpen := value;
   FDrag := -1;
+  FAiming := -1;
   HideOld(value);
   SetMarking(value);
   Touch;
@@ -259,6 +266,19 @@ procedure TPathMaker.SetMarking(value: boolean);
 begin
   FMarking := value and FOpen;
   FDrag    := -1;
+end;
+
+function TPathMaker.TakesClicks: boolean;
+begin
+  Result := FMarking or (FAiming >= 0);
+end;
+
+procedure TPathMaker.SetAiming(value: integer);
+begin
+  FAiming := -1;
+  if FOpen and (value <= High(Kinds)) then
+    FAiming := value;
+  FDrag := -1;
 end;
 
 { ---- La linea y los carriles ---- }
@@ -460,6 +480,7 @@ var
   order, chosen: array of integer;
   lens: array of double;
   used: integer;             // piezas puestas, para seguir el orden de un tramo a otro
+  placed: integer;           // lo mismo, de una en una
 
   // Donde el suelo no se sabe, la diferencia de los de los lados que si.
   procedure Collect;
@@ -610,19 +631,48 @@ var
     Result := 0;
     if Options.fit and (FModels[kind].Size(1) > FModels[kind].Size(0)) then
       Result := 90;
-    Result := Result - Options.turn;
+    Result := Result - Options.turn - Kinds[kind].face.turn;
   end;
 
-  // Lo que ocupa a lo largo del camino.
+  // Lo que ocupa a lo largo del camino. Si no gira con el, lo mas que puede ocupar.
   function LengthOf(kind: integer): double;
   var
     a: double;
   begin
+    if Kinds[kind].face.mode <> fmPath then
+      exit(Max(0.1, Max(FModels[kind].Size(0), FModels[kind].Size(1))));
     a := DegToRad(Heading(kind));
     Result := Max(0.1, Abs(Cos(a)) * FModels[kind].Size(0) + Abs(Sin(a)) * FModels[kind].Size(1));
   end;
 
-  // Pone una mirando de a hacia b, en place. centered: su centro, y no su origen, va ahi.
+  // El angulo de una que no gira con el camino, puesta en ese sitio. Al azar sale siempre el
+  // mismo para la misma: si no, al mover un punto cambiarian todas.
+  function FreeAngle(kind: integer; const place: TSpot): double;
+  var
+    mix: QWord;
+    i: integer;
+  begin
+    with Kinds[kind].face do
+    begin
+      Result := turn;
+      if (mode = fmPoint) and (Hypot(target[0] - place[0], target[1] - place[1]) > 0.001) then
+        Result := turn - RadToDeg(ArcTan2(target[0] - place[0], target[1] - place[1]))    // su lado Y
+      else if mode = fmRandom then
+      begin
+        mix := QWord(placed + 1) * 7919 + QWord(index) * 104729 + QWord(Abs(seed) mod 100000) * 1299709;
+        for i := 1 to 4 do     // el xor: solo con cuentas, saldrian todos a la misma distancia
+          mix := ((mix xor (mix shr 13)) * 48271 + 11) mod 2147483647;
+        Result := (mix mod 3600) / 10;
+      end;
+    end;
+    while Result > 180 do
+      Result := Result - 360;
+    while Result <= -180 do
+      Result := Result + 360;
+  end;
+
+  // Pone una mirando de a hacia b, en place. centered: su centro, y no su origen, va ahi. Las
+  // que no giran con el camino van derechas y con su origen, como el tronco de un arbol.
   procedure Put(kind: integer; const a, b, place: TSpot; centered: boolean);
   var
     way, left_: TVec;
@@ -640,7 +690,13 @@ var
     for k := 0 to 2 do
       piece.angles[k] := 0;
     angle := DegToRad(Heading(kind));
-    if Options.follow then
+    if Kinds[kind].face.mode <> fmPath then
+    begin
+      piece.angles[2] := FreeAngle(kind, place);
+      sides    := AxesOf(0, 0, piece.angles[2]);
+      centered := False;
+    end
+    else if Options.follow then
     begin
       if index = 1 then
         angle := angle + Pi;       // al otro lado miran al reves: las dos filas, hacia el camino
@@ -672,8 +728,8 @@ var
     end
     else
     begin
-      piece.angles[2] := Options.turn;
-      sides := AxesOf(0, 0, Options.turn);
+      piece.angles[2] := Options.turn + Kinds[kind].face.turn;
+      sides := AxesOf(0, 0, piece.angles[2]);
     end;
     across := 0;
     along  := 0;
@@ -691,6 +747,7 @@ var
     for k := 0 to 2 do
       piece.place[k] := place[k] - sides[0][k] * along - sides[1][k] * across + sides[2][k] * Kinds[kind].base;
     piece.place[2] := piece.place[2] + Options.height;
+    Inc(placed);
     SetLength(Pieces, Length(Pieces) + 1);
     Pieces[High(Pieces)] := piece;
   end;
@@ -834,7 +891,8 @@ begin
   Collect;
   if (Length(track) < 2) or (total < CLOSEST) then
     exit;
-  used := 0;
+  used   := 0;
+  placed := 0;
   if Options.spacing <> psJoined then
     Spread
   else if Options.fit and (Options.curve = False) then
@@ -961,6 +1019,23 @@ begin
   if Ready_ = False then
   begin
     ShowToast('The graphics driver cannot mark points');
+    exit;
+  end;
+  if FAiming >= 0 then
+  begin
+    if FindHit(x, y) = False then
+    begin
+      ShowToast('There is no ground there');
+      exit;
+    end;
+    with Kinds[FAiming].face do
+    begin
+      mode   := fmPoint;
+      aimed  := True;
+      target := FHit;
+    end;
+    FAiming := -1;
+    Touch;
     exit;
   end;
   FMouse := Point(x, y);
@@ -1197,15 +1272,45 @@ begin
 end;
 
 procedure TPathMaker.Edit(path: TMadePath);
+var
+  all: array of TSpot;    // los puntos y, de cada pieza, su target y dos que dan su angulo
+  i, count: integer;
+  angle: double;
 begin
+  FAiming := -1;
   ClearPoints;
   SelectItems([]);
   Clear;
   ReadKinds(path.kinds);
   RemoveMissing;
   Options  := path.options;
-  Points   := Copy(path.points);
-  MovePoints(path, Points);
+  count := Length(path.points);
+  SetLength(all, count + 3 * Length(Kinds));
+  for i := 0 to count - 1 do
+    all[i] := path.points[i];
+  for i := 0 to High(Kinds) do
+  begin
+    all[count + 3 * i]     := Kinds[i].face.target;
+    all[count + 3 * i + 1] := path.points[0];
+    all[count + 3 * i + 2] := path.points[0];
+    angle := DegToRad(Kinds[i].face.turn);
+    all[count + 3 * i + 2][0] := path.points[0][0] + 10 * Cos(angle);
+    all[count + 3 * i + 2][1] := path.points[0][1] + 10 * Sin(angle);
+  end;
+  MovePoints(path, all);
+  SetLength(Points, count);
+  for i := 0 to count - 1 do
+    Points[i] := all[i];
+  for i := 0 to High(Kinds) do
+    with Kinds[i].face do
+    begin
+      target := all[count + 3 * i];
+      if mode <> fmFixed then
+        continue;
+      angle := RadToDeg(ArcTan2(all[count + 3 * i + 2][1] - all[count + 3 * i + 1][1], all[count + 3 * i + 2][0] - all[count + 3 * i + 1][0]));
+      if Abs(Sin(DegToRad(angle - turn) / 2)) > 1E-5 then     // si no se ha girado, el que se escribio
+        turn := angle;
+    end;
   FEditing := path;
   HideOld(FOpen);
   Touch;
@@ -1661,6 +1766,17 @@ begin
     for k := 0 to High(line[i].spots) do
       glVertex3f(line[i].spots[k][0], line[i].spots[k][1], line[i].spots[k][2] + 0.05);
   glEnd;
+  // a donde miran las que miran a un punto
+  glColor4f(1, 0.45, 0.2, 1);
+  for i := 0 to High(Kinds) do
+    if Kinds[i].face.mode = fmPoint then
+    begin
+      glPointSize(14);
+      glBegin(GL_POINTS);
+      glVertex3f(Kinds[i].face.target[0], Kinds[i].face.target[1], Kinds[i].face.target[2] + 0.05);
+      glEnd;
+    end;
+  glColor4f(1, 0.85, 0.1, 0.9);
   for i := 0 to High(Points) do
   begin
     glPointSize(IfThen(i = FDrag, 14, 10));

@@ -1,12 +1,13 @@
-{ Panel "Brush object": lo que lleva puesto un objeto del pincel (TBrushKind.look), que se copia
-  en todos los que se pintan. Lo abre "Edit", en su fila del panel "Brush", y sale al lado.
+{ Lo que lleva puesto un objeto del pincel o una pieza de un camino (TBrushKind.look), que se
+  copia en todos los que se ponen. Lo abre "Edit", en su fila del panel "Brush" o del panel
+  "Path", y sale al lado: ese panel es Host, y su lista de objetos, FKit.
 
   La nota, "Static Object" y la distancia se cambian aqui. "Textures, colors and text" abre el
   Texture Finder con sus cuadros, que pasan a cambiar este objeto en vez de lo seleccionado en
-  el mapa (Twnd_materials.SetGuest). Mientras tanto el panel "Brush" se cierra, porque ocupa el
-  mismo sitio, y este se aparta; al cerrar cualquiera de los dos vuelve todo como estaba.
+  el mapa (Twnd_materials.SetGuest). Mientras tanto Host se cierra, porque ocupa el mismo sitio,
+  y este se aparta; al cerrar cualquiera de los dos vuelve todo como estaba.
 
-  Los cambios valen al momento para lo que se pinte despues; lo ya pintado no cambia. }
+  Los cambios valen al momento para lo que se ponga despues; lo ya puesto no cambia. }
 unit u_brushobject;
 
 {$mode delphi}
@@ -15,12 +16,13 @@ interface
 
 uses
   Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType,
-  u_Objects, u_overlay, u_theme, u_objfinder;
+  u_Objects, u_overlay, u_theme, u_objfinder, u_brush;
 
 type
   Twnd_brushobject = class(TOverlayPanel)
   private
-    FKind: integer;          // en Painter.Kinds
+    FKit: TObjectKit;        // Painter o PathMaker
+    FKind: integer;          // en FKit.Kinds
     FLook: TINST;            // el suyo
     FModel: TModelPreview;
     FBody: TPanel;
@@ -32,12 +34,14 @@ type
     FDrag: TPoint;
     FNote, FDistance: TEdit;
     FStatic: TDarkCheck;
-    FTextures: TLabel;
+    FTextures, FUse: TLabel;
     FLoading: boolean;       // los controles cambian solos, no por la persona
     FEdited: boolean;        // hay algo sin guardar
     FTexturing: boolean;     // esta abierto el Texture Finder
     FMoving: boolean;        // cambiando de sitio: que se cierre no cuenta
     FReturn: boolean;        // acaba de cerrarse con el Texture Finder: ver Sync
+    function Host: TOverlayPanel;
+    procedure ShowRows;
     procedure ShowBeside;
     procedure Render;
     procedure Touched;
@@ -54,7 +58,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    procedure Open(kind: integer);   // si ya es ese, lo cierra
+    procedure Open(kit: TObjectKit; kind: integer);   // si ya es ese, lo cierra
     procedure HidePanel; override;
     procedure Sync;                  // en cada imagen, tambien cerrado
     function KeyPress_(key: word): boolean; override;
@@ -66,14 +70,17 @@ var
 implementation
 
 uses
-  u_edit, u_brush, u_brushpanel, u_materials, u_colortext, u_texfinder, u_texviewer, u_gllabel;
+  u_edit, u_path, u_pathpanel, u_brushpanel, u_materials, u_colortext, u_texfinder, u_texviewer, u_gllabel;
 
 const
   PANEL_W = 330;
   INNER   = PANEL_W - 16;
   VIEW_H  = 220;
   BODY_H  = VIEW_H + 164;
-  BUTTON_TEXTS: array[boolean] of string = ('Textures, colors and text', 'Back to the brush');
+  // [es de un camino]
+  TITLES: array[boolean] of string = ('Brush object', 'Path piece');
+  BACK_TEXTS: array[boolean] of string = ('Back to the brush', 'Back to the path');
+  USE_TEXTS: array[boolean] of string = ('Used for what you paint from now on.', 'Used for all of these in the path.');
 
 constructor Twnd_brushobject.Create(AOwner: TComponent);
 
@@ -96,7 +103,6 @@ constructor Twnd_brushobject.Create(AOwner: TComponent);
 
 begin
   inherited Create(AOwner);
-  Title   := 'Brush object';
   OnWheel := Zoom;
   FName   := AddDetail;
   FKind   := -1;
@@ -115,7 +121,7 @@ begin
   FView.OnMouseDown := ViewDown;
   FView.OnMouseMove := ViewMove;
 
-  FTextures := MakeButton(FBody, BUTTON_TEXTS[False], TexturesClick);
+  FTextures := MakeButton(FBody, '', TexturesClick);
   FTextures.SetBounds(0, VIEW_H + 12, INNER, 23);
 
   text('Note', 2, VIEW_H + 48);
@@ -134,7 +140,7 @@ begin
   FStatic := TDarkCheck.Make(FBody, 'Static Object', 2, VIEW_H + 98, INNER - 4, StaticChange);
   FStatic.Hint     := 'Streamer_ToggleItemStatic in the code. Needs CreateDynamicObject or Ex';
   FStatic.ShowHint := True;
-  text('Used for what you paint from now on.', 2, VIEW_H + 126);
+  FUse := text('', 2, VIEW_H + 126);
 end;
 
 destructor Twnd_brushobject.Destroy;
@@ -144,17 +150,40 @@ begin
   inherited;
 end;
 
-procedure Twnd_brushobject.Open(kind: integer);
+// El panel que lo ha abierto.
+function Twnd_brushobject.Host: TOverlayPanel;
 begin
-  if Visible and (kind = FKind) then
+  if FKit = PathMaker then
+    Result := wnd_path
+  else
+    Result := wnd_brush;
+end;
+
+// Sus filas, que marcan los que tienen algo puesto.
+procedure Twnd_brushobject.ShowRows;
+begin
+  if Host.Visible = False then
+    exit;
+  if FKit = PathMaker then
+    wnd_path.ShowPieces
+  else
+    wnd_brush.ShowRows;
+end;
+
+procedure Twnd_brushobject.Open(kit: TObjectKit; kind: integer);
+begin
+  if Visible and (kit = FKit) and (kind = FKind) then
   begin
     HidePanel;
     exit;
   end;
   if Visible then
     Save;     // era otro
+  FKit  := kit;
   FKind := kind;
-  FLook := Painter.Kinds[kind].look;
+  FLook := FKit.Kinds[kind].look;
+  Title := TITLES[FKit = PathMaker];
+  FUse.Caption := USE_TEXTS[FKit = PathMaker];
   if FModel.ID <> FLook.id then
   begin
     FModel.Load(FLook.id);
@@ -181,8 +210,10 @@ procedure Twnd_brushobject.ShowBeside;
 var
   offset: integer;
 begin
-  FTextures.Caption := BUTTON_TEXTS[FTexturing];
-  offset := wnd_brush.Width + 6;
+  FTextures.Caption := 'Textures, colors and text';
+  if FTexturing then
+    FTextures.Caption := BACK_TEXTS[FKit = PathMaker];
+  offset := Host.Width + 6;
   if FTexturing then
     offset := wnd_texfinder.Width + 6 + COLORTEXT_WIDTH + 6;
   // en una vista estrecha tapa algo, pero sale entero
@@ -194,8 +225,7 @@ end;
 procedure Twnd_brushobject.Touched;
 begin
   FEdited := True;
-  if wnd_brush.Visible then
-    wnd_brush.ShowRows;    // el color de su "Edit"
+  ShowRows;    // el color de su "Edit"
 end;
 
 procedure Twnd_brushobject.Save;
@@ -203,9 +233,10 @@ begin
   if FEdited = False then
     exit;
   FEdited := False;
-  Painter.Changed(FKind);     // la miniatura
-  if wnd_brush.Visible then
-    wnd_brush.ShowRows;
+  FKit.Changed(FKind);     // la miniatura
+  if FKit = PathMaker then
+    PathMaker.Touch;
+  ShowRows;
   GtaEditor.saveeditorinfo;
 end;
 
@@ -249,8 +280,11 @@ begin
       wnd_texfinder.HidePanel;
     if OthersOpen = False then
     begin
-      GtaEditor.brushiconClick(nil);
-      Open(FKind);
+      if FKit = PathMaker then
+        GtaEditor.pathiconClick(nil)
+      else
+        GtaEditor.brushiconClick(nil);
+      Open(FKit, FKind);
     end;
     exit;
   end;

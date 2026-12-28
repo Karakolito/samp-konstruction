@@ -889,7 +889,7 @@ begin
   BackToView;
   if wnd_brushobject = nil then
     wnd_brushobject := Twnd_brushobject.Create(GtaEditor);
-  wnd_brushobject.Open(FFirst + TControl(Sender).Tag);
+  wnd_brushobject.Open(Painter, FFirst + TControl(Sender).Tag);
 end;
 
 procedure Twnd_brush.TabChange(Sender: TObject);

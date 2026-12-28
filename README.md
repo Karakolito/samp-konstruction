@@ -202,8 +202,10 @@ Cada clic en el mapa marca un punto, y arrastrando uno se mueve. La vista enseñ
 crea, y Ctrl+Z quita el último punto o, si no hay, deshace el camino entero.
 
 - "Pieces" son los objetos, en orden: al acabar la lista se empieza otra vez. "In a row" es cuántos seguidos de cada uno. "Add the selected ones" los copia con sus texturas, nota y propiedades.
+- "Edit", en cada pieza, le cambia texturas, color, texto, nota y propiedades antes de colocarla, como en el pincel.
+- "Direction", en cada pieza, elige hacia dónde mira, sin tocar las demás: "Along the path" gira con el camino, más los grados de "Turn"; "One direction", siempre el mismo ángulo; "At a point", hacia un punto que se marca en el mapa; "Random", cada una a su aire. Así puede haber farolas mirando a la calle entre árboles girados al azar.
 - "Spacing": "Joined" pone uno detrás de otro según lo que mide cada uno, con "Gap" metros entre ellos; "Distance", uno cada tantos metros; "Amount", tantos en todo el camino.
-- "To the side" los aparta de la línea y, con "Both sides", pone otra fila al otro lado. "Height" y "Turn" se suman a cada uno.
+- "To the side" los aparta de la línea y, con "Both sides", pone otra fila al otro lado. "Height" se suma a cada uno, y "Turn", a los que giran con el camino.
 - "Fit to the path" pone el lado largo de la pieza a lo largo del camino y reparte lo que sobre o falte entre ellas, para que acaben justo en el último punto. Con "Straight", también en cada esquina. Si no caben enteras, se montan un poco.
 - "On the ground" sigue el terreno entre los puntos y "Lean on slopes" las inclina en las cuestas.
 - "Paths in the map" es la lista de los ya creados: ir a uno, cambiarlo o borrarlo. Si se ha movido entero, "Edit" lo encuentra en su sitio nuevo. Al aplicar los cambios se sustituyen todas sus piezas, también las que se hayan retocado a mano. Va en el `.map`, en una línea `// map path:`.
@@ -274,7 +276,7 @@ creados, a los del mapa o a ambos.
 Teclado: Ctrl+C copia, Ctrl+V pega en el mismo sitio, Supr borra, Ctrl+Z deshace y Ctrl+Y rehace
 (hasta que se cambie otra cosa). Q y E giran lo seleccionado 90° y -90° en horizontal (eje Z);
 con Shift, sobre el eje X, y con Ctrl, sobre el Y: los del mapa, como los anillos rojo y verde. Varios objetos giran juntos alrededor de su
-centro. "Object options" tiene un botón por eje: clic gira 90° y clic derecho, -90°.
+centro; arrastrando un anillo con Ctrl+Shift, cada uno gira en su sitio. "Object options" tiene un botón por eje: clic gira 90° y clic derecho, -90°.
 Ahí mismo, "Hide" (H) oculta lo seleccionado para trabajar con lo que tapa: no se ve ni se puede elegir, pero se guarda
 y se exporta igual. Shift+H, o el icono del ojo tachado junto al de la cámara, vuelve a mostrarlo todo; también se
 muestra al cerrar el mapa, al elegirlo en la lista de objetos creados o al deshacer algo suyo.
