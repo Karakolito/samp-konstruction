@@ -64,6 +64,7 @@ type
     procedure Cancel;
     procedure Press(x, y: integer);
     procedure Release;
+    procedure LetGo;           // suelta la linea a medias, sin usarla
     procedure Draw;                   // en cada imagen, con la escena ya dibujada
     property Active: boolean read FActive;
     property Pulling: boolean read Drawing;
@@ -469,6 +470,11 @@ begin
   FStart   := FSpot;
   FFrom    := Classes.Point(x, y);
   FMouse   := FFrom;
+end;
+
+procedure TAxisPicker.LetGo;
+begin
+  FPressed := False;
 end;
 
 procedure TAxisPicker.Release;

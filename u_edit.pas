@@ -384,6 +384,7 @@ type
     procedure pasteobjects(const objects: TCopiedObjects; select: boolean);
     function shortcutsallowed(typing: boolean = False): boolean;   // typing: tambien al escribir
     procedure endlook;
+    procedure letgo;
     procedure btn_sosClick(Sender: TObject);
     procedure ThreadedTimer3Timer(Sender: TObject);
     procedure btn_randomthingsClick(Sender: TObject);
@@ -412,6 +413,7 @@ type
 	private
 		{ Private declarations }
 		 procedure WMNCHitTest(var Msg: TWMNCHitTest) ; message WM_NCHitTest; 
+		 procedure WMActivate(var Msg: TWMActivate); message WM_ACTIVATE;
   public
     { Public declarations }
     cameraicon, brushicon, pathicon, axisicon, caricon, hiddenicon: TOverlayIcon;
@@ -4388,6 +4390,41 @@ begin
   GlPanel.Cursor := crDefault;
 end;
 
+{ Se ha pasado a otra ventana, por ejemplo con Alt+Tab: lo que se suelte alli no llega aqui.
+  Termina lo que se hacia con el raton o con una tecla apretada. Si no, al volver, lo que se
+  hubiera movido el raton en la otra ventana giraba la camara o arrastraba el objeto. }
+procedure TGtaEditor.letgo;
+begin
+  if gcp then
+    endlook;
+  Painter.Drop;
+  PathMaker.Release;
+  AxisPicker.LetGo;
+  if leftheld then
+    endsweep;
+  if mousecontrol or Gizmo.Dragging then
+  begin
+    mousecontrol := False;
+    Gizmo.EndDrag;
+    if panelpending then
+      updateeditorfromipl;
+    makeundogroup;
+  end;
+  // el puntero: performmousemoving y axiscursor lo esconden
+  if cursorseen = False then
+  begin
+    ShowCursor(True);
+    cursorseen := True;
+  end;
+  axishidden   := False;
+  axiscentered := False;
+  GlPanel.Cursor := crDefault;
+  clickrepeat := ckNone;
+  cameradrag  := False;
+  turnheld    := False;
+  pasteheld   := False;
+end;
+
 // Que hizo un paso de la lista de deshacer: el motivo es el ultimo campo.
 function undoname(const line: string): string;
 begin
@@ -4512,6 +4549,9 @@ begin
 
     if gcp = False then
     begin
+      // con Alt+Tab, el aviso de Alt puede llegar cuando ya se ha pasado a la otra ventana
+      if GetForegroundWindow <> Handle then
+        exit;
       GetCursorPos(oldcp);
 
       if ((oldcp.x < rect.left) or (oldcp.x > rect.right)) or ((oldcp.y < rect.top) or (oldcp.y > rect.bottom)) then
@@ -11346,6 +11386,14 @@ begin
 	 if Lo < iHi then QuickSort(Lo, iHi) ;
 end;
 
+
+// La ventana pasa a ser la activa o deja de serlo.
+procedure TGtaEditor.WMActivate(var Msg: TWMActivate);
+begin
+  inherited;
+  if maploaded and (Msg.Active = WA_INACTIVE) then
+    letgo;
+end;
 
 procedure TGtaEditor.WMNCHitTest(var Msg: TWMNCHitTest);
 begin
