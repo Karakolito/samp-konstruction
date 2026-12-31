@@ -83,6 +83,7 @@ type
     TimeOn, TimeOff: longword;
 
     exportRC: boolean;
+    CompRules: longword;   // de un vehiculo, que piezas opcionales lleva: TDffLoader.ChooseExtras
   end;
   Pobjs = ^Tobjs;
 
@@ -1220,6 +1221,9 @@ begin
           DrawDist := StrToFloatDef(textparser.indexed(3), 0);   // algunas llevan decimales
           Flags := textparser.intindex(4);
           end;
+
+          if insection = 'cars' then
+          CompRules := StrToInt64Def('$' + textparser.indexed(10), 0);
 
           if insection = 'anim' then begin
           DrawDist := StrToFloatDef(textparser.indexed(4), 0);

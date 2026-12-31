@@ -123,6 +123,7 @@ Con algo seleccionado, abajo a la derecha, "Object options" muestra su nombre, s
 icono de los ejes, que abre el panel del objeto: ID, distancia de dibujado, posición y rotación del objeto
 (Enter aplica, Esc descarta) y botones para mover o girar toda la selección paso a paso. Con "Toggle Axis" apagado, las
 teclas 1 a 5 eligen qué hace arrastrar un objeto. "Reset rotation" pone a 0 la rotación de cada objeto seleccionado, sin moverlo. Si es un vehículo sale arriba un icono de coche, para sus colores.
+De las piezas que el juego pone al azar, como los carteles de la Mule, se ve siempre la misma; en el servidor puede salir otra.
 
 Un clic elige el objeto que se ve en ese punto. Las rejas, los vidrios y demás texturas de trama fina cuentan como sólidos;
 por los huecos grandes se elige lo de detrás. Otro clic en el mismo sitio, sin prisa, pasa al siguiente objeto que haya

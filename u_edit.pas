@@ -4141,6 +4141,8 @@ begin
       newobj.copyflags := fobj.Flags;
       newobj.model.filenint := GetTempDir + fobj.ModelName + '.dff';
       newobj.model.LoadFromStream(filebuff);
+      if (modelid >= 400) and (modelid <= 611) then
+        newobj.model.ChooseExtras(fobj.CompRules);
       newobj.colllist := -1;
 
       //        outputdebugstring(pchar(fobj.ModelName + ' ide ' + inttostr(fobj.ID) + ' size ' +  inttostr(IMGGetThisFile(fobj.Modelidx).sizeblocks * 2048) + ' txds ' + inttostr(IMGGetThisFile(fobj.Textureidx).sizeblocks * 2048  )));

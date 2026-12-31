@@ -538,6 +538,8 @@ begin
       FModel.LoadFromStream(ms);
       if Length(FModel.Clump) = 0 then
         Abort;
+      if (aid >= 400) and (aid <= 611) then
+        FModel.ChooseExtras(fobj^.CompRules);
       FModel.primcolor := city.colors.colors[1];
       FModel.seccolor  := city.colors.colors[1];
       Measure;
@@ -602,7 +604,7 @@ begin
     for a := 0 to High(Atomic) do
     begin
       geo := integer(Atomic[a].Data.GeometryNum);
-      if (geo < 0) or (geo > High(GeometryList.Geometry)) then
+      if (geo < 0) or (geo > High(GeometryList.Geometry)) or FModel.HiddenExtra(integer(Atomic[a].Data.FrameNum)) then
         continue;
       for i := 0 to High(GeometryList.Geometry[geo].MaterialSplit.Split) do
         if GeometryList.Geometry[geo].MaterialSplit.Header.TriagleFormat = 0 then

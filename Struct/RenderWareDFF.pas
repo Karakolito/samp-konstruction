@@ -398,6 +398,7 @@ type
   private
     FPose: array of TMatrix4f;
     FSeconds: double;
+    FExtraOff: array of boolean;      // por pieza: ver ChooseExtras
     // Listas de dibujado de los objetos con materiales cambiados, una por combinacion.
     FVariants: array of record
       changes: TMaterialChanges;
@@ -433,6 +434,10 @@ type
     PoseFrame: longword;         // imagen en la que se calculo
     destructor Destroy; override;
     procedure SetPose(frames: TFrameAnim; seconds: double);   // frames: nil si solo se mueven las texturas
+    // De un vehiculo, tras cargarlo: deja a la vista solo las piezas opcionales que pondria el
+    // juego. rules: las de vehicles.ide.
+    procedure ChooseExtras(rules: longword);
+    function HiddenExtra(in_frame: integer): boolean;
     // Donde esta una pieza respecto al modelo.
     function GeometryMatrix(geometry: integer): TMatrix4f;
   public
@@ -596,6 +601,7 @@ begin
   MainHeader.Back := 0;
   loaded := False;
   wheelrenders:= false;
+  FExtraOff := nil;
 
   ParseHeaders(Stream, MainHeader, 0, 16);
   FreeAndNil(Anim);
@@ -1173,7 +1179,67 @@ begin
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, @light);
 end;
 
-// Piezas que no se dibujan: danadas, de lejos y niveles de detalle inferiores.
+{ Las piezas 'extra1' a 'extra6' de un vehiculo son alternativas, como los carteles de la Mule: van
+  en el mismo sitio y el juego pone una al azar. Si hay reglas, son dos mitades de 16 bits, cada
+  una para una pieza: el primer digito dice cuando sale (2, solo si llueve) y los otros tres,
+  entre cuales se elige ($F, ninguna). Aqui sale siempre la primera, para que no cambie sola. }
+procedure Tdffloader.ChooseExtras(rules: longword);
+const
+  MOST   = 6;
+  WHEN_RAINING = 2;
+  ANY_   = 4;      // cualquiera, sin lista
+var
+  extras: array[0..MOST - 1] of integer;
+  count, i, k, half, choice: integer;
+
+  procedure Show(which: integer);
+  begin
+    if which < count then
+      FExtraOff[extras[which]] := False;
+  end;
+
+begin
+  FExtraOff := nil;
+  if Clump = nil then
+    exit;
+  SetLength(FExtraOff, Length(Clump[0].FrameList.Data.Frame));
+  count := 0;
+  for k := 1 to MOST do
+    for i := 0 to High(FExtraOff) do
+      if (count < MOST) and (lowercase(Clump[0].FrameList.Data.Frame[i].Name) = 'extra' + IntToStr(k)) then
+      begin
+        FExtraOff[i]  := True;
+        extras[count] := i;
+        Inc(count);
+        break;
+      end;
+  if rules = 0 then
+  begin
+    Show(0);
+    exit;
+  end;
+  for half := 0 to 1 do
+  begin
+    i := (rules shr (16 * half)) and $FFFF;
+    if (i shr 12 = 0) or (i shr 12 = WHEN_RAINING) then
+      continue;
+    choice := MOST;
+    if i shr 12 = ANY_ then
+      choice := 0
+    else
+      for k := 0 to 2 do
+        if (i shr (4 * k)) and $F < choice then
+          choice := (i shr (4 * k)) and $F;
+    Show(choice);
+  end;
+end;
+
+function Tdffloader.HiddenExtra(in_frame: integer): boolean;
+begin
+  Result := (in_frame >= 0) and (in_frame <= High(FExtraOff)) and FExtraOff[in_frame];
+end;
+
+// Piezas que no se dibujan: danadas, de lejos, niveles de detalle inferiores y extras de sobra.
 function Tdffloader.HiddenFrame(in_clump, in_frame: integer): boolean;
 var
   name: string;
@@ -1181,7 +1247,7 @@ var
 begin
   name := lowercase(Clump[in_clump].FrameList.Data.Frame[in_frame].Name);
   n    := length(name);
-  Result := (pos('_dam', name) > 0) or (pos('_vlo', name) > 0) or
+  Result := ((in_clump = 0) and HiddenExtra(in_frame)) or (pos('_dam', name) > 0) or (pos('_vlo', name) > 0) or
     ((n >= 3) and (name[n - 2] = '_') and (name[n - 1] = 'l') and (StrToIntDef(name[n], -1) > 0));
 end;
 
@@ -1414,6 +1480,9 @@ var
   shift: TMatrix4f;
   shifted: boolean;
 begin
+
+  if (in_clump = 0) and HiddenExtra(in_frame) then
+    exit;
 
 // filter out car lods.
 if (lowercase(Clump[in_clump].FrameList.Data.Frame[in_frame].Name) <> '') then begin

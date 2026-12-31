@@ -237,7 +237,7 @@ begin
     for a := 0 to High(Atomic) do
     begin
       g := integer(Atomic[a].Data.GeometryNum);
-      if (g < 0) or (g > High(GeometryList.Geometry)) then
+      if (g < 0) or (g > High(GeometryList.Geometry)) or model.HiddenExtra(integer(Atomic[a].Data.FrameNum)) then
         continue;
 
       // t: de la pieza al mundo, pasando por las piezas de las que cuelga
