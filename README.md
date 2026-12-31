@@ -221,11 +221,20 @@ círculo y arrastrando se sigue pintando. El botón derecho sigue moviendo la c�
 Cada clic en el mapa marca un punto, y arrastrando uno se mueve. La vista enseña en azul cómo quedaría; Enter o "Create" lo
 crea, y Ctrl+Z quita el último punto o, si no hay, deshace el camino entero.
 
+Con Shift, la línea es recta y se guía con la regla:
+
+- Shift+clic marca el punto con una línea recta desde el anterior, aunque el camino sea curvo. Con Shift apretado ya se ve dónde quedaría.
+- Sin soltar el botón se lleva ese punto. Se alinea con los ejes (los del mapa o los que se hayan puesto) y a 45°, con el tramo anterior, con los demás puntos y con los objetos cercanos. La regla enseña lo que mide.
+- Shift+arrastrar un tramo recto lo mueve entero, sin girarlo; y un punto, lo ajusta igual. Con Ctrl, además, nada los atrae.
+- Shift+clic en el primer punto cierra el camino. En otro, cambia lo que llega a él de curvo a recto, o al revés.
+- Valen las opciones de la regla, como con los ejes: apagada, o sin que atraiga, la línea es recta pero va donde se suelte.
+
 - "Pieces" son los objetos, en orden: al acabar la lista se empieza otra vez. "In a row" es cuántos seguidos de cada uno. "Add the selected ones" los copia con sus texturas, nota y propiedades.
 - "Edit", en cada pieza, le cambia texturas, color, texto, nota y propiedades antes de colocarla, como en el pincel.
 - "Direction", en cada pieza, elige hacia dónde mira, sin tocar las demás: "Along the path" gira con el camino, más los grados de "Turn"; "One direction", siempre el mismo ángulo; "At a point", hacia un punto que se marca en el mapa; "Random", cada una a su aire. Así puede haber farolas mirando a la calle entre árboles girados al azar.
 - "Spacing": "Joined" pone uno detrás de otro según lo que mide cada uno, con "Gap" metros entre ellos; "Distance", uno cada tantos metros; "Amount", tantos en todo el camino.
 - "To the side" los aparta de la línea y, con "Both sides", pone otra fila al otro lado. "Height" se suma a cada uno, y "Turn", a los que giran con el camino.
+- "Upwards" las coloca hacia arriba: "Stacked" encima pisos, tantos como "Levels", según lo que mide cada pieza y con "Gap" metros entre ellos; "Rising" pone cada una "Each one" metros más alta que la anterior, para escaleras. Para subirlas todas por igual está "Height".
 - "Fit to the path" pone el lado largo de la pieza a lo largo del camino y reparte lo que sobre o falte entre ellas, para que acaben justo en el último punto. Con "Straight", también en cada esquina. Si no caben enteras, se montan un poco.
 - "On the ground" sigue el terreno entre los puntos y "Lean on slopes" las inclina en las cuestas.
 - "Paths in the map" es la lista de los ya creados: ir a uno, cambiarlo o borrarlo. Si se ha movido entero, "Edit" lo encuentra en su sitio nuevo. Al aplicar los cambios se sustituyen todas sus piezas, también las que se hayan retocado a mano. Va en el `.map`, en una línea `// map path:`.

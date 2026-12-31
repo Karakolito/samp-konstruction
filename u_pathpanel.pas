@@ -24,8 +24,8 @@ const
   PATH_ROWS  = 13;
 
 type
-  // Los cuatro numeros. pfSpacing es otro segun como se repartan.
-  TPathField = (pfSpacing, pfHeight, pfSide, pfTurn);
+  // Los numeros. pfSpacing es otro segun como se repartan, y pfUp, segun como suban.
+  TPathField = (pfSpacing, pfHeight, pfSide, pfTurn, pfLevels, pfUp);
   TPathCheck = (pcFollow, pcLean, pcGround, pcBoth, pcFit, pcGrouped);
 
   Twnd_path = class(TOverlayPanel)
@@ -44,6 +44,8 @@ type
     FSpacingName: TLabel;
     FLine: array[0..1] of TLabel;          // recto y curvo
     FFields: array[TPathField] of TEdit;
+    FUp: array[0..2] of TLabel;            // en el orden de TPathUp
+    FLevelsName, FUpName: TLabel;
     FChecks: array[TPathCheck] of TDarkCheck;
     FPaths: array[0..PATH_ROWS - 1] of record
       back: TPanel;
@@ -69,6 +71,7 @@ type
     procedure CheckChange(Sender: TObject);
     procedure SpacingClick(Sender: TObject);
     procedure LineClick(Sender: TObject);
+    procedure UpClick(Sender: TObject);
     procedure MarkClick(Sender: TObject);
     procedure UndoClick(Sender: TObject);
     procedure ClearClick(Sender: TObject);
@@ -109,7 +112,8 @@ const
   PIECE_H     = 58;
   SPACING_TOP = PIECES_TOP + PIECE_ROWS * PIECE_H + 24;
   FIELDS_TOP  = SPACING_TOP + 30;
-  LINE_TOP    = FIELDS_TOP + 56;
+  UP_TOP      = FIELDS_TOP + 54;
+  LINE_TOP    = UP_TOP + 56;
   CHECKS_TOP  = LINE_TOP + 32;
   CREATE_TOP  = CHECKS_TOP + 80;
   BODY_H      = CREATE_TOP + 32;
@@ -124,12 +128,20 @@ const
     'One each so many meters: lamps, trees, bollards',
     'So many of them, evenly along the path');
   SPACING_NAME: array[TPathSpacing] of string = ('Gap (m)', 'Every (m)', 'Pieces');
-  FIELD_NAME: array[TPathField] of string = ('', 'Height (m)', 'To the side (m)', 'Turn ('#$C2#$B0')');
+  FIELD_NAME: array[TPathField] of string = ('', 'Height (m)', 'To the side (m)', 'Turn ('#$C2#$B0')', 'Levels', '');
+  UP_TEXT: array[TPathUp] of string = ('Flat', 'Stacked', 'Rising');
+  UP_HINT: array[TPathUp] of string = (
+    'All the pieces on the line',
+    'More rows on top of the first, each piece over the same one: for tall walls',
+    'Each piece higher than the one before: stairs and ramps');
+  UP_NAME: array[TPathUp] of string = ('', 'Gap (m)', 'Each one (m)');
   FIELD_HINT: array[TPathField] of string = (
     'Between one piece and the next, from one to the next, or how many on each side',
     'Added to each piece. Negative goes down',
     'Away from the line. With "Both sides", a row on each',
-    'Added to each piece that turns with the path. "Direction" sets it for one of them');
+    'Added to each piece that turns with the path. "Direction" sets it for one of them',
+    'How many rows, counting the first',
+    'Between one row and the next, or how much higher each piece is. Negative goes down');
   CHECK_TEXT: array[TPathCheck] of string = ('Follow the path', 'Lean on slopes', 'On the ground', 'Both sides', 'Fit to the path', 'Group them');
   CHECK_HINT: array[TPathCheck] of string = (
     'Pieces turn with the path. Without it all of them face the same way',
@@ -193,6 +205,7 @@ var
   field: TPathField;
   check: TPathCheck;
   spacing: TPathSpacing;
+  up: TPathUp;
 
   function NewEdit(where: TWinControl; x, y, w: integer; done: TNotifyEvent): TEdit;
   begin
@@ -206,7 +219,7 @@ var
 
 begin
   FStatus := Text(FBody, '', 2, 6, OVERLAY_DIM);
-  FMark   := Button(FBody, 'Mark points', 2, 28, 100, MarkClick, 'While it is on, a click on the map adds a point, and dragging a point moves it');
+  FMark   := Button(FBody, 'Mark points', 2, 28, 100, MarkClick, 'While it is on, a click on the map adds a point, and dragging a point moves it. With Shift, the line is straight and follows the ruler');
   FUndo   := Button(FBody, 'Undo point', 107, 28, 100, UndoClick, 'Takes out the last one');
   FClear  := Button(FBody, 'Clear', 212, 28, 100, ClearClick);
 
@@ -274,8 +287,14 @@ begin
   begin
     x := 2 + 160 * (Ord(field) mod 2);
     y := FIELDS_TOP + 25 * (Ord(field) div 2);
+    if field >= pfLevels then
+      y := UP_TOP + 27;
     if field = pfSpacing then
       FSpacingName := Text(FBody, '', x, y + 2, OVERLAY_DIM, FIELD_HINT[field])
+    else if field = pfLevels then
+      FLevelsName := Text(FBody, FIELD_NAME[field], x, y + 2, OVERLAY_DIM, FIELD_HINT[field])
+    else if field = pfUp then
+      FUpName := Text(FBody, '', x, y + 2, OVERLAY_DIM, FIELD_HINT[field])
     else
       Text(FBody, FIELD_NAME[field], x, y + 2, OVERLAY_DIM, FIELD_HINT[field]);
     FFields[field] := NewEdit(FBody, x + 92, y, 56, FieldExit);
@@ -283,6 +302,13 @@ begin
     FFields[field].Hint     := FIELD_HINT[field];
     FFields[field].ShowHint := True;
     FFields[field].OnChange := FieldChange;
+  end;
+
+  Text(FBody, 'Upwards', 2, UP_TOP + 3, OVERLAY_DIM);
+  for up := Low(up) to High(up) do
+  begin
+    FUp[Ord(up)] := Button(FBody, UP_TEXT[up], 80 + Ord(up) * 78, UP_TOP, 76, UpClick, UP_HINT[up]);
+    FUp[Ord(up)].Tag := Ord(up);
   end;
 
   Text(FBody, 'Line', 2, LINE_TOP + 3, OVERLAY_DIM);
@@ -498,6 +524,18 @@ begin
       FFields[pfHeight].Text := NumberText(height);
       FFields[pfSide].Text   := NumberText(side);
       FFields[pfTurn].Text   := NumberText(turn);
+      for i := 0 to High(FUp) do
+        MarkButton(FUp[i], i = Ord(up));
+      FUpName.Caption := UP_NAME[up];
+      FLevelsName.Visible := up = puStacked;
+      FUpName.Visible     := up <> puFlat;
+      FFields[pfLevels].Visible := up = puStacked;
+      FFields[pfUp].Visible     := up <> puFlat;
+      FFields[pfLevels].Text    := IntToStr(levels);
+      if up = puRising then
+        FFields[pfUp].Text := NumberText(rise)
+      else
+        FFields[pfUp].Text := NumberText(upgap);
       MarkButton(FLine[0], curve = False);
       MarkButton(FLine[1], curve);
       FChecks[pcFollow].Checked  := follow;
@@ -535,6 +573,12 @@ begin
       pfHeight: height := value;
       pfSide:   side   := value;
       pfTurn:   turn   := value;
+      pfLevels: levels := Round(EnsureRange(value, 1, 100));
+      pfUp:
+        if up = puRising then
+          rise := value
+        else
+          upgap := value;
     end;
   LimitOptions(PathMaker.Options);
   PathMaker.Touch;
@@ -575,6 +619,14 @@ procedure Twnd_path.LineClick(Sender: TObject);
 begin
   BackToView;
   PathMaker.Options.curve := TControl(Sender).Tag = 1;
+  ShowOptions;
+  Changed;
+end;
+
+procedure Twnd_path.UpClick(Sender: TObject);
+begin
+  BackToView;
+  PathMaker.Options.up := TPathUp(TControl(Sender).Tag);
   ShowOptions;
   Changed;
 end;

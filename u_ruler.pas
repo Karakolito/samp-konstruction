@@ -25,7 +25,13 @@
   Lo que atrae no depende de lo que se ve: puede quedar solo el iman. Las guias salen solo de los
   objetos que permiten Snapper.Mine y Snapper.Map; las medidas, de todos.
 
-  Los ejes de Align y Draw son los de Gizmo.Frame: los del mapa o los del pivote. }
+  Los ejes de Align y Draw son los de Gizmo.Frame: los del mapa o los del pivote.
+
+  Tambien vale para algo que aun no es un objeto, como la linea de un camino (u_path):
+    Ruler.SetPlan(caja);                             // en lugar de SetMine
+    Ruler.AlignAlong(desplazamiento, direcciones, False, alcance);
+    Ruler.Spans := ...;                              // otras medidas y guias que dibujar
+    Ruler.Draw(ancho, alto, [0, 1], False, eje); }
 unit u_ruler;
 
 interface
@@ -74,6 +80,14 @@ type
     from, till: TVec;
   end;
 
+  // Una medida de a hasta b o, sin measured, una guia.
+  TRulerSpan = record
+    a, b: TVec;
+    measured: boolean;
+  end;
+
+  TVecs = array of TVec;
+
   TGuideKind = (gkCenter, gkEdge, gkTouch, gkMiddle, gkSpacing);
 
   TGuide = record
@@ -93,6 +107,7 @@ type
     mine: TPlan;
     trunk: boolean;             // es un solo arbol: las medidas, cerca de su base
     ready: boolean;
+    loose: boolean;             // mine es de SetPlan, no de items
     print: double;              // resumen de como estaban los objetos al medirlos
     last: TVec;                 // y donde estaba el primero
     around: array of TNear;
@@ -123,11 +138,18 @@ type
     // De los de SetMine, los que se comparan con lo de alrededor al girar cada uno en su sitio.
     // nil: giran juntos y cuenta el primero.
     Leads: TRulerLeads;
+    Spans: array of TRulerSpan;              // solo con SetPlan
     procedure SwitchMagnet;                   // lo apaga, o lo vuelve a poner como estaba
     procedure SwitchPart(part: TRulerPart);
     procedure OnlyPart(part: TRulerPart);     // esa sola de RULER_SHOW o RULER_PULL; si ya lo esta, todas
     procedure SetMine(const objects: array of TMapItem);
+    procedure SetPlan(const plan: TPlan);
+    function Pulls: boolean;                  // si atrae a lo que se mueve
+    // hacia donde miran los objetos cercanos, de mas cerca a mas lejos
+    function Headings: TVecs;
     procedure Align(var shift: TVec; axes: TSnapAxes; reach: double);
+    // lo mismo por una o dos direcciones, perpendiculares; height: si por ellas cambia la altura
+    procedure AlignAlong(var shift: TVec; const ways: array of TVec; height: boolean; reach: double);
     // lo que falta para que un objeto con esos lados quede alineado; False si no hay nada cerca
     function AlignTurn(const axis: TVec; const mineaxes: TAxes; reach: double; out angle: double): boolean;
     // si hay que verla: se esta moviendo, o acaba de cambiar de sitio
@@ -318,6 +340,7 @@ begin
     gathered := 0;
   end;
   place := PlaceOf(items[0]);
+  loose := False;
   now_  := Fingerprint;
   if ready and (now_ = print) then
   begin
@@ -357,6 +380,40 @@ begin
   trunk := (Length(items) = 1) and AxisSpot.IsTrunk(InstOf(items[0]).id);
 end;
 
+procedure TRuler.SetPlan(const plan: TPlan);
+begin
+  if (loose = False) or (ready = False) then
+    gathered := 0;
+  items := nil;
+  trunk := False;
+  loose := True;
+  ready := True;
+  mine  := plan;
+end;
+
+function TRuler.Pulls: boolean;
+begin
+  Result := (Mode <> rmOff) and Magnet and (rpPullMove in Parts);
+end;
+
+function TRuler.Headings: TVecs;
+const
+  MOST = 6;
+var
+  i: integer;
+begin
+  Result := nil;
+  if ready = False then
+    exit;
+  Gather;
+  for i := 0 to High(around) do
+    if around[i].guide and (around[i].trunk = False) and (around[i].away <= NEAR_BY) and (Length(Result) < MOST) then
+    begin
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := around[i].plan.dir[0];
+    end;
+end;
+
 { Lo que hay cerca. Recorre todo el mapa, asi que no se hace en cada imagen. }
 procedure TRuler.Gather;
 var
@@ -377,7 +434,7 @@ begin
     for i := 0 to High(city.IPL[L].InstObjects) do
     begin
       inst := city.IPL[L].InstObjects[i];
-      if inst.deleted or inst.unseen or inst.lodobject or (inst.LoadedModelIndex < 0) then
+      if inst.deleted or inst.unseen or inst.replaced or inst.lodobject or (inst.LoadedModelIndex < 0) then
         continue;
       radius := 300;
       if (inst.id >= 0) and (inst.id <= High(city.idemapping)) and (city.idemapping[inst.id] <> nil) then
@@ -686,7 +743,8 @@ begin
     if around[i].guide = False then
       continue;
     rel      := Plus(me.c, around[i].plan.c, -1);
-    parallel := Max(abs(Dot(around[i].plan.dir[0], me.dir[0])), abs(Dot(around[i].plan.dir[1], me.dir[0]))) > PARALLEL_;
+    // un punto no tiene lados: le valen todos los bordes
+    parallel := (me.ext[0] + me.ext[1] < 1e-6) or (Max(abs(Dot(around[i].plan.dir[0], me.dir[0])), abs(Dot(around[i].plan.dir[1], me.dir[0]))) > PARALLEL_);
     for a := 0 to 1 + Ord(height) do
     begin
       if (a = 2) and (around[i].away > NEAR_BY) then
@@ -780,6 +838,21 @@ end;
   los ejes que no se estan moviendo. }
 procedure TRuler.Align(var shift: TVec; axes: TSnapAxes; reach: double);
 var
+  ways: TVecs;
+  k: integer;
+begin
+  ways := nil;
+  for k := 0 to 2 do
+    if (k in axes) and (Length(ways) < 2) then
+    begin
+      SetLength(ways, Length(ways) + 1);
+      ways[High(ways)] := Gizmo.Frame[k];
+    end;
+  AlignAlong(shift, ways, Climbs(axes), reach);
+end;
+
+procedure TRuler.AlignAlong(var shift: TVec; const ways: array of TVec; height: boolean; reach: double);
+var
   me: TPlan;
   free: array[0..1] of TVec;
   count, i, k, best: integer;
@@ -792,15 +865,11 @@ begin
   me   := mine;
   me.c := Plus(me.c, shift, 1);
   Gather;
-  count := 0;
-  for k := 0 to 2 do
-    if (k in axes) and (count < 2) then
-    begin
-      free[count] := Gizmo.Frame[k];
-      Inc(count);
-    end;
-  MeasureGaps(me, Climbs(axes));
-  FindGuides(me, Climbs(axes), reach * 1.5);
+  count := Min(2, Length(ways));
+  for k := 0 to count - 1 do
+    free[k] := ways[k];
+  MeasureGaps(me, height);
+  FindGuides(me, height, reach * 1.5);
   added := Vec(0, 0, 0);
   // primero la mas cercana; despues, en un plano, otra que no la estropee
   while count > 0 do
@@ -1058,7 +1127,7 @@ var
   best: integer;
   w, base, p: TVec;
   at, lo, hi, his: double;
-  equal: boolean;
+  equal, up: boolean;
   longest: double;
 
   // Una recta por la base de lo que se mueve, de lado a lado de los dos objetos y algo mas.
@@ -1241,11 +1310,12 @@ begin
   if (ready = False) or (Parts * RULER_SHOW = []) or (turning and ((rpAngle in Parts) = False)) then
     exit;
   Gather;
-  MeasureGaps(mine, Climbs(axes));
+  up := (loose = False) and Climbs(axes);
+  MeasureGaps(mine, up);
   vw := vieww;
   vh := viewh;
   labels := 0;
-  if (axes <> []) or turning then
+  if (loose = False) and ((axes <> []) or turning) then
   begin
     Gizmo.CaptionAt(i, k);   // ahi va el valor de los ejes
     StartRules(i - 110, k, 220, 24);
@@ -1271,7 +1341,13 @@ begin
     DrawTurn
   else
   begin
-    FindGuides(mine, Climbs(axes), IfThen(axes = [], EXACT, 0.6));
+    if loose then
+      for i := 0 to High(Spans) do
+        if Spans[i].measured then
+          Measure(Spans[i].a, Spans[i].b, WHITE)
+        else
+          Line(Spans[i].a, Spans[i].b, YELLOW, 1.5, True);
+    FindGuides(mine, up, IfThen(axes = [], EXACT, 0.6));
     shown  := nil;
     met    := 0;
     hinted := 0;
@@ -1287,9 +1363,9 @@ begin
       used[best] := True;
       with guides[best] do
       begin
-        n := 0;
+        n := Ord(loose and (axes <> []));
         for k := 0 to 2 do
-          if (k in axes) and (abs(Dot(dir, Gizmo.Frame[k])) > 0.35) then
+          if (loose = False) and (k in axes) and (abs(Dot(dir, Gizmo.Frame[k])) > 0.35) then
             n := 1;
         if (abs(delta) > EXACT) and ((n = 0) or (hinted >= MAX_HINT)) then
           continue;

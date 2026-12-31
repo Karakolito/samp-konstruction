@@ -4798,7 +4798,7 @@ begin
   if (Sender <> nil) and (button = mbLeft) and PathMaker.TakesClicks then
   begin
     if gcp = False then
-      PathMaker.Press(X, Y);
+      PathMaker.Press(X, Y, ssShift in Shift);
     exit;
   end;
 
@@ -7333,7 +7333,7 @@ begin
   if button = mbLeft then
   begin
     Painter.Release;
-    PathMaker.Release;
+    PathMaker.Release(True);
     AxisPicker.Release;
   end;
   if button <> mbRight then
@@ -10324,13 +10324,18 @@ begin
     Add(KeyHint('Click', 'Add a point', False));
     if PathMaker.Points <> nil then
     begin
-      Add(KeyHint('Drag', 'Move a point', PathMaker.Dragging >= 0));
+      Add(KeyHint('Drag', 'Move a point', (PathMaker.Dragging >= 0) and (PathMaker.Guided = False)));
+      Add(KeyHint('Shift+Click', 'Straight line', False));
+      Add(KeyHint('Shift+Drag', 'Move the line with the ruler', PathMaker.Guided));
+      if PathMaker.Guided and Ruler.Pulls then
+        Add(KeyHint('Ctrl', 'Without aligning it', keys[VK_CONTROL] > 13));
       AddHot(hkUndo, 'Take out the last point');
     end
     else if undostack.Items.Count > 0 then
       AddHot(hkUndo, 'Undo');
     if redosteps.Count > 0 then
       AddHot(hkRedo, 'Redo');
+    AddHot(hkRuler, 'Ruler: ' + RULER_TEXTS[Ruler.Mode], Ruler.Mode <> rmOff);
     if (Length(PathMaker.Points) >= 2) and (PathMaker.Pieces <> nil) then
       if PathMaker.Editing <> nil then
         Add(KeyHint('Enter', 'Apply the changes', False))

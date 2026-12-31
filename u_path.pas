@@ -14,6 +14,13 @@
     PathMaker.Draw      con la escena ya dibujada: el camino y las piezas como quedarian
     PathMaker.Press     al pulsar el raton en la vista; Release, al soltarlo
 
+  Con Shift (straight, en Press) el tramo que llega al punto es recto aunque la linea sea curva
+  (Straights), y lo que se arrastra se ajusta como con los ejes: ver Guide y GuidePart. Lo que
+  atrae y lo que se ve es de la regla (u_ruler), con sus opciones.
+
+  Hacia arriba (Options.up): puStacked repite cada pieza encima de si misma, levels veces, y
+  puRising pone cada una mas alta que la anterior.
+
   De los puntos sale una linea, recta o curva; de ella, un carril o dos (SetRails), con la altura
   del suelo cada medio metro (ScanSome), y en cada carril se ponen las piezas (LayRail).
 
@@ -30,7 +37,7 @@ unit u_path;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, OpenGL12, VectorTypes, CameraClass, u_Objects, u_objfinder, u_gizmo, u_brush;
+  Classes, SysUtils, Types, Math, OpenGL12, VectorTypes, CameraClass, u_Objects, u_objfinder, u_gizmo, u_brush, u_ruler;
 
 const
   MAX_PIECES = 1000;
@@ -39,6 +46,9 @@ const
 type
   // Una detras de otra, cada tantos metros, o tantas en todo el camino.
   TPathSpacing = (psJoined, psEvery, psAmount);
+
+  // Las piezas, todas en la linea; en varios pisos; o cada una mas arriba que la anterior.
+  TPathUp = (puFlat, puStacked, puRising);
 
   TPathOptions = record
     spacing: TPathSpacing;
@@ -53,6 +63,10 @@ type
     fit: boolean;           // el lado largo sigue el camino, y la ultima acaba en el ultimo punto
     curve: boolean;
     grouped: boolean;       // lo creado, en un grupo
+    up: TPathUp;
+    levels: integer;        // los pisos, con puStacked
+    upgap: double;          // y el hueco entre dos
+    rise: double;           // lo que sube cada una, con puRising
   end;
 
   TPathPiece = record
@@ -72,6 +86,7 @@ type
   TMadePath = class
     name: string;                    // si sus objetos no tienen un grupo para ellos: ver PathName
     points: array of TSpot;
+    straights: TBooleanDynArray;     // ver TPathMaker.Straights
     options: TPathOptions;
     kinds: string;                   // de TObjectKit.KindsText
     items: array of integer;         // sus objetos, en el ultimo city.IPL
@@ -84,6 +99,20 @@ type
     FRails: array of TRail;
     FBelow: boolean;                 // los carriles buscan el suelo
     FDrag: integer;                  // el punto que se lleva el raton, o -1
+    FPart: integer;                  // o el tramo, por el punto en que empieza
+    FGrab: TSpot;                    // por donde se agarro, y como estaban sus dos puntos
+    FEnds: array[0..1] of TSpot;
+    FGuided, FLoose: boolean;        // con Shift; y con Ctrl, sin que nada lo atraiga
+    FFresh, FMoved: boolean;         // el punto se acaba de poner; se ha arrastrado
+    FClosed: boolean;                // el ultimo punto es el primero: se mueven juntos
+    FPressed: TPoint;
+    FHover: boolean;                 // con Shift y sin pulsar: se ensena donde iria
+    FNext: TSpot;                    // el punto que se marcaria,
+    FOver, FOverPart: integer;       // o el punto o el tramo que se agarraria
+    FCam: TCamera;
+    FSpans: array of TRulerSpan;
+    FPlan: TPlan;                    // lo que se ajusta, para la regla
+    FShowRuler: boolean;
     FAiming: integer;                // ver Aiming
     FMouse: TPoint;
     FTime, FRetry: QWord;
@@ -97,6 +126,17 @@ type
     function ScanSome: boolean;
     procedure LoadModels;
     procedure LayRail(index: integer);
+    procedure Stack;
+    function Bent(part: integer): boolean;
+    function PartAt(x, y: integer): integer;
+    function Reach(const spot: TSpot; pixels, most: double): double;
+    procedure AddSpan(const a, b: TSpot; measured: boolean);
+    function Guide(const spot: TSpot; index: integer): TSpot;
+    procedure GuidePart(const spot: TSpot);
+    procedure Hover;
+    function GetDragging: integer;
+    function IsClosed: boolean;
+    procedure KeepClosed(index: integer);
     procedure Lay;
     procedure Finish;
     function PointAt(x, y: integer): integer;
@@ -105,6 +145,7 @@ type
   public
     Options: TPathOptions;
     Points: array of TSpot;
+    Straights: TBooleanDynArray;     // de cada punto: el tramo que llega a el es recto siempre
     Pieces: array of TPathPiece;     // donde irian ahora
     Long_: double;                   // del camino, en metros
     TooMany: boolean;                // no caben mas: MAX_PIECES
@@ -114,8 +155,10 @@ type
     procedure Update;
     procedure Draw;
     function TakesClicks: boolean;       // los clics en la vista son suyos, y no eligen objetos
-    procedure Press(x, y: integer);
-    procedure Release;
+    procedure Press(x, y: integer; straight: boolean = False);
+    // lleva ahi lo que se arrastra; loose: sin que lo atraiga la regla
+    procedure DragTo(x, y: integer; straight, loose: boolean);
+    procedure Release(click: boolean = False);    // click: se ha soltado el boton en la vista
     procedure UndoPoint;
     procedure ClearPoints;           // y deja de cambiar el camino que se cambiara
     procedure Make;                  // crea las piezas, o cambia las del camino
@@ -129,7 +172,8 @@ type
     property Open: boolean read FOpen write SetOpen;          // el panel esta abierto
     property Marking: boolean read FMarking write SetMarking;
     property Aiming: integer read FAiming write SetAiming;
-    property Dragging: integer read FDrag;
+    property Dragging: integer read GetDragging;              // un punto o un tramo; -1, nada
+    property Guided: boolean read FGuided;                    // lo que se arrastra sigue la regla
     property Editing: TMadePath read FEditing;                // el que se esta cambiando, o nil
   end;
 
@@ -152,7 +196,7 @@ procedure EndPathImport;
 implementation
 
 uses
-  u_edit, u_gllabel, u_groups, u_rawpos;
+  LCLType, StdCtrls, u_edit, u_gllabel, u_groups, u_rawpos, u_workaxes;
 
 const
   LINE_START = '// map path: ';
@@ -167,6 +211,13 @@ const
   NO_FLOOR   = -1E8;
   CLOSEST    = 0.05;    // dos puntos mas juntos que esto son el mismo
   GRAB       = 10;      // pixeles
+  GRAB_PART  = 8;       // lo mismo, un tramo
+  STILL      = 3;       // con Shift, mover menos que esto es un clic
+  PULL       = 12;      // a que distancia atrae la regla: en pantalla...
+  PULL_MAX   = 1;       // ...y como mucho, en metros
+  PULL_ANGLE = 6;       // en grados, la direccion de la linea; mas cerca en pantalla que PULL,
+  PULL_WIDE  = 15;      // hasta estos
+  LEVEL_GAP  = 0.15;    // dos puntos con menos diferencia de altura quedan a la misma
   OVERLAP    = 0.15;    // parte de una pieza que puede faltar al final antes de poner otra
 
 { ---- Cuentas ---- }
@@ -191,6 +242,30 @@ begin
     Result[k] := a[k] + (b[k] - a[k]) * t;
 end;
 
+function Flat(const a, b: TSpot): TVec;     // de a hacia b, en horizontal; 0 si no hay distancia
+var
+  len: double;
+begin
+  FillChar(Result, SizeOf(Result), 0);
+  len := Away(a, b, True);
+  if len < 1E-6 then
+    exit;
+  Result[0] := (b[0] - a[0]) / len;
+  Result[1] := (b[1] - a[1]) / len;
+end;
+
+function Dot2(const a, b: TVec): double;
+begin
+  Result := a[0] * b[0] + a[1] * b[1];
+end;
+
+function Heading2(degrees: double): TVec;
+begin
+  Result[0] := Cos(DegToRad(degrees));
+  Result[1] := Sin(DegToRad(degrees));
+  Result[2] := 0;
+end;
+
 // Punto t (de 0 a 1) de la curva que va de b a c y viene de a, camino de d: Catmull-Rom
 // centripeta, que no hace lazos aunque los puntos esten mal repartidos.
 function CurveAt(const a, b, c, d: TSpot; t: double): TSpot;
@@ -207,11 +282,37 @@ begin
     (t - t1) / (t2 - t1));
 end;
 
+// La misma curva, pero saliendo en la direccion del tramo recto que viene de a, si straighta, y
+// llegando en la del que sigue hacia d, si straightd: asi no hace esquina con ellos.
+function JoinAt(const a, b, c, d: TSpot; straighta, straightd: boolean; t: double): TSpot;
+var
+  t1, t2, t3, len, m1, m2: double;
+  k: integer;
+begin
+  t1  := Sqrt(Max(Away(a, b), 1E-6));
+  t2  := Sqrt(Max(Away(b, c), 1E-6));
+  t3  := Sqrt(Max(Away(c, d), 1E-6));
+  len := Away(b, c);
+  for k := 0 to 2 do
+  begin
+    if straighta then
+      m1 := (b[k] - a[k]) / Sqr(t1) * len
+    else
+      m1 := t2 * ((b[k] - a[k]) / t1 - (c[k] - a[k]) / (t1 + t2) + (c[k] - b[k]) / t2);
+    if straightd then
+      m2 := (d[k] - c[k]) / Sqr(t3) * len
+    else
+      m2 := t2 * ((c[k] - b[k]) / t2 - (d[k] - b[k]) / (t2 + t3) + (d[k] - c[k]) / t3);
+    Result[k] := b[k] * (1 + 2 * t) * Sqr(1 - t) + m1 * t * Sqr(1 - t) + c[k] * Sqr(t) * (3 - 2 * t) - m2 * Sqr(t) * (1 - t);
+  end;
+end;
+
 { ---- TPathMaker ---- }
 
 constructor TPathMaker.Create;
 begin
   FDrag   := -1;
+  FPart   := -1;
   FAiming := -1;
   Radius := 2;      // lo que se mira alrededor de cada punto del suelo
   AllowSame := True;
@@ -226,6 +327,8 @@ begin
     fit     := True;
     curve   := True;
     grouped := True;
+    levels  := 2;
+    rise    := 0.5;
   end;
 end;
 
@@ -255,7 +358,7 @@ begin
   if value = FOpen then
     exit;
   FOpen := value;
-  FDrag := -1;
+  Release;
   FAiming := -1;
   HideOld(value);
   SetMarking(value);
@@ -265,7 +368,7 @@ end;
 procedure TPathMaker.SetMarking(value: boolean);
 begin
   FMarking := value and FOpen;
-  FDrag    := -1;
+  Release;
 end;
 
 function TPathMaker.TakesClicks: boolean;
@@ -278,15 +381,22 @@ begin
   FAiming := -1;
   if FOpen and (value <= High(Kinds)) then
     FAiming := value;
-  FDrag := -1;
+  Release;
 end;
 
 { ---- La linea y los carriles ---- }
+
+// Si ese tramo es una curva.
+function TPathMaker.Bent(part: integer): boolean;
+begin
+  Result := Options.curve and (Length(Points) > 2) and ((part + 1 > High(Straights)) or (Straights[part + 1] = False));
+end;
 
 function TPathMaker.BuildLine: TRail;
 var
   i, k, n: integer;
   a, d: TSpot;
+  before, after: boolean;     // los de los lados son rectos
 begin
   Result := nil;
   SetLength(Result, Max(0, High(Points)));
@@ -302,11 +412,15 @@ begin
       d := Between(Points[i], Points[i + 1], 2);
     n := EnsureRange(Ceil(Away(Points[i], Points[i + 1]) / SAMPLE), 2, MAX_SAMPLES);
     SetLength(Result[i].spots, n + 1);
+    before := (i > 0) and (Bent(i - 1) = False);
+    after  := (i + 2 <= High(Points)) and (Bent(i + 1) = False);
     for k := 0 to n do
-      if Options.curve and (Length(Points) > 2) then
-        Result[i].spots[k] := CurveAt(a, Points[i], Points[i + 1], d, k / n)
+      if Bent(i) = False then
+        Result[i].spots[k] := Between(Points[i], Points[i + 1], k / n)
+      else if before or after then
+        Result[i].spots[k] := JoinAt(a, Points[i], Points[i + 1], d, before, after, k / n)
       else
-        Result[i].spots[k] := Between(Points[i], Points[i + 1], k / n);
+        Result[i].spots[k] := CurveAt(a, Points[i], Points[i + 1], d, k / n);
   end;
 end;
 
@@ -392,7 +506,7 @@ begin
         new_[r][i].spots[k][1] := line[i].spots[k][1] - way[0] * move / corner;
       end;
       // recto entre dos esquinas, para que las dos rectas acaben donde se cruzan
-      if (Options.curve = False) or (Length(Points) = 2) then
+      if Bent(i) = False then
         for k := 1 to High(line[i].spots) - 1 do
           new_[r][i].spots[k] := Between(new_[r][i].spots[0], new_[r][i].spots[High(line[i].spots)], k / High(line[i].spots));
       Reuse;
@@ -606,7 +720,8 @@ var
       Dec(i);
     while (i < High(track) - 1) and (sums[i + 1] <= s) do
       Inc(i);
-    while (i < High(track) - 1) and (Away(track[i + 1], from, level) < distance) do
+    // el margen, por si acaba justo en una esquina: pasada, el sitio estaria en la otra recta
+    while (i < High(track) - 1) and (Away(track[i + 1], from, level) < distance - 1E-4) do
       Inc(i);
     hint := i;
     a := track[i];
@@ -747,6 +862,8 @@ var
     for k := 0 to 2 do
       piece.place[k] := place[k] - sides[0][k] * along - sides[1][k] * across + sides[2][k] * Kinds[kind].base;
     piece.place[2] := piece.place[2] + Options.height;
+    if Options.up = puRising then
+      piece.place[2] := piece.place[2] + placed * Options.rise;
     Inc(placed);
     SetLength(Pieces, Length(Pieces) + 1);
     Pieces[High(Pieces)] := piece;
@@ -830,6 +947,12 @@ var
     hint := 0;
     if Options.fit and (Length(chosen) = 1) then
       s := (from + to_ - lens[0]) / 2;
+    if Options.fit and (Length(chosen) = 1) and (s < from) then
+    begin      // no cabe entera: en medio, sin torcerse hacia los tramos de los lados
+      Put(chosen[0], At(from), At(to_), Between(At(from), At(to_), 0.5), True);
+      Inc(used);
+      exit;
+    end;
     for i := 0 to High(chosen) do
     begin
       e := Reach(s, lens[i], hint);
@@ -877,6 +1000,7 @@ var
 
 var
   i, k: integer;
+  from: double;
 begin
   for i := 0 to High(Kinds) do
     if FModels[i].Model <> nil then
@@ -895,14 +1019,48 @@ begin
   placed := 0;
   if Options.spacing <> psJoined then
     Spread
-  else if Options.fit and (Options.curve = False) then
-    for i := 0 to High(stops) do      // cada recta por su lado: asi llegan a las esquinas
-      if i = 0 then
-        Joined(0, stops[0])
-      else
-        Joined(stops[i - 1], stops[i])
+  else if Options.fit then
+  begin
+    from := 0;      // cada recta por su lado: asi llegan a las esquinas
+    for i := 0 to High(stops) do
+      if (i = High(stops)) or ((Bent(i) = False) and (Bent(i + 1) = False)) then
+      begin
+        Joined(from, stops[i]);
+        from := stops[i];
+      end;
+  end
   else
     Joined(0, total);
+end;
+
+{ Los pisos de encima, cada uno una copia del primero. Una pieza inclinada sube en vertical lo
+  que haga falta para que sus caras se toquen: asi los extremos siguen uno encima de otro. }
+procedure TPathMaker.Stack;
+const
+  LEAST = 0.05;      // lo que sube un piso, aunque el hueco sea negativo
+var
+  i, level, count: integer;
+  steps: array of double;
+  piece: TPathPiece;
+begin
+  count := Length(Pieces);
+  SetLength(steps, count);
+  for i := 0 to count - 1 do
+    with Pieces[i] do
+      steps[i] := Max(LEAST, FModels[kind].Size(2) / EnsureRange(Abs(AxesOf(angles[0], angles[1], angles[2])[2][2]), 0.2, 1) + Options.upgap);
+  for level := 1 to Options.levels - 1 do
+    for i := 0 to count - 1 do
+    begin
+      if Length(Pieces) >= MAX_PIECES then
+      begin
+        TooMany := True;
+        exit;
+      end;
+      piece := Pieces[i];
+      piece.place[2] := piece.place[2] + level * steps[i];
+      SetLength(Pieces, Length(Pieces) + 1);
+      Pieces[High(Pieces)] := piece;
+    end;
 end;
 
 procedure TPathMaker.Lay;
@@ -915,6 +1073,8 @@ begin
   for r := 0 to High(FRails) do
     if FRails[r] <> nil then
       LayRail(r);
+  if Options.up = puStacked then
+    Stack;
 end;
 
 // Todo al dia, tarde lo que tarde.
@@ -930,21 +1090,19 @@ procedure TPathMaker.Update;
 var
   start, now_: QWord;
   x, y, r, i: integer;
-  more: boolean;
+  more, loose: boolean;
 begin
   if (FOpen = False) or (Length(city.IPL) = 0) then
     exit;
-  now_ := GetTickCount64;
-  if (FDrag >= 0) and (gcp = False) and MouseSpot(x, y) and ((x <> FMouse.X) or (y <> FMouse.Y)) and (now_ <> FTime) then
+  now_  := GetTickCount64;
+  loose := keys[VK_CONTROL] > 13;
+  if (Dragging >= 0) and (gcp = False) and MouseSpot(x, y) and
+    ((x <> FMouse.X) or (y <> FMouse.Y) or (FGuided and FMoved and (loose <> FLoose))) and (now_ <> FTime) then
   begin
-    FMouse := Point(x, y);
-    FTime  := now_;
-    if Ready_ and FindHit(x, y) then
-    begin
-      Points[FDrag] := FHit;
-      FDirty := True;
-    end;
+    FTime := now_;
+    DragTo(x, y, FGuided or (keys[VK_SHIFT] > 13), loose);
   end;
+  Hover;
 
   // lo que no tenia suelo, otra vez
   if (now_ > FRetry) and (FDirty = False) then
@@ -1014,7 +1172,427 @@ begin
   end;
 end;
 
-procedure TPathMaker.Press(x, y: integer);
+// El tramo recto que se ve en ese sitio, por el punto en que empieza, o -1.
+function TPathMaker.PartAt(x, y: integer): integer;
+var
+  proj, modl: TMatrix4d;
+  viewport: TVector4i;
+  line: TRail;
+  sx, sy, sz, bx, by, best, d, t: double;
+  i, k: integer;
+  before: boolean;     // el punto anterior se ve
+begin
+  Result := -1;
+  best   := GRAB_PART;
+  FillChar(viewport, SizeOf(viewport), 0);
+  viewport[2] := GtaEditor.GlPanel.Width;
+  viewport[3] := GtaEditor.GlPanel.Height;
+  glGetDoublev(GL_PROJECTION_MATRIX, @proj);
+  glMatrixMode(GL_MODELVIEW);
+  glPushMatrix;
+  glLoadIdentity;
+  gluLookAt(Camera.Position[0], Camera.Position[1], Camera.Position[2], Camera.View[0], Camera.View[1], Camera.View[2],
+    Camera.UpVector[0], Camera.UpVector[1], Camera.UpVector[2]);
+  glGetDoublev(GL_MODELVIEW_MATRIX, @modl);
+  glPopMatrix;
+  line := BuildLine;
+  bx   := 0;
+  by   := 0;
+  for i := 0 to High(line) do
+  begin
+    before := False;
+    if Bent(i) then
+      continue;
+    for k := 0 to High(line[i].spots) do
+    begin
+      gluProject(line[i].spots[k][0], line[i].spots[k][1], line[i].spots[k][2], modl, proj, viewport, @sx, @sy, @sz);
+      if (sz <= 0) or (sz >= 1) then
+      begin
+        before := False;      // detras de la camara
+        continue;
+      end;
+      sy := viewport[3] - sy;
+      if before then
+      begin
+        t := EnsureRange(((x - bx) * (sx - bx) + (y - by) * (sy - by)) / Max(1E-9, Sqr(sx - bx) + Sqr(sy - by)), 0, 1);
+        d := Hypot(bx + (sx - bx) * t - x, by + (sy - by) * t - y);
+        if d <= best then
+        begin
+          best   := d;
+          Result := i;
+        end;
+      end;
+      bx := sx;
+      by := sy;
+      before := True;
+    end;
+  end;
+end;
+
+{ ---- Con Shift: la linea recta y la regla ---- }
+
+// Esos pixeles, en metros a la distancia de ese punto.
+function TPathMaker.Reach(const spot: TSpot; pixels, most: double): double;
+var
+  proj: TMatrix4d;
+begin
+  glGetDoublev(GL_PROJECTION_MATRIX, @proj);
+  Result := Sqrt(Sqr(spot[0] - Camera.Position[0]) + Sqr(spot[1] - Camera.Position[1]) + Sqr(spot[2] - Camera.Position[2]));
+  Result := Min(most, pixels * 2 * Result / Max(1E-6, Abs(proj[1][1]) * GtaEditor.GlPanel.Height));
+end;
+
+procedure TPathMaker.AddSpan(const a, b: TSpot; measured: boolean);
+const
+  LIFT = 0.05;      // como la linea
+var
+  n: integer;
+begin
+  n := Length(FSpans);
+  SetLength(FSpans, n + 1);
+  FSpans[n].a := TVec(a);
+  FSpans[n].b := TVec(b);
+  FSpans[n].a[2] := a[2] + LIFT;
+  FSpans[n].b[2] := b[2] + LIFT;
+  FSpans[n].measured := measured;
+end;
+
+// Lo que mira la regla: un tramo de esa longitud o, con 0, un punto. Mide a un metro del suelo.
+function PlanAt(const spot: TSpot; const dir: TVec; length_: double): TPlan;
+const
+  HALF = 0.5;
+begin
+  FillChar(Result, SizeOf(Result), 0);
+  Result.c := TVec(spot);
+  Result.c[2]      := spot[2] + HALF;
+  Result.dir[0]    := dir;
+  Result.dir[1][0] := -dir[1];
+  Result.dir[1][1] := dir[0];
+  Result.dir[2][2] := 1;
+  Result.ext[0]    := length_ / 2;
+  Result.ext[2]    := HALF;
+end;
+
+// El eje X con el que se trabaja, en el suelo.
+function FrameHeading: double;
+var
+  axes: TAxes;
+begin
+  Result := 0;
+  if FrameActive = False then
+    exit;
+  axes := FrameAxes;
+  if Hypot(axes[0][0], axes[0][1]) > 0.1 then
+    Result := RadToDeg(ArcTan2(axes[0][1], axes[0][0]));
+end;
+
+{ Donde queda el punto index de la linea si se lleva a spot. Lo atraen, por este orden:
+    - otro punto del camino, para cerrarlo
+    - la direccion desde el punto anterior: la de los ejes, a 45 grados, la del tramo anterior o
+      su perpendicular, y las de los objetos cercanos
+    - y a lo largo de ella, o por donde sea si no ha cogido ninguna, la altura de los demas
+      puntos y las guias de la regla }
+function TPathMaker.Guide(const spot: TSpot; index: integer): TSpot;
+var
+  from, k, mark: integer;
+  pull, best, len, off, t, along: double;
+  dir, way, shift: TVec;
+  near_: TVecs;
+  locked, closed: boolean;
+  a, b: TSpot;
+
+  // Si esa direccion es con la que menos hay que girar la linea, es esa. less: grados en que
+  // tiene que ganarle a la que ya hubiera.
+  procedure Try_(const to_: TVec; less: double);
+  var
+    c, s: double;
+  begin
+    c   := Dot2(dir, to_);
+    s   := dir[0] * to_[1] - dir[1] * to_[0];
+    off := Abs(RadToDeg(ArcTan2(Abs(s), Abs(c))));
+    if (off > PULL_WIDE) or ((off > PULL_ANGLE) and (len * Abs(s) > pull)) or (off > best - less) then
+      exit;
+    best := off;
+    way  := to_;
+    if c < 0 then
+    begin
+      way[0] := -to_[0];
+      way[1] := -to_[1];
+    end;
+    locked := True;
+  end;
+
+  procedure Both(degrees: double; less: double = 0.01);
+  begin
+    Try_(Heading2(degrees), less);
+    Try_(Heading2(degrees + 90), less);
+  end;
+
+  // Si es el mismo que se mueve, por la otra punta del camino.
+  function Twin(k: integer): boolean;
+  begin
+    Result := FClosed and (Dragging >= 0) and (Abs(k - index) = High(Points));
+  end;
+
+  function HeadingOf(const v: TVec): double;
+  begin
+    Result := RadToDeg(ArcTan2(v[1], v[0]));
+  end;
+
+begin
+  Result := spot;
+  FSpans := nil;
+  from   := index - 1;
+  if from < 0 then
+    from := 1;
+  if from > High(Points) then
+    from := -1;
+  dir := Heading2(FrameHeading);
+  way := dir;
+  len := 0;
+  if from >= 0 then
+  begin
+    if Abs(Result[2] - Points[from][2]) < LEVEL_GAP then
+      Result[2] := Points[from][2];
+    len := Away(Points[from], Result, True);
+    if len > CLOSEST then
+      dir := Flat(Points[from], Result);
+  end;
+  Ruler.SetPlan(PlanAt(Result, way, 0));
+  pull   := Reach(spot, PULL, PULL_MAX);
+  locked := False;
+  closed := False;
+  mark   := -1;
+  if Ruler.Pulls and (FLoose = False) then
+  begin
+    for k := 0 to High(Points) do
+      if (Abs(k - index) > 1) and (Twin(k) = False) and (closed = False) and (Away(Points[k], spot) <= pull) then
+      begin
+        Result := Points[k];
+        closed := True;
+      end;
+    if (closed = False) and (len > 2 * CLOSEST) then
+    begin
+      best := 1E9;
+      Both(FrameHeading);
+      Both(FrameHeading + 45);
+      k := from + Sign(from - index);       // el otro punto de ese tramo
+      if (k >= 0) and (k <= High(Points)) and (Away(Points[k], Points[from], True) > CLOSEST) then
+        Both(HeadingOf(Flat(Points[k], Points[from])));
+      near_ := Ruler.Headings;
+      for k := 0 to High(near_) do
+        Both(HeadingOf(near_[k]), 1);     // una casa casi recta no le gana a los ejes
+      if locked then
+      begin
+        along := len * Dot2(dir, way);
+        Result[0] := Points[from][0] + way[0] * along;
+        Result[1] := Points[from][1] + way[1] * along;
+        // a la altura de otro punto: asi se cierra un rectangulo
+        best := pull;
+        for k := 0 to High(Points) do
+          if (k <> index) and (k <> from) and (Twin(k) = False) then
+          begin
+            t := Dot2(Flat(Result, Points[k]), way) * Away(Result, Points[k], True);
+            if Abs(t) < Abs(best) then
+            begin
+              best := t;
+              mark := k;
+            end;
+          end;
+        if (mark >= 0) and (along + best > CLOSEST) then
+        begin
+          Result[0] := Result[0] + way[0] * best;
+          Result[1] := Result[1] + way[1] * best;
+        end
+        else
+          mark := -1;
+      end;
+    end;
+    if (closed = False) and (mark < 0) then
+    begin
+      FillChar(shift, SizeOf(shift), 0);
+      Ruler.SetPlan(PlanAt(Result, way, 0));
+      if locked then
+        Ruler.AlignAlong(shift, [way], False, pull)
+      else
+        Ruler.AlignAlong(shift, [way, Heading2(HeadingOf(way) + 90)], False, pull);
+      if (locked = False) or (len + Dot2(shift, way) > CLOSEST) then
+        for k := 0 to 1 do
+          Result[k] := Result[k] + shift[k];
+    end;
+  end;
+  FPlan := PlanAt(Result, way, 0);
+
+  if from >= 0 then
+    AddSpan(Points[from], Result, True);
+  if (index > 0) and (index < High(Points)) then
+    AddSpan(Result, Points[index + 1], True);
+  if locked then       // la direccion que sigue, algo mas alla de los dos lados
+  begin
+    a := Points[from];
+    b := Result;
+    for k := 0 to 1 do
+    begin
+      a[k] := a[k] - way[k] * 3;
+      b[k] := b[k] + way[k] * 3;
+    end;
+    AddSpan(a, b, False);
+  end;
+  if mark >= 0 then
+    AddSpan(Points[mark], Result, False);
+end;
+
+{ Lleva el tramo FPart entero, sin girarlo. Cerca de su sitio se mueve solo hacia un lado o solo
+  a lo largo, y se alinea con lo que tenga cerca. }
+procedure TPathMaker.GuidePart(const spot: TSpot);
+var
+  ways: array[0..1] of TVec;
+  move: array[0..1] of double;
+  free: TVecs;
+  shift: TVec;
+  middle: TSpot;
+  pull, up: double;
+  i, k: integer;
+begin
+  FSpans  := nil;
+  ways[0] := Flat(FEnds[0], FEnds[1]);
+  if Hypot(ways[0][0], ways[0][1]) < 0.5 then
+    ways[0] := Heading2(FrameHeading);      // en vertical
+  ways[1][0] := -ways[0][1];
+  ways[1][1] := ways[0][0];
+  ways[1][2] := 0;
+  up := spot[2] - FGrab[2];
+  if Abs(up) < LEVEL_GAP then
+    up := 0;
+  pull := Reach(spot, PULL, PULL_MAX);
+  free := nil;
+  for i := 0 to 1 do
+  begin
+    move[i] := (spot[0] - FGrab[0]) * ways[i][0] + (spot[1] - FGrab[1]) * ways[i][1];
+    if Ruler.Pulls and (FLoose = False) and (Abs(move[i]) <= pull) then
+      move[i] := 0
+    else
+    begin
+      SetLength(free, Length(free) + 1);
+      free[High(free)] := ways[i];
+    end;
+  end;
+  middle := Between(FEnds[0], FEnds[1], 0.5);
+  for k := 0 to 1 do
+    middle[k] := middle[k] + move[0] * ways[0][k] + move[1] * ways[1][k];
+  middle[2] := middle[2] + up;
+  FillChar(shift, SizeOf(shift), 0);
+  if Ruler.Pulls and (FLoose = False) and (free <> nil) then
+  begin
+    Ruler.SetPlan(PlanAt(middle, ways[0], Away(FEnds[0], FEnds[1], True)));
+    Ruler.AlignAlong(shift, free, False, pull);
+  end;
+  for i := 0 to 1 do
+  begin
+    for k := 0 to 1 do
+      Points[FPart + i][k] := FEnds[i][k] + move[0] * ways[0][k] + move[1] * ways[1][k] + shift[k];
+    Points[FPart + i][2] := FEnds[i][2] + up;
+  end;
+  FPlan := PlanAt(Between(Points[FPart], Points[FPart + 1], 0.5), ways[0], Away(FEnds[0], FEnds[1], True));
+  AddSpan(Points[FPart], Points[FPart + 1], True);
+  if FPart > 0 then
+    AddSpan(Points[FPart - 1], Points[FPart], True);
+  if FPart + 2 <= High(Points) then
+    AddSpan(Points[FPart + 1], Points[FPart + 2], True);
+  // lo que se ha movido
+  if Away(FEnds[0], Points[FPart], True) > CLOSEST then
+    AddSpan(Between(FEnds[0], FEnds[1], 0.5), Between(Points[FPart], Points[FPart + 1], 0.5), True);
+end;
+
+function TPathMaker.IsClosed: boolean;
+begin
+  Result := (Length(Points) > 3) and (Away(Points[0], Points[High(Points)]) < CLOSEST / 10);
+end;
+
+procedure TPathMaker.KeepClosed(index: integer);
+begin
+  if FClosed = False then
+    exit;
+  if index = 0 then
+    Points[High(Points)] := Points[0]
+  else if index = High(Points) then
+    Points[0] := Points[index];
+end;
+
+procedure TPathMaker.DragTo(x, y: integer; straight, loose: boolean);
+begin
+  // un temblor de la mano no estropea un clic en algo que ya estaba
+  if FGuided and (FMoved = False) and (FFresh = False) and (Abs(x - FPressed.X) <= STILL) and (Abs(y - FPressed.Y) <= STILL) then
+    exit;
+  FMouse := Point(x, y);
+  FLoose := loose;
+  FMoved := True;
+  if (Ready_ = False) or (FindHit(x, y) = False) then
+    exit;
+  FShowRuler := straight;
+  if FPart >= 0 then
+    GuidePart(FHit)
+  else if straight then
+    Points[FDrag] := Guide(FHit, FDrag)
+  else
+    Points[FDrag] := FHit;
+  if FPart >= 0 then
+  begin
+    KeepClosed(FPart);
+    KeepClosed(FPart + 1);
+  end
+  else
+    KeepClosed(FDrag);
+  FDirty := True;
+end;
+
+// Con Shift y sin pulsar nada: donde quedaria el siguiente punto, o que se agarraria.
+procedure TPathMaker.Hover;
+var
+  x, y: integer;
+  loose: boolean;
+begin
+  if Dragging >= 0 then
+  begin
+    FHover := False;
+    exit;
+  end;
+  if (FMarking = False) or (FAiming >= 0) or gcp or (keys[VK_SHIFT] <= 13) or (GtaEditor.ActiveControl is TCustomEdit) or
+    (MouseSpot(x, y) = False) or (Ready_ = False) then
+  begin
+    FHover     := False;
+    FShowRuler := False;
+    exit;
+  end;
+  loose := keys[VK_CONTROL] > 13;
+  if FHover and (x = FMouse.X) and (y = FMouse.Y) and (loose = FLoose) and (FDirty = False) and
+    CompareMem(@FCam.Position, @Camera.Position, SizeOf(FCam.Position)) and CompareMem(@FCam.View, @Camera.View, SizeOf(FCam.View)) then
+    exit;
+  FMouse := Point(x, y);
+  FLoose := loose;
+  FCam   := Camera;
+  FOver  := PointAt(x, y);
+  FOverPart := -1;
+  if FOver < 0 then
+    FOverPart := PartAt(x, y);
+  FHover := True;
+  FShowRuler := False;
+  if (FOver >= 0) or (FOverPart >= 0) then
+    exit;
+  FHover := FindHit(x, y);
+  if FHover = False then
+    exit;
+  FNext      := Guide(FHit, Length(Points));
+  FShowRuler := True;
+end;
+
+function TPathMaker.GetDragging: integer;
+begin
+  Result := Max(FDrag, FPart);
+end;
+
+procedure TPathMaker.Press(x, y: integer; straight: boolean = False);
+var
+  spot: TSpot;
 begin
   if Ready_ = False then
   begin
@@ -1038,33 +1616,82 @@ begin
     Touch;
     exit;
   end;
-  FMouse := Point(x, y);
-  FDrag  := PointAt(x, y);
+  Release;
+  FMouse   := Point(x, y);
+  FPressed := FMouse;
+  FGuided  := straight;
+  FLoose   := keys[VK_CONTROL] > 13;
+  FClosed  := IsClosed;
+  FDrag    := PointAt(x, y);
   if FDrag >= 0 then
     exit;
+  if straight then
+    FPart := PartAt(x, y);
   if FindHit(x, y) = False then
   begin
+    FPart := -1;
     ShowToast('There is no ground there');
     exit;
   end;
-  if (Points <> nil) and (Away(Points[High(Points)], FHit) < CLOSEST) then
+  if FPart >= 0 then
+  begin
+    FGrab    := FHit;
+    FEnds[0] := Points[FPart];
+    FEnds[1] := Points[FPart + 1];
+    exit;
+  end;
+  spot := FHit;
+  if straight then
+    spot := Guide(FHit, Length(Points));
+  if (Points <> nil) and (Away(Points[High(Points)], spot) < CLOSEST) then
     exit;
   SetLength(Points, Length(Points) + 1);
-  Points[High(Points)] := FHit;
-  FDrag := High(Points);     // sin soltar todavia se puede llevar a otro sitio
+  SetLength(Straights, Length(Points));
+  Points[High(Points)]    := spot;
+  Straights[High(Points)] := straight;
+  FDrag      := High(Points);     // sin soltar todavia se puede llevar a otro sitio
+  FFresh     := True;
+  FShowRuler := straight;
   Touch;
 end;
 
-procedure TPathMaker.Release;
+procedure TPathMaker.Release(click: boolean = False);
 begin
-  FDrag := -1;
+  // Shift y un clic en el primer punto: cierra el camino
+  if click and FGuided and (FMoved = False) and (FDrag = 0) and (Length(Points) > 2) and (FClosed = False) then
+  begin
+    SetLength(Points, Length(Points) + 1);
+    SetLength(Straights, Length(Points));
+    Points[High(Points)]    := Points[0];
+    Straights[High(Points)] := True;
+    Touch;
+  end;
+  // Shift y un clic en un punto: lo que llega a el pasa de curvo a recto, o al reves
+  if click and FGuided and (FMoved = False) and (FFresh = False) and (FDrag > 0) and Options.curve and (Length(Points) > 2) then
+  begin
+    SetLength(Straights, Length(Points));
+    Straights[FDrag] := Straights[FDrag] = False;
+    if Straights[FDrag] then
+      ShowToast('Straight line up to this point')
+    else
+      ShowToast('Curve up to this point');
+    Touch;
+  end;
+  FDrag      := -1;
+  FPart      := -1;
+  FGuided    := False;
+  FFresh     := False;
+  FMoved     := False;
+  FClosed    := False;
+  FShowRuler := False;
 end;
 
 procedure TPathMaker.UndoPoint;
 begin
-  FDrag := -1;
+  Release;
   if Points <> nil then
     SetLength(Points, High(Points));
+  SetLength(Straights, Length(Points));
   Touch;
 end;
 
@@ -1072,8 +1699,9 @@ procedure TPathMaker.ClearPoints;
 begin
   HideOld(False);
   FEditing := nil;
-  FDrag    := -1;
-  Points   := nil;
+  Release;
+  Points    := nil;
+  Straights := nil;
   FRails   := nil;
   Pieces   := nil;
   Touch;
@@ -1175,6 +1803,7 @@ begin
   path.options := Options;
   path.kinds   := KindsText;
   path.points  := Copy(Points);
+  path.straights := Copy(Straights);
   groupids := nil;
   if FEditing <> nil then
   begin
@@ -1299,6 +1928,8 @@ begin
   end;
   MovePoints(path, all);
   SetLength(Points, count);
+  Straights := Copy(path.straights);
+  SetLength(Straights, count);
   for i := 0 to count - 1 do
     Points[i] := all[i];
   for i := 0 to High(Kinds) do
@@ -1365,7 +1996,16 @@ end;
 
 { ---- Los ajustes, en texto ---- }
 
-function OptionsText(const o: TPathOptions): string;
+const
+  OLD_NUMBERS = 14;      // hasta la 1.7.0
+  NUMBERS_    = 18;
+
+// Detras van los puntos con el tramo recto. Lo nuevo se escribe solo si se usa: un mapa sin ello
+// lo siguen leyendo las versiones de antes.
+function OptionsText(const o: TPathOptions; const straights: TBooleanDynArray = nil): string;
+var
+  i: integer;
+  marks: string;
 
   function Yes(value: boolean): string;
   begin
@@ -1375,6 +2015,12 @@ function OptionsText(const o: TPathOptions): string;
 begin
   Result := Format('%d,%.3f,%.3f,%d,%.3f,%.3f,%.3f', [Ord(o.spacing), o.gap, o.every, o.amount, o.height, o.turn, o.side], Dots) +
     Yes(o.follow) + Yes(o.lean) + Yes(o.both) + Yes(o.ground) + Yes(o.fit) + Yes(o.curve) + Yes(o.grouped);
+  marks := '';
+  for i := 0 to High(straights) do
+    if straights[i] then
+      marks := marks + ',' + IntToStr(i);
+  if (o.up <> puFlat) or (o.levels <> 2) or (Abs(o.upgap) > 0.0005) or (Abs(o.rise - 0.5) > 0.0005) or (marks <> '') then
+    Result := Result + Format(',%d,%d,%.3f,%.3f', [Ord(o.up), o.levels, o.upgap, o.rise], Dots) + marks;
 end;
 
 function Numbers(const text: string; out values: TDoubleDynArray): integer;
@@ -1408,15 +2054,29 @@ begin
   o.height := EnsureRange(o.height, -1000, 1000);
   o.turn   := EnsureRange(o.turn, -360, 360);
   o.side   := EnsureRange(o.side, -500, 500);
+  o.levels := EnsureRange(o.levels, 1, 100);
+  o.upgap  := EnsureRange(o.upgap, -100, 100);
+  o.rise   := EnsureRange(o.rise, -100, 100);
 end;
 
 function ReadOptions(const text: string; var o: TPathOptions): boolean;
 var
   v: TDoubleDynArray;
 begin
-  Result := Numbers(text, v) = 14;
+  Result := (Numbers(text, v) = OLD_NUMBERS) or (Length(v) >= NUMBERS_);
   if Result = False then
     exit;
+  o.up     := puFlat;
+  o.levels := 2;
+  o.upgap  := 0;
+  o.rise   := 0.5;
+  if Length(v) >= NUMBERS_ then
+  begin
+    o.up     := TPathUp(EnsureRange(Round(v[14]), 0, Ord(High(TPathUp))));
+    o.levels := Round(v[15]);
+    o.upgap  := v[16];
+    o.rise   := v[17];
+  end;
   o.spacing := TPathSpacing(EnsureRange(Round(v[0]), 0, Ord(High(TPathSpacing))));
   o.gap     := v[1];
   o.every   := v[2];
@@ -1432,6 +2092,19 @@ begin
   o.curve   := v[12] <> 0;
   o.grouped := v[13] <> 0;
   LimitOptions(o);
+end;
+
+// Los de detras, para un camino de count puntos.
+function ReadStraights(const text: string; count: integer): TBooleanDynArray;
+var
+  v: TDoubleDynArray;
+  i: integer;
+begin
+  Result := nil;
+  SetLength(Result, count);
+  for i := NUMBERS_ to Numbers(text, v) - 1 do
+    if (v[i] >= 0) and (v[i] < count) then
+      Result[Trunc(v[i])] := True;
 end;
 
 function TPathMaker.SettingsText: string;
@@ -1545,7 +2218,7 @@ begin
       for k := 0 to High(points) do
         text := text + Format('%.3f,%.3f,%.3f,', [points[k][0], points[k][1], points[k][2]], Dots);
       SetLength(text, Length(text) - 1);
-      Result := Result + LINE_START + StringReplace(name, '|', '/', [rfReplaceAll]) + SEPARATOR + OptionsText(options) + SEPARATOR +
+      Result := Result + LINE_START + StringReplace(name, '|', '/', [rfReplaceAll]) + SEPARATOR + OptionsText(options, straights) + SEPARATOR +
         text + SEPARATOR + PieceText(ends[0]) + ',' + PieceText(ends[1]) + SEPARATOR;
       places := nil;
       for k := 0 to High(items) do
@@ -1659,6 +2332,7 @@ begin
     for k := 0 to High(path.points) do
       for n := 0 to 2 do
         path.points[k][n] := v[k * 3 + n];
+    path.straights := ReadStraights(fields[1], Length(path.points));
     good := good and (Length(path.points) >= 2) and (Numbers(fields[3], v) = 12);
     if good then
     begin
@@ -1693,6 +2367,21 @@ var
   m: TMatrix4f;
   corner: array[0..7] of TVector3f;
   line: TRail;
+
+  // La regla de lo que se arrastra con Shift, si la hay.
+  procedure DrawGuides;
+  var
+    i: integer;
+  begin
+    if (FShowRuler = False) or (Ruler.Mode = rmOff) then
+      exit;
+    Ruler.SetPlan(FPlan);
+    SetLength(Ruler.Spans, Length(FSpans));
+    for i := 0 to High(FSpans) do
+      Ruler.Spans[i] := FSpans[i];
+    Ruler.Draw(GtaEditor.GlPanel.Width, GtaEditor.GlPanel.Height, [0, 1], False, FPlan.dir[2]);
+  end;
+
 begin
   if FOpen = False then
     exit;
@@ -1746,8 +2435,11 @@ begin
     end;
   end;
 
-  if Points = nil then
+  if (Points = nil) and (FHover = False) then
+  begin
+    DrawGuides;
     exit;
+  end;
   line := BuildLine;
   glPushAttrib(GL_ALL_ATTRIB_BITS);
   glDisable(GL_DEPTH_TEST);
@@ -1779,12 +2471,42 @@ begin
   glColor4f(1, 0.85, 0.1, 0.9);
   for i := 0 to High(Points) do
   begin
-    glPointSize(IfThen(i = FDrag, 14, 10));
+    glPointSize(IfThen((i = FDrag) or (FHover and (i = FOver)), 14, 10));
     glBegin(GL_POINTS);
     glVertex3f(Points[i][0], Points[i][1], Points[i][2] + 0.05);
     glEnd;
   end;
+  // el tramo que se lleva o se agarraria
+  k := FPart;
+  if FHover then
+    k := FOverPart;
+  if (k >= 0) and (k <= High(line)) then
+  begin
+    glLineWidth(5);
+    glBegin(GL_LINES);
+    glVertex3f(Points[k][0], Points[k][1], Points[k][2] + 0.05);
+    glVertex3f(Points[k + 1][0], Points[k + 1][1], Points[k + 1][2] + 0.05);
+    glEnd;
+  end;
+  // y el punto que se marcaria, con su linea
+  if FHover and FShowRuler then
+  begin
+    glColor4f(1, 0.85, 0.1, 0.55);
+    glPointSize(10);
+    glBegin(GL_POINTS);
+    glVertex3f(FNext[0], FNext[1], FNext[2] + 0.05);
+    glEnd;
+    if Points <> nil then
+    begin
+      glLineWidth(2.5);
+      glBegin(GL_LINES);
+      glVertex3f(Points[High(Points)][0], Points[High(Points)][1], Points[High(Points)][2] + 0.05);
+      glVertex3f(FNext[0], FNext[1], FNext[2] + 0.05);
+      glEnd;
+    end;
+  end;
   glPopAttrib;
+  DrawGuides;
 end;
 
 initialization

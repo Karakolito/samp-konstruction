@@ -171,6 +171,7 @@ const
     (topic: tpPath; title: 'Marking a path'; text:
       '1~"Add object..." and choose the piece: a fence, a lamp...'#10 +
       '2~Click on the map to mark the points of the path. Drag one to move it.'#10 +
+      'Shift+Click~The line to that point is straight. Without letting go, move it: the ruler guides it. On a straight line, moves the whole of it. On the first point, closes the path.'#10 +
       '3~In blue you see how it will be. "Create", or Enter, places it.'#10 +
       '%undo%~Takes out the last point.'),
     (topic: tpPath; title: 'The pieces'; text:
@@ -183,6 +184,7 @@ const
       'Distance~One every so many meters.'#10 +
       'Amount~So many in the whole path.'#10 +
       'To the side~Moves them away from the line. With "Both sides", there is another row across it: for the two sides of a road.'#10 +
+      'Upwards~"Stacked" puts more rows on top. In "Rising", each piece is higher than the last.'#10 +
       'Paths in the map~The ones already made, to change them.'),
 
     (topic: tpDirection; title: 'Direction'; text:
@@ -239,7 +241,7 @@ const
       'Click~On a texture: keeps it in "Recent", in the Texture Finder.'#10 +
       'Right-click~Keeps it in "Saved".'));
 
-  TIPS: array[0..157] of TTip = (
+  TIPS: array[0..160] of TTip = (
     (area: 'view'; name: #$E2#$89#$A1'  Menu'; text:
       'Opens the menu: save, load or export the map, the options and the keys. Esc does the same'),
     (area: 'Menu'; name: 'Map Options'; text: 'Save, load, import or export the map'),
@@ -355,6 +357,9 @@ const
     (area: 'Path'; name: 'Joined'; text: 'One right after another, by the size of each one: for fences'),
     (area: 'Path'; name: 'Distance'; text: 'One every so many meters'),
     (area: 'Path'; name: 'Amount'; text: 'So many in the whole path'),
+    (area: 'Path'; name: 'Flat'; text: 'All the pieces on the line'),
+    (area: 'Path'; name: 'Stacked'; text: 'More rows on top of the first one: for tall walls'),
+    (area: 'Path'; name: 'Rising'; text: 'Each piece higher than the one before: for stairs'),
     (area: 'Path'; name: 'Smooth curve'; text: 'The line goes round the points'),
     (area: 'Path'; name: 'Straight'; text: 'The line has a corner in each point'),
     (area: 'Path'; name: 'Create'; text: 'Places what you see in blue. Enter does the same'),
