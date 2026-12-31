@@ -178,6 +178,7 @@ type
     cb_axisfollow: TCheckBox;   // los ejes se deslizan por el objeto; ver u_axisspot
     cb_effects: TCheckBox;   // particulas
     cb_objanim: TCheckBox;   // objetos animados
+    cb_lights: TCheckBox;    // luces de las farolas (u_lights)
 		cb_showcoll: TCheckBox;
     dassaddsa: TBitBtn;
     Panel37: TPanel;
@@ -854,7 +855,7 @@ function GetOpenGLPos(X, Y: integer): Tvector3f;   // el punto del mapa dibujado
 
 implementation
 
-uses LazFileUtils, u_fullscreen, u_zones, u_workaxes, u_tutorial, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_path, u_pathpanel, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups, u_updates;
+uses LazFileUtils, u_lights, u_fullscreen, u_zones, u_workaxes, u_tutorial, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_path, u_pathpanel, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups, u_updates;
 
 {$R *.lfm}
 
@@ -1952,7 +1953,10 @@ var
   deferredcount: integer;
 
   drawtime: longword;
+  viewwidth, viewheight: integer;
   gamelight: boolean;    // con la luz del juego (u_gamelight)
+  lamps: boolean;        // con las luces de los modelos (u_lights)
+  onmap: integer;        // lo que se apunta en la plantilla: ON_MAP, 0 o -1, no se sabe
   darkcolors: boolean;   // con los colores de noche de los modelos
   inside: boolean;       // con la regla de los interiores (GameInside)
   early: array of array of boolean;   // lo que ha dibujado ya drawfaint
@@ -2349,6 +2353,17 @@ var
               0000000001000000000000000000000 = Disable Backface Culling
               }
 
+              if lamps then
+              begin
+                if onmap <> ON_MAP * Ord(added = False) then
+                begin
+                  onmap := ON_MAP * Ord(added = False);
+                  glStencilFunc(GL_ALWAYS, onmap, $FF);
+                end;
+                if gamelight and unit3d.model.TakesLight then
+                  Lights.Light(Location);
+              end;
+
               glPushMatrix;
               glTranslatef(Location[0], Location[1], Location[2]);
 
@@ -2714,6 +2729,36 @@ var
   end;
 
   // Dibuja un objeto del mapa, o el LOD que lo sustituye de lejos, si puede verse.
+  // Empieza una imagen con las luces de los modelos.
+  procedure beginlamps;
+  const
+    NIGHT: array[boolean] of single = (0, 1);
+  var
+    night_: single;
+    halo, pool: GLuint;
+  begin
+    halo := 0;
+    pool := 0;
+    if particletxd <> -1 then
+      with (GtaObject.Components[particletxd] as TTxdUnit).texture do
+      begin
+        halo := findglid('coronastar');
+        pool := findglid('shad_exp');
+      end;
+    if gamelight then
+      night_ := LampNight(opt_hour)
+    else
+      night_ := NIGHT[darkcolors];
+    Lights.BeginFrame(placing, Camera.Position, night_, halo, pool);
+    // la mancha del suelo solo cae sobre el mapa original: se apunta donde se ve
+    glClearStencil(0);
+    glClear(GL_STENCIL_BUFFER_BIT);
+    glEnable(GL_STENCIL_TEST);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+    glStencilFunc(GL_ALWAYS, 0, $FF);
+    onmap := 0;
+  end;
+
   procedure visit(L, i: integer; inst: TINST);
   var
     unit3d: TDFFUnit;
@@ -2760,6 +2805,11 @@ var
 
       if added then
         measurebounds(L, i);
+
+      // antes de descartar lo que no se ve: su luz puede llegar a lo que si
+      if lamps and (unit3d <> nil) and (unit3d.IDE = id) and (Length(unit3d.model.Anim.Lights) > 0) and (lodobject = False) and
+        (absent(inst) = False) then
+        Lights.Place(inst, unit3d.model, i);
 
       if id = SKIN_ID then
         visibility := Frustum.IsSphereWithin(Location, SKIN_RADIUS)   // no tiene colision que lo diga
@@ -2946,6 +2996,9 @@ begin
     BeginGameLight(Camera.Position[2]);
     darkcolors := GameNight;
   end;
+  lamps := cb_lights.Checked and not (probing or is_picking or IdView.Active);
+  if lamps then
+    beginlamps;
 
   CenX := Camera.Position[0];
   CenY := Camera.Position[1];
@@ -3235,6 +3288,8 @@ end; // not picking: water.
   if (placing or probing) = False then
     hiddencount := unseencount;
   drawdeferred;
+  if lamps then
+    Lights.EndObjects;
   setprelit(False);
   AlphaAbove(0);
   if (is_picking = False) and (IdView.Active = False) and (probing = False) then
@@ -3251,6 +3306,7 @@ end; // not picking: water.
 
   glenable(GL_CULL_FACE);
   glPopAttrib;
+  glDisable(GL_STENCIL_TEST);   // glPopAttrib la deja como la puso beginlamps
 
   if gamelight then
     if is_picking or IdView.Active then
@@ -3266,6 +3322,21 @@ end; // not picking: water.
         EndGameLight(GlPanel.Width, GlPanel.Height);
       end;
     end;
+
+  if lamps then
+  begin
+    viewwidth  := GlPanel.Width;
+    viewheight := GlPanel.Height;
+    if placing then
+    begin
+      viewwidth  := placewidth;
+      viewheight := placeheight;
+    end;
+    if gamelight then
+      Lights.Draw(viewwidth, viewheight, GameGlow, GameFilter)
+    else
+      Lights.Draw(viewwidth, viewheight, CLEAR_GLOW, NO_FILTER);
+  end;
 
   if is_picking then
     Effects.DrawPick(skipped);
@@ -4908,6 +4979,8 @@ begin
 	axischanged;
 	if Reg.ValueExists('show_effects') then
 		cb_effects.checked:= Reg.readbool('show_effects');
+	if Reg.ValueExists('show_lights') then
+		cb_lights.checked:= Reg.readbool('show_lights');
 	if Reg.ValueExists('show_notes') then
 		opt_tagnotes := Reg.readbool('show_notes');
 	if Reg.ValueExists('show_static') then
@@ -8512,6 +8585,7 @@ begin
 	Reg.OpenKey(editor_regkey, true);
 	Reg.writebool('axis_follow', cb_axisfollow.checked);
 	Reg.writebool('show_effects', cb_effects.checked);
+	Reg.writebool('show_lights', cb_lights.checked);
 	Reg.writebool('show_notes', opt_tagnotes);
 	Reg.writebool('show_static', opt_tagstatic);
 	Reg.writebool('show_groups', opt_showgroups);

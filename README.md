@@ -119,6 +119,16 @@ En "Editor Options", "Particles animation" muestra las partículas (fuego, humo,
 objetos animados, como las bombas de petróleo o las cascadas. Las dos están activadas por defecto. Los efectos de una sola vez, como una explosión, se repiten; no se simulan el viento ni la
 deformación por el calor.
 
+"Lamps: glow and light around them" muestra las luces de los modelos (`u_lights.pas`): el halo de las farolas y lo que
+alumbran. La mayoría se encienden a las 20 y se apagan a las 7, según "Hour" (con "Light of the game" apagada, con "Night Colors Mode"). Como en el juego:
+
+- La mancha de luz del suelo solo cae sobre el mapa original, aunque la farola sea creada; un piso creado no la recibe.
+- Los objetos, creados o no, solo reciben luz en las piezas sin luz propia (sin colores de vértice o con un color de
+  `SetObjectMaterial`). Las paredes 19353 a 19457 la reciben solo sin "Walls with Prelight Fix". Cuenta la distancia de la farola a la posición del objeto, no a cada una de sus partes. Necesita "Light of the game".
+- Una farola inclinada más de unos 16 grados no da luz.
+
+No se imitan los semáforos ni las luces que dependen de la lluvia.
+
 Con algo seleccionado, abajo a la derecha, "Object options" muestra su nombre, su posición y su rotación (un clic las copia) y el
 icono de los ejes, que abre el panel del objeto: ID, distancia de dibujado, posición y rotación del objeto
 (Enter aplica, Esc descarta) y botones para mover o girar toda la selección paso a paso. "Reset rotation" pone a 0 la rotación de cada objeto seleccionado, sin moverlo. Si es un vehículo sale arriba un icono de coche, para sus colores.
@@ -236,7 +246,7 @@ La vista usa la luz del juego (`u_gamelight.pas`): la calcula con `data\timecyc.
 en "Editor Options" > "Light and effects", los mismos números que `SetWeather` y `SetWorldTime`. Al apagar "Light of the
 game" vuelve la luz clara, más cómoda para trabajar en sitios oscuros. "Walls with Prelight Fix" imita esa modificación,
 que aclara las paredes 19353 a 19457; hay que apagarla si el juego no la lleva. Está ajustada con capturas de un interior
-con el clima 12 a las 12; en exteriores, la luz que llega del suelo es aproximada, y no se cuentan las lámparas cercanas.
+con el clima 12 a las 12; en exteriores, la luz que llega del suelo es aproximada.
 
 El juego no dibuja las partes muy transparentes de un modelo, salvo en un interior distinto de 0 (`SetPlayerInterior`).
 Allí las mezcla con el cielo y tapan lo que tienen detrás: el haz de luz de la lámpara 945 parece blanco y sólido. Pasa

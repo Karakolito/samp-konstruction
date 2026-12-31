@@ -1,6 +1,6 @@
 { Lo que se mueve en un modelo, que RenderWareDFF no lee por si mismo:
 
-  TModelAnim: emisores de particulas (2dfx), nombres de las piezas y texturas que
+  TModelAnim: emisores de particulas y luces (2dfx), nombres de las piezas y texturas que
   se desplazan (UV anim), leidos del .dff.
   TFrameAnim: una animacion de piezas de un .ifp (seccion "anim" de los .ide).
 
@@ -19,6 +19,21 @@ type
     geometry: integer;
     position: TVector3f;
     name: string;               // efecto de effects.fxp
+  end;
+
+  // Una luz: el halo, la mancha que deja debajo y lo que alumbra a los objetos. Ver u_lights.
+  TModelLight = record
+    geometry: integer;
+    position: TVector3f;
+    color: array[0..3] of byte;
+    far_: single;               // hasta donde se ve el halo
+    range: single;              // alcance sobre los objetos, o 0
+    halo, pool: single;         // medio ancho del halo y de la mancha, o 0
+    show: byte;                 // como parpadea
+    poolcolor: byte;            // parte del color que lleva la mancha, de 256
+    flags: word;                // LF_, en u_lights
+    drop: byte;                 // hasta donde baja la mancha; 0: lo normal
+    look: array[0..2] of shortint;   // hacia donde mira, con LF_FACING
   end;
 
   TUVKey = record
@@ -43,6 +58,7 @@ type
     procedure ReadUVAnim(data: PByte; at, stop: integer);
   public
     Emitters: array of TModelEmitter;
+    Lights: array of TModelLight;
     FrameNames: array of string;    // '' si la pieza no tiene
     constructor Create(stream: TCustomMemoryStream);
     function HasUV: boolean;
@@ -95,6 +111,7 @@ const
   CHUNK_2DFX       = $253F2F8;
   CHUNK_NAME       = $253F2FE;
 
+  EFFECT_LIGHT    = 0;
   EFFECT_PARTICLE = 1;
 
 function Combine(const parent, child: TMatrix4f): TMatrix4f;
@@ -236,6 +253,27 @@ begin
         geometry := FGeometry;
         Move(data[at], position, SizeOf(position));
         name     := ReadName(data, at + 20, size);
+      end;
+    end;
+    if (kind = EFFECT_LIGHT) and (size >= 76) then
+    begin
+      SetLength(Lights, Length(Lights) + 1);
+      with Lights[High(Lights)] do
+      begin
+        geometry  := FGeometry;
+        Move(data[at], position, SizeOf(position));
+        Move(data[at + 20], color, SizeOf(color));
+        far_      := ReadFloat(data, at + 24);
+        range     := ReadFloat(data, at + 28);
+        halo      := ReadFloat(data, at + 32);
+        pool      := ReadFloat(data, at + 36);
+        show      := data[at + 40];
+        poolcolor := data[at + 43];
+        // en medio, los nombres de las texturas: en el juego son siempre las mismas
+        flags     := data[at + 44] or (data[at + 94] shl 8);
+        drop      := data[at + 93];
+        if size >= 80 then
+          Move(data[at + 95], look, SizeOf(look));
       end;
     end;
     Inc(at, 20 + size);

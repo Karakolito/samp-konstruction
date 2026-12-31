@@ -391,6 +391,7 @@ type
     // Luz propia, de 0 a 255, que se le da con GameLit si viene sin ella; ver FixedLight.
     FixLight: byte;
     Translucent: boolean;   // tiene texturas o vertices transparentes; se sabe al dibujarlo
+    TakesLight: boolean;    // tiene piezas sin luz propia, que reciben la de las farolas; tambien al dibujarlo
     Faint: boolean;         // y alguna suya, no de newmaterials, es muy tenue: ver TextureFaint
     // Solo las piezas con algo transparente: para repasarlas cuando las demas ya estan. Hay
     // que elegirlo antes de dibujar, como FixLight.
@@ -470,6 +471,7 @@ const
   // Con GameLit, las luces de lo que no tiene luz propia: la ambiental y la del sol.
   GAME_SHADE = GL_LIGHT2;
   GAME_SUN   = GL_LIGHT3;
+  GAME_LAMP  = GL_LIGHT4;   // y las tres siguientes: las farolas cercanas (u_lights)
 
 var
   GameLit: boolean = False;                  // se dibuja con la luz del juego (u_gamelight)
@@ -1473,6 +1475,7 @@ var
   tint: longword;
   plain: boolean;   // color sin luz
   flat: boolean;    // sin luz propia
+  lamp: integer;
   dyed: boolean;    // con GameLit: algun color nuevo le ha quitado la luz propia
   seethrough: boolean;   // material transparente
   drawn: gluint;         // su textura
@@ -1761,6 +1764,9 @@ end;
                 if (length(Data.Normal) = length(Data.Vertex)) and (FixLight = 0) then
                 begin
                   glEnable(GAME_SUN);
+                  TakesLight := True;
+                  for lamp := 0 to 3 do
+                    glEnable(GAME_LAMP + lamp);   // a oscuras si no hay ninguna cerca
                   glEnableClientState(GL_NORMAL_ARRAY);
                   glNormalPointer(GL_FLOAT, 0, @Data.Normal[0]);
                 end;

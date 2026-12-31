@@ -556,6 +556,16 @@ object GtaEditor: TGtaEditor
       State = cbChecked
       TabOrder = 31
     end
+    object cb_lights: TCheckBox
+      Left = 3
+      Top = 260
+      Width = 93
+      Height = 17
+      Caption = 'Lights'
+      Checked = True
+      State = cbChecked
+      TabOrder = 33
+    end
     object cb_objanim: TCheckBox
       Left = 3
       Top = 240

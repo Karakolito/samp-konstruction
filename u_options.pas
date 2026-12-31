@@ -207,7 +207,7 @@ begin
   box.OnChange := Twnd_options(Owner).BoxChange;
 
   check := TDarkCheck.Make(FBody, text, x + 2, FTop, COLUMN - 6, nil);
-  if (box = GtaEditor.cb_realrendering) then
+  if (box = GtaEditor.cb_realrendering) or (box = GtaEditor.cb_lights) then
     check.Width := PANEL_WIDTH - 24;
   check.TabStop  := False;
   check.Checked  := box.Checked;
@@ -371,6 +371,8 @@ begin
   Inc(s.FTop, 5);
   s.AddBox(GtaEditor.cb_effects, 'Particles animation', 0);
   s.AddBox(GtaEditor.cb_objanim, 'Object animation', COLUMN);
+  Inc(s.FTop, 24);
+  s.AddBox(GtaEditor.cb_lights, 'Lamps: glow and light around them', 0);
   Inc(s.FTop, 24);
   s.AddBox(GtaEditor.cb_realrendering, 'Correct Alpha mode (slower, prettier)', 0);
   Inc(s.FTop, 30);

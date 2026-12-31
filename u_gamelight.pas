@@ -30,6 +30,8 @@ unit u_gamelight;
 interface
 
 var
+  GameFilter: array[0..2] of single; // el filtro de color de toda la imagen; tambien
+  GameGlow: single;                  // y el brillo de los halos de las luces (u_lights)
   GameSky: array[0..2] of single;    // color del cielo, sin el filtro; lo pone BeginGameLight
   opt_gamelight: boolean = True;
   opt_weather: integer = 12;        // el mismo numero que SetWeather
@@ -70,13 +72,13 @@ type
   TColor3 = array[0..2] of single;   // de 0 a 1
   TMoment = record
     amb, ambobj, sky, filter1, filter2: TColor3;
+    glow: single;
   end;
 
 var
   table: array of array[0..7] of TMoment;
   names: TStringList;
   loadedfrom: string;     // carpeta de table
-  filter: TColor3;
 
 procedure Load(const folder: string);
 var
@@ -139,6 +141,7 @@ begin
       moment.amb     := Color(0);
       moment.ambobj  := Color(3);
       moment.sky     := Mean2(Color(9), Color(12));   // arriba y en el horizonte
+      moment.glow    := StrToFloatDef(parts[23], 1, format_);
       moment.filter1 := Color(parts.Count - 10);   // desde el final: el juego trae una
       moment.filter2 := Color(parts.Count - 6);    // linea a la que le faltan numeros
       if count mod 8 = 0 then
@@ -212,6 +215,7 @@ begin
   t := (opt_hour - HOURS[i]) / (HOURS[i + 1] - HOURS[i]);
   a := table[EnsureRange(opt_weather, 0, High(table))][i];
   b := table[EnsureRange(opt_weather, 0, High(table))][(i + 1) mod 8];
+  Result.glow := a.glow + (b.glow - a.glow) * t;
   for k := 0 to 2 do
   begin
     Result.amb[k]     := a.amb[k] + (b.amb[k] - a.amb[k]) * t;
@@ -250,6 +254,7 @@ begin
     shade[k]       := moment.amb[k] + moment.ambobj[k] * level;
     sunlight[k]    := level;
   end;
+  GameGlow       := moment.glow;
   GameAmbient[3] := 1;
   shade[3]       := 1;
   sunlight[3]    := 1;
@@ -269,7 +274,7 @@ begin
 
   seen := (Mean(moment.amb) + ground_) * (0.5 + 0.5 * Mean(moment.filter1)) + 0.5 * Mean(moment.filter2);
   for k := 0 to 2 do
-    filter[k] := (moment.filter1[k] + moment.filter2[k]) * GAIN * (2 - Min(seen, DARK) / DARK);
+    GameFilter[k] := (moment.filter1[k] + moment.filter2[k]) * GAIN * (2 - Min(seen, DARK) / DARK);
 end;
 
 // Multiplica lo dibujado por el filtro. Solo donde hay algo: el fondo del editor no es el
@@ -302,7 +307,7 @@ begin
   glDepthMask(False);
   glEnable(GL_BLEND);
   glBlendFunc(GL_DST_COLOR, GL_SRC_COLOR);   // x 2: el filtro suele aclarar
-  glColor4f(filter[0] / 2, filter[1] / 2, filter[2] / 2, 1);
+  glColor4f(GameFilter[0] / 2, GameFilter[1] / 2, GameFilter[2] / 2, 1);
   glBegin(GL_QUADS);
   glVertex3f(-1, -1, 1);
   glVertex3f(1, -1, 1);

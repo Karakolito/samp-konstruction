@@ -239,7 +239,7 @@ const
       'Click~On a texture: keeps it in "Recent", in the Texture Finder.'#10 +
       'Right-click~Keeps it in "Saved".'));
 
-  TIPS: array[0..156] of TTip = (
+  TIPS: array[0..157] of TTip = (
     (area: 'view'; name: #$E2#$89#$A1'  Menu'; text:
       'Opens the menu: save, load or export the map, the options and the keys. Esc does the same'),
     (area: 'Menu'; name: 'Map Options'; text: 'Save, load, import or export the map'),
@@ -288,6 +288,8 @@ const
     (area: 'Light and effects'; name: 'Hour'; text: 'The same number as SetWorldTime'),
     (area: 'Light and effects'; name: 'Particles animation'; text: 'Fire, smoke, water...'),
     (area: 'Light and effects'; name: 'Object animation'; text: 'Moves the objects that move in the game'),
+    (area: 'Light and effects'; name: 'Lamps: glow and light around them'; text:
+      'The lights of the lamps, as in the game. Most are on from 20 to 7: choose the hour above'),
     (area: 'Light and effects'; name: 'Correct Alpha mode*'; text:
       'Draws glass and fences in the right order. Slower'),
     (area: 'Light and effects'; name: 'Ambient Lighting'; text:
