@@ -88,7 +88,7 @@ procedure BeginPrefabImport;         // antes de leer objetos
 implementation
 
 uses
-  Math, LazUTF8, LazFileUtils, textparser, u_edit, u_materials, u_gllabel, u_gizmo, u_snap, u_rawpos, u_groups;
+  Math, LazUTF8, LazFileUtils, textparser, u_edit, u_materials, u_gllabel, u_gizmo, u_snap, u_rawpos, u_groups, u_workaxes;
 
 const
   EXTENSION = '.prefab';
@@ -381,17 +381,52 @@ begin
   LoadPrefabs;
 end;
 
+function Turned(const before, after: TAxes; const v: TVec): TVec; forward;
+
 procedure PlacePrefab(prefab: TPrefab; const place: array of single);
 var
   objects: TCopiedObjects;
   i, k: integer;
+  straight, axes: TAxes;
+  offset: TVec;
+  angles: TAngles;
+  turned_: TINST;     // solo para pasar los angulos a lo que guarda un objeto
 begin
   SetLength(objects, Length(prefab.pieces));
+  straight := AxesOf(0, 0, 0);
   for i := 0 to High(objects) do
   begin
     objects[i] := CopiedFrom(prefab.pieces[i]);
     objects[i].prefab     := 1;
     objects[i].prefabname := prefab.name;
+    if WorkAxes.Active then      // todo el, girado como los ejes propios
+    begin
+      for k := 0 to 2 do
+        offset[k] := objects[i].Location[k];
+      offset := Turned(straight, WorkAxes.Axes, offset);
+      for k := 0 to 2 do
+        objects[i].Location[k] := offset[k];
+      axes := AxesOf(objects[i].rux, objects[i].ruy, objects[i].ruz);
+      for k := 0 to 2 do
+        axes[k] := Turned(straight, WorkAxes.Axes, axes[k]);
+      angles := PoseOf(prefab.pieces[i]).rot;
+      AnglesOf(axes, angles[0], angles[1], angles[2]);
+      turned_ := TINST.Create;
+      try
+        turned_.id     := objects[i].id;
+        turned_.rawcar := objects[i].rawcar;
+        turned_.SetGTARotation(angles[0], angles[1], angles[2]);
+        objects[i].rux := turned_.rux;
+        objects[i].ruy := turned_.ruy;
+        objects[i].ruz := turned_.ruz;
+        objects[i].rx  := turned_.rx;
+        objects[i].ry  := turned_.ry;
+        objects[i].rz  := turned_.rz;
+        objects[i].rw  := turned_.rw;
+      finally
+        turned_.Free;
+      end;
+    end;
     for k := 0 to 2 do
       objects[i].Location[k] := objects[i].Location[k] + place[k];
   end;

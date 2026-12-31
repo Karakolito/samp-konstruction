@@ -17,7 +17,8 @@
   Uso:
     Ruler.SetMine(objetos);                          // en cada imagen, con lo seleccionado
     Ruler.Align(desplazamiento, ejes, alcance);      // al moverlos: lo que falta hasta la guia
-    Ruler.AlignTurn(eje, desvio);                    // al girarlos, lo mismo en radianes
+    if Ruler.AlignTurn(eje, lados, alcance, falta) then ...    // al girarlos, en radianes
+    Ruler.Leads := [0, 3];                           // si giran cada uno en su sitio: cuales se miran
     Ruler.Draw(ancho, alto, ejes, giro);             // con la escena ya dibujada
 
   Mode dice cuando se ve; Parts, que partes, y Magnet, si atrae a lo que se mueve o se gira.
@@ -38,6 +39,7 @@ type
   // angulo al girar; y cuando atrae, si Magnet
   TRulerPart = (rpSides, rpHeight, rpLines, rpSpacing, rpAngle, rpPullMove, rpPullTurn);
   TRulerParts = set of TRulerPart;
+  TRulerLeads = array of integer;
 
 const
   RULER_SHOW = [rpSides..rpAngle];
@@ -118,12 +120,16 @@ type
     Mode: TRulerMode;
     Parts: TRulerParts;
     Magnet: boolean;
+    // De los de SetMine, los que se comparan con lo de alrededor al girar cada uno en su sitio.
+    // nil: giran juntos y cuenta el primero.
+    Leads: TRulerLeads;
     procedure SwitchMagnet;                   // lo apaga, o lo vuelve a poner como estaba
     procedure SwitchPart(part: TRulerPart);
     procedure OnlyPart(part: TRulerPart);     // esa sola de RULER_SHOW o RULER_PULL; si ya lo esta, todas
     procedure SetMine(const objects: array of TMapItem);
     procedure Align(var shift: TVec; axes: TSnapAxes; reach: double);
-    function AlignTurn(const axis: TVec; const mineaxes: TAxes; reach: double): double;
+    // lo que falta para que un objeto con esos lados quede alineado; False si no hay nada cerca
+    function AlignTurn(const axis: TVec; const mineaxes: TAxes; reach: double; out angle: double): boolean;
     // si hay que verla: se esta moviendo, o acaba de cambiar de sitio
     function Wanted(dragging: boolean): boolean;
     procedure Draw(vieww, viewh: integer; axes: TSnapAxes; turning: boolean; const axis: TVec);
@@ -876,16 +882,16 @@ end;
 { Lo que hay que girar sobre axis para quedar como algun objeto cercano, o recto en el mapa o
   con el pivote.
   mineaxes: los lados de lo que se gira, ya como estaria. 0 si no hay nada a menos de reach. }
-function TRuler.AlignTurn(const axis: TVec; const mineaxes: TAxes; reach: double): double;
+function TRuler.AlignTurn(const axis: TVec; const mineaxes: TAxes; reach: double; out angle: double): boolean;
 var
   i, a, b: integer;
   d: double;
 begin
-  Result := 0;
+  Result := False;
+  angle  := reach;
   if (ready = False) or (Magnet = False) or ((rpPullTurn in Parts) = False) then
     exit;
   Gather;
-  Result := reach;
   for i := -1 to High(around) do
   begin
     if i < 0 then
@@ -895,11 +901,12 @@ begin
     end
     else if (around[i].guide = False) or (Turned(axis, mineaxes, InstAxes(InstOf(around[i].item)), d, a, b) = False) then
       continue;
-    if abs(d) < abs(Result) then
-      Result := d;
+    if abs(d) < abs(angle) then
+    begin
+      angle  := d;
+      Result := True;
+    end;
   end;
-  if Result = reach then
-    Result := 0;
 end;
 
 function TRuler.Wanted(dragging: boolean): boolean;
@@ -1126,30 +1133,56 @@ var
       Line(Vec(mine.c[0], mine.c[1], z), Vec(around[g.other].plan.c[0], around[g.other].plan.c[1], z), YELLOW, 1.5);
   end;
 
-  { El angulo con el objeto mas cercano o, si ya esta alineado con alguno, con ese. }
+  { El angulo con el objeto mas cercano o, si ya esta alineado con alguno, con ese. Con Leads,
+    se ve en el que este alineado o, si no, en el que tenga algo mas cerca. }
   procedure DrawTurn;
   var
-    j, pick, a, b, pa, pb: integer;
-    d, angle, reach, t: double;
+    j, m, n, lead, pick, a, b, pa, pb: integer;
+    d, angle, reach, t, apart_, nearest: double;
+    me: TPlan;
+    center: TVec;
+    half: TAxes;
     axes_, hisaxes: TAxes;
     c, x, y, q, last_: TVec;
     ok: boolean;
     text: string;
   begin
-    axes_ := InstAxes(InstOf(items[0]));
-    pick  := -2;
-    angle := 0;
-    pa    := 0;
-    pb    := 0;
-    for j := 0 to High(around) do
-      if around[j].guide and Turned(axis, axes_, InstAxes(InstOf(around[j].item)), d, a, b) then
-        if (pick = -2) or ((abs(d) < 0.0003) and (abs(angle) >= 0.0003)) then
+    pick    := -2;
+    angle   := 0;
+    pa      := 0;
+    pb      := 0;
+    lead    := 0;
+    nearest := 0;
+    for m := 0 to Max(0, High(Leads)) do
+    begin
+      n := 0;
+      if Leads <> nil then
+        n := Leads[m];
+      if n > High(items) then
+        continue;
+      axes_ := InstAxes(InstOf(items[n]));
+      for j := 0 to High(around) do
+        if around[j].guide and Turned(axis, axes_, InstAxes(InstOf(around[j].item)), d, a, b) then
         begin
-          pick  := j;
-          angle := d;
-          pa    := a;
-          pb    := b;
+          apart_ := j;     // ya van de mas cerca a mas lejos
+          if Leads <> nil then
+            apart_ := Len(Plus(around[j].plan.c, PlaceOf(items[n]), -1));
+          ok := abs(d) < 0.0003;
+          if (pick = -2) or (ok and (abs(angle) >= 0.0003)) or ((ok = (abs(angle) < 0.0003)) and (apart_ < nearest)) then
+          begin
+            pick    := j;
+            angle   := d;
+            pa      := a;
+            pb      := b;
+            lead    := n;
+            nearest := apart_;
+          end;
         end;
+    end;
+    axes_ := InstAxes(InstOf(items[lead]));
+    me    := mine;
+    if (Leads <> nil) and AxisSpot.BoxOf([items[lead]], center, half) then
+      me := PlanOf(center, half);
     if pick = -2 then
     begin
       if Turned(axis, axes_, Gizmo.Frame, angle, pa, pb) = False then
@@ -1162,8 +1195,8 @@ var
     // x: hacia donde mira; y: lo mismo, girado un cuarto
     x := axes_[pa];
     y := Cross(axis, x);
-    reach := Max(1.5, 1.6 * Max(mine.ext[0], Max(mine.ext[1], mine.ext[2])));
-    c := mine.c;
+    reach := Max(1.5, 1.6 * Max(me.ext[0], Max(me.ext[1], me.ext[2])));
+    c := me.c;
     Line(Plus(c, x, -reach), Plus(c, x, reach), WHITE, 2);
     q := Plus(Plus(Vec(0, 0, 0), x, cos(angle)), y, sin(angle));
     if ok then

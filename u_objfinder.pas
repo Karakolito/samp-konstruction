@@ -227,7 +227,7 @@ procedure SaveObjects(const ids: array of integer; keep: boolean);
 implementation
 
 uses
-  LazFileUtils, LazUTF8, LCLIntf, LCLType, gtadll, u_edit, u_materials, u_effects, u_gllabel, u_skin, u_rawpos, u_camerapanel, u_gamelight;
+  LazFileUtils, LazUTF8, LCLIntf, LCLType, gtadll, u_edit, u_materials, u_effects, u_gllabel, u_skin, u_rawpos, u_camerapanel, u_gamelight, u_gizmo, u_workaxes;
 
 const
   FIRST_OBJECT = 312;     // antes van los personajes, que no se crean como objetos
@@ -1357,6 +1357,33 @@ begin
   end;
 end;
 
+// La caja de algo recien creado: con los ejes propios nace girado como ellos. El giro es
+// alrededor de su origen, asi que tambien cambia de sitio su centro.
+procedure TurnedBox(const boxmin, boxmax: TCorner; out low, high: TCorner);
+var
+  axes: TAxes;
+  i, k: integer;
+  center, half: double;
+begin
+  low  := boxmin;
+  high := boxmax;
+  if WorkAxes.Active = False then
+    exit;
+  axes := WorkAxes.Axes;
+  for k := 0 to 2 do
+  begin
+    center := 0;
+    half   := 0;
+    for i := 0 to 2 do
+    begin
+      center := center + axes[i][k] * (boxmin[i] + boxmax[i]) / 2;
+      half   := half + Abs(axes[i][k]) * (boxmax[i] - boxmin[i]) / 2;
+    end;
+    low[k]  := center - half;
+    high[k] := center + half;
+  end;
+end;
+
 // Como un objeto, pero si antes hay algo en el centro de la vista se apoya ahi: uno grande
 // va lejos y quedaria bajo el suelo.
 procedure Twnd_objfinder.PrefabPlace(preview: TPrefabPreview; out place: TVector3f);
@@ -1365,20 +1392,22 @@ const
 var
   k: integer;
   away, reach: double;
+  low, high: TCorner;
 begin
-  PlaceAhead(True, preview.BoxMin, preview.BoxMax, preview.Radius, place);
+  TurnedBox(preview.BoxMin, preview.BoxMax, low, high);
+  PlaceAhead(True, low, high, preview.Radius, place);
   away  := 0;
   reach := 0;
   for k := 0 to 2 do
   begin
     away  := away + Sqr(FAhead[k] - Camera.Position[k]);
-    reach := reach + Sqr(place[k] + (preview.BoxMin[k] + preview.BoxMax[k]) / 2 - Camera.Position[k]);
+    reach := reach + Sqr(place[k] + (low[k] + high[k]) / 2 - Camera.Position[k]);
   end;
   if (away < Sqr(NEAREST)) or (away > reach) then
     exit;
   for k := 0 to 1 do
-    place[k] := FAhead[k] - (preview.BoxMin[k] + preview.BoxMax[k]) / 2;
-  place[2] := FAhead[2] - preview.BoxMin[2];
+    place[k] := FAhead[k] - (low[k] + high[k]) / 2;
+  place[2] := FAhead[2] - low[2];
 end;
 
 // Lo pone en el mapa, delante de la camara.
@@ -1814,8 +1843,11 @@ end;
 
 // Donde se crea un objeto. preview: el modelo, si se ha podido cargar.
 procedure Twnd_objfinder.NewPlace(preview: TModelPreview; id: integer; out place: TVector3f);
+var
+  low, high: TCorner;
 begin
-  PlaceAhead(preview.ID = id, preview.BoxMin, preview.BoxMax, preview.Radius, place);
+  TurnedBox(preview.BoxMin, preview.BoxMax, low, high);
+  PlaceAhead(preview.ID = id, low, high, preview.Radius, place);
 end;
 
 { ---- Vista previa en el mapa ---- }
@@ -2041,6 +2073,10 @@ begin
   FillChar(matrix, SizeOf(matrix), 0);
   for i := 0 to 3 do
     matrix[i][i] := 1;
+  if WorkAxes.Active and (FPrefabOn or (FSwap = False)) then
+    for i := 0 to 2 do
+      for k := 0 to 2 do
+        matrix[i][k] := WorkAxes.Axes[i][k];    // como quedara al crearlo
 
   if FPrefabOn then
   begin
@@ -2129,7 +2165,7 @@ begin
   id := PtrInt(FResults[index]);
 
   NewPlace(FView, id, place);
-  GtaEditor.insertobject(id, place[0], place[1], place[2]);
+  GtaEditor.insertobject(id, place[0], place[1], place[2], True);
   FStatus.Caption := Format('Created %s (ID %d).', [mainidelist[id].ModelName, id]);
 
   if GetKeyState(VK_CONTROL) >= 0 then

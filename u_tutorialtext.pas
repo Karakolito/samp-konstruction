@@ -210,7 +210,7 @@ const
     (topic: tpAxes; title: 'Axes at an angle'; text:
       'For something that is not straight with the map, like a house on a diagonal street.'#10 +
       'Pick it in the view~Click on the edge of a wall or a curb, and the arrows follow it.'#10 +
-      'The arrows, the rings, the turns of 90 degrees and the ruler use that angle.'#10 +
+      'The arrows, the rings, the turns of 90 degrees and the ruler use that angle, and new objects start with it.'#10 +
       '%axes%~Changes between these axes and the ones of the map.'),
 
     (topic: tpWorldMap; title: 'World Map'; text:
@@ -394,7 +394,7 @@ const
     (area: 'Camera'; name: 'Character'; text: 'Puts a person under the mouse: click to leave it there'),
     (area: 'Camera'; name: 'Vehicle'; text: 'Puts the vehicle of the right under the mouse: click to leave it there'),
     (area: 'Camera'; name: 'Copy all'; text: 'Copies the coordinates of all of them'),
-    (area: 'Axes'; name: 'Use these axes*'; text: 'On, the arrows follow this angle. Off, the map'),
+    (area: 'Axes'; name: 'Use these axes*'; text: 'On, the arrows and the new objects follow this angle. Off, the map'),
     (area: 'Axes'; name: 'Pick it in the view'; text: 'Then click on the edge of something straight: a wall, a curb'),
     (area: 'Axes'; name: 'Same angle as*'; text: 'Takes it from what you have selected'),
     (area: 'Map Settings'; name: 'Next'; text: 'Saves this and goes on to export the map'),

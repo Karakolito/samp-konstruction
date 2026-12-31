@@ -264,7 +264,8 @@ Regla (tecla R: al mover, siempre o apagada; también en "Editor Options"). Sale
 - Al girar, los grados que hay hasta el objeto más cercano, o con cuál ha quedado alineado.
 
 Con "Align with the ruler" (el imán), lo que se arrastra se ajusta a esas líneas al pasar cerca. Ctrl lo suelta y Shift usa
-en su lugar el ajuste a objetos cercanos. Las guías salen de los objetos marcados en el cuadro de abajo a la izquierda.
+en su lugar el ajuste a objetos cercanos. Al girar cada objeto en su sitio (Ctrl+Shift) se ajusta el que esté más cerca de quedar
+alineado, y en él se ve el ángulo. Las guías salen de los objetos marcados en el cuadro de abajo a la izquierda.
 
 En "Editor Options" > "Axes and ruler" se elige cada parte por separado; de fábrica están todas. "Show on the ruler":
 distancia a los lados, altura hasta el suelo, líneas, separación repetida y ángulo al girar. "Magnet of the ruler": si
@@ -294,7 +295,8 @@ El botón "Axes", junto a "Menu", pone los ejes en el ángulo de lo que se está
 recto con el mapa. "Pick it in the view" lo toma de la vista: un clic en un borde (una pared, un bordillo; el más cercano al ratón se
 ve en amarillo) o una línea trazada arrastrando. También se puede escribir en grados, ajustar con los botones de 1 y 0,1, o tomar el
 del objeto seleccionado; con "Take the slope too", además su inclinación. Los siguen las flechas, los anillos, Q/E, lo que se pega con
-Shift, la regla y los pasos del panel del objeto. Se guarda con el mapa, y N cambia entre esos ejes y los del mapa.
+Shift, la regla y los pasos del panel del objeto. Los objetos y prefabs que se crean nacen con ese giro, y los del pincel sin
+"Random turn" también miran hacia ahí. Se guarda con el mapa, y N cambia entre esos ejes y los del mapa.
 
 Si es mejor seguir a un objeto concreto, "Set as pivot" (V), en "Object options", hace de lo seleccionado el pivote: queda con
 una caja naranja y los ejes toman su giro en vez del del mapa, se elija lo que se elija. Lo siguen las flechas, los anillos,

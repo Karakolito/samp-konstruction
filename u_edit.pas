@@ -329,7 +329,8 @@ type
 		procedure addrecent(id: integer);
     function recentselected(first: integer): string;
     procedure FormShow(Sender: TObject);
-    procedure insertobject(ide: integer; px, py, pz: single);
+    // aligned: con el giro de los ejes propios (u_workaxes), si estan puestos
+    procedure insertobject(ide: integer; px, py, pz: single; aligned: boolean = False);
     procedure selectcreated(item: integer; more: boolean);
     procedure GlPanelDblClick(Sender: TObject);
     procedure FormCloseQuery(Sender: TObject; var CanClose: boolean);
@@ -8437,7 +8438,7 @@ begin
   refreshselectedobjectineditors;
 end;
 
-procedure TGtaEditor.insertobject(ide: integer; px, py, pz: single);
+procedure TGtaEditor.insertobject(ide: integer; px, py, pz: single; aligned: boolean);
 var
   iplidx: integer;
 begin
@@ -8482,6 +8483,8 @@ begin
     rux := 0;
     ruy := 0;
     ruz := 0;
+    if aligned and WorkAxes.Active then
+      SetGTARotation(clamp360(WorkAxes.Angle(0)), clamp360(WorkAxes.Angle(1)), clamp360(WorkAxes.Angle(2)));
 
     lod := -1;
 
@@ -8530,7 +8533,7 @@ begin
 
     if (modelid >= 0) and (modelid < 20000) then
     begin
-      insertobject(modelid, mouse3d[0], mouse3d[1], mouse3d[2]);
+      insertobject(modelid, mouse3d[0], mouse3d[1], mouse3d[2], True);
     end
     else
     begin
@@ -10247,7 +10250,7 @@ begin
     if Gizmo.Moves(k) then
       Include(axes, k);
   // sin Shift ni Ctrl, la regla: con uno mandan los demas objetos y con el otro, la mano
-  if slow and (snap = False) and (axisown = False) and (Ruler.Mode <> rmOff) and Ruler.Magnet then
+  if slow and (snap = False) and (Ruler.Mode <> rmOff) and Ruler.Magnet then
     alignruler(axes, Min(RULER_PIXELS * Gizmo.PixelSize, RULER_MAX));
 
   if snap and (Gizmo.Hot < ghRotX) then
@@ -10260,6 +10263,32 @@ begin
   moveaxisobjects;
 end;
 
+// Con Ctrl + Shift, uno de cada cosa que gira en su sitio (objeto suelto o prefab), para la
+// regla. Si giran juntos, nil. Con muchos bastan los primeros: se miran en cada imagen.
+function ownleads: TRulerLeads;
+const
+  MOST = 60;
+var
+  i, k: integer;
+  known: boolean;
+begin
+  Result := nil;
+  if axisown = False then
+    exit;
+  for i := 0 to Min(High(axisobjs), High(axisowns)) do
+  begin
+    known := False;
+    for k := 0 to High(Result) do
+      known := known or CompareMem(@axisowns[i], @axisowns[Result[k]], SizeOf(TVector3f));
+    if known then
+      continue;
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)] := i;
+    if Length(Result) = MOST then
+      exit;
+  end;
+end;
+
 // Corrige lo que se acaba de arrastrar para que quede alineado con lo que tiene cerca.
 procedure TGtaEditor.alignruler(axes: TSnapAxes; reach: double);
 const
@@ -10270,7 +10299,8 @@ var
   shift, around: TVec;
   sides: TAxes;
   rx, ry, rz: single;
-  angle: double;
+  angle, one: double;
+  leads: TRulerLeads;
 begin
   SetLength(mine, Length(axisobjs));
   for i := 0 to High(mine) do
@@ -10279,12 +10309,24 @@ begin
 
   if Gizmo.Turning(around) then
   begin
-    rx := axisobjs[0].rux;
-    ry := axisobjs[0].ruy;
-    rz := axisobjs[0].ruz;
-    Gizmo.TurnedAngles(axisobjs[0].rux, axisobjs[0].ruy, axisobjs[0].ruz, rx, ry, rz);
-    sides := AxesOf(rx, ry, rz);
-    angle := Ruler.AlignTurn(around, sides, DegToRad(TURN_REACH));
+    leads := ownleads;
+    if leads = nil then
+      SetLength(leads, 1);    // el primero
+    // todos giran lo mismo: se ajusta el que este mas cerca de quedar alineado
+    angle := DegToRad(TURN_REACH);
+    for i := 0 to High(leads) do
+      with axisobjs[leads[i]] do
+      begin
+        rx := rux;
+        ry := ruy;
+        rz := ruz;
+        Gizmo.TurnedAngles(rux, ruy, ruz, rx, ry, rz);
+        sides := AxesOf(rx, ry, rz);
+        if Ruler.AlignTurn(around, sides, Abs(angle), one) then
+          angle := one;
+      end;
+    if angle = DegToRad(TURN_REACH) then
+      angle := 0;
     if angle <> 0 then
     begin
       Gizmo.TurnMore(angle, axisrot[0], axisrot[1], axisrot[2]);
@@ -10331,6 +10373,9 @@ begin
         Include(axes, k);
   FillChar(around, SizeOf(around), 0);
   turning := Gizmo.Turning(around);
+  Ruler.Leads := nil;
+  if turning then
+    Ruler.Leads := ownleads;
   Ruler.Draw(GlPanel.Width, GlPanel.Height, axes, turning, around);
 end;
 

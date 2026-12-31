@@ -164,7 +164,7 @@ procedure CopyLook(source, target: TINST);
 implementation
 
 uses
-  u_edit, u_gllabel, u_texviewer, u_rawpos, u_gizmo, u_groups, u_materials;
+  u_edit, u_gllabel, u_texviewer, u_rawpos, u_gizmo, u_groups, u_materials, u_workaxes;
 
 const
   SIDE      = 512;       // el maximo de los dibujos desde arriba
@@ -960,6 +960,8 @@ begin
     exit;
 
   yaw := 0;
+  if WorkAxes.Active then
+    yaw := WorkAxes.Angle(2);     // sin giro al azar, como los demas objetos nuevos
   if RandomTurn then
     yaw := Random(3600) / 10;
   rx := 0;
