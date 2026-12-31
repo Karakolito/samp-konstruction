@@ -11,7 +11,6 @@
     CompleteSelection   elegida una pieza, quedan elegidas todas
     PrefabSelected      si lo elegido es justo un prefab, cual
     GetPose, SetPose    su sitio (el centro) y su giro, y ponerlo entero en otros
-    CarryPrefab         lleva las demas piezas tras una que ya se ha movido
 
   SelectPiece elige una sola pieza (Ctrl+Shift+clic). Mientras es lo unico elegido se trata como
   un objeto suelto, aunque sigue siendo del prefab: por eso, para un objeto de la seleccion, hay
@@ -79,7 +78,6 @@ function OtherPiece(ipl, item: integer): boolean;
 function PoseOf(inst: TINST): TPose;
 function GetPose(which: integer): TPose;
 procedure SetPose(which: integer; const pose: TPose);
-procedure CarryPrefab(inst: TINST; const before: TPose);
 
 function PrefabTag(inst: TINST): string;
 procedure TakePrefabTag(var text: string; inst: TINST);   // lo quita del comentario y lo aplica
@@ -828,8 +826,8 @@ begin
   end;
 end;
 
-// Mueve y gira todas las piezas, menos skip, como lo que va de before a after.
-procedure MoveRigid(which: integer; skip: TINST; const before, after: TPose);
+// Mueve y gira todas las piezas como lo que va de before a after.
+procedure MoveRigid(which: integer; const before, after: TPose);
 var
   i, k, L: integer;
   turning: boolean;
@@ -847,7 +845,7 @@ begin
   for i := 0 to High(city.IPL[L].InstObjects) do
   begin
     inst := city.IPL[L].InstObjects[i];
-    if (inst.prefab <> which) or (inst.added = False) or inst.deleted or (inst = skip) then
+    if (inst.prefab <> which) or (inst.added = False) or inst.deleted then
       continue;
     GtaEditor.makeundo(L, i, 1, 'edited');
     for k := 0 to 2 do
@@ -870,13 +868,7 @@ end;
 
 procedure SetPose(which: integer; const pose: TPose);
 begin
-  MoveRigid(which, nil, GetPose(which), pose);
-end;
-
-procedure CarryPrefab(inst: TINST; const before: TPose);
-begin
-  if PlacedName(inst.prefab) <> '' then
-    MoveRigid(inst.prefab, inst, before, PoseOf(inst));
+  MoveRigid(which, GetPose(which), pose);
 end;
 
 { ---- Codigo ---- }

@@ -62,8 +62,7 @@ const
       'Rings~Turn it. The white one turns it the way you see it.'#10 +
       'Shift~While you drag: snaps to nearby objects, and turns 5 by 5 degrees.'#10 +
       'Ctrl~While you drag: ten times slower.'#10 +
-      '%turn_left% / %turn_right%~Turns it 90 degrees.'#10 +
-      'If you do not see the arrows, turn on "Toggle Axis" in "Editor Options".'),
+      '%turn_left% / %turn_right%~Turns it 90 degrees.'),
     (topic: tpSelected; title: 'What you can do with it'; text:
       '%copy% / %paste%~Copies it, and pastes it in the same place: then move the copy.'#10 +
       '%delete%~Deletes it, also if it is of the game.'#10 +
@@ -240,7 +239,7 @@ const
       'Click~On a texture: keeps it in "Recent", in the Texture Finder.'#10 +
       'Right-click~Keeps it in "Saved".'));
 
-  TIPS: array[0..157] of TTip = (
+  TIPS: array[0..156] of TTip = (
     (area: 'view'; name: #$E2#$89#$A1'  Menu'; text:
       'Opens the menu: save, load or export the map, the options and the keys. Esc does the same'),
     (area: 'Menu'; name: 'Map Options'; text: 'Save, load, import or export the map'),
@@ -307,7 +306,6 @@ const
     (area: 'Objects'; name: 'Show colls'; text:
       'The collisions of the map of the game. They have to be loaded: see the first panel'),
     (area: 'Objects'; name: 'Wireframe colls'; text: 'Only their lines'),
-    (area: 'Axes and ruler'; name: 'Toggle Axis'; text: 'The arrows and rings to move and turn what is selected'),
     (area: 'Axes and ruler'; name: 'Axis follows view'; text:
       'The arrows stay in the part of the object you are looking at, for big ones'),
     (area: 'Axes and ruler'; name: 'Ruler'; text: 'Distances and lines that help you to align'),

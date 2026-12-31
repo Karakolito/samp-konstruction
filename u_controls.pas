@@ -137,9 +137,6 @@ begin
   AddBinds(s, hkRuler, hkAxes);
   Finish(s);
 
-  s := Start('Dragging without the axes');
-  AddBinds(s, hkMode1, hkMode5);
-  Finish(s);
 end;
 
 function Twnd_controls.Start(const title_: string): TKeySection;

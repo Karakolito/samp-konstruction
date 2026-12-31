@@ -175,7 +175,6 @@ type
 		oyea:      TMemo;
 		cb_showlod: TCheckBox;
     cb_wire: TCheckBox;
-    cb_axis: TCheckBox;
     cb_axisfollow: TCheckBox;   // los ejes se deslizan por el objeto; ver u_axisspot
     cb_effects: TCheckBox;   // particulas
     cb_objanim: TCheckBox;   // objetos animados
@@ -197,14 +196,6 @@ type
 
 		procedure switch2img(imgidx: integer);
 
-    function ScreenVectorIntersectWithPlaneXY(const aScreenPoint: TVector; const z: single; var intersectPoint: TVector): boolean;
-
-    function MouseWorldPos(x, y: integer): TVector;
-    function ScreenVectorIntersectWithPlane(const aScreenPoint: TVector; const planePoint, planeNormal: TVector; var intersectPoint: TVector): boolean;
-    function ScreenToVector(const aPoint: TVector): TVector;
-    function ScreenToWorld(const aPoint: TVector): TVector;
-
-    procedure performmousemoving(X, Y: integer);
     procedure CloneSelection(switchnewobj: boolean);
 
 		function importreadwriter: boolean;   // False si no habia nada
@@ -230,7 +221,6 @@ type
     procedure cariconClick(Sender: TObject);
     procedure updateicons;
     procedure axischanged;
-    procedure setmousemode(mode: integer);
     function objectexists(ipl, item: integer): boolean;
     procedure changeobjectid(ipl, item, id: integer);
     procedure nudgeselection(dx, dy, dz, turnx, turny, turnz: single);
@@ -478,15 +468,6 @@ type
 	Tlodarray = array[0..32] of Tlodinfo;
 
 const
-	SCREEN_NONE    = 0;
-	SCREEN_XYPLANE = 1;
-	SCREEN_XZPLANE = 2;
-	SCREEN_YZPLANE = 3;
-	SCREEN_XAXIS   = 4;
-	SCREEN_YAXIS   = 5;
-	SCREEN_ZAXIS   = 6;
-	SCREEN_SCREEN  = 7;
-
 	X = 0.525731112119133606;
 	Z = 0.850650808352039932;
 
@@ -501,7 +482,6 @@ var
 	// Lo deshecho, a la par: como estaba cada objeto y su linea de undostack.
 	redostates, redosteps: TStringList;
 
-	blobs: single = 0.02;
 	nudgemp: single = 0.02;   // pasos del panel "Object": unidades...
 	nudgerotmp: single = 1;   // ...y grados
 
@@ -709,8 +689,6 @@ $F1AB07
 
   tindices: array [0..19] of array [0..2] of GLint = ((0, 4, 1), (0, 9, 4), (9, 5, 4), (4, 5, 8), (4, 8, 1), (8, 10, 1), (8, 3, 10), (5, 3, 8), (5, 2, 3), (2, 7, 3), (7, 10, 3), (7, 6, 10), (7, 11, 6), (11, 0, 6), (0, 1, 6), (6, 1, 10), (9, 0, 11), (9, 11, 2), (9, 2, 5), (7, 2, 11));
 
-  cursorseen: boolean = True;
-
   GtaEditor: TGtaEditor;
   GtaObject: Tmediastoreparent;
 
@@ -718,8 +696,6 @@ $F1AB07
 
   newtonshapes: array[0..60000,0..1] of PNewtonCollision;
   newtonvehicles: array[0..2000] of PNewtonBody;
-
-  mousecontrol: boolean = False;
 
   // Seleccion arrastrando: Shift con el boton izquierdo apretado fuera de los ejes.
   leftheld:     boolean = False;   // boton izquierdo apretado en la vista, sin eje
@@ -782,9 +758,6 @@ $F1AB07
   escused:    boolean = False;          // ese ESC ha cerrado un panel
   optionrow:  integer = -1;      // fila de la primera casilla del cuadro de controles
   hinthover:  integer = -1;      // fila del cuadro de controles bajo el puntero
-  showaxis:   boolean = True;    // casilla Toggle Axis
-  mousemode:   integer = 0;       // que hace arrastrar sin los ejes (teclas 1 a 4)
-  mouseauto:   boolean = True;    // lo eligen el boton del raton y Ctrl (tecla 5)
   framescale: single = 1.0;   // duracion de la imagen anterior; 1 = a 60 FPS
   panelpending: boolean = False; // falta mostrar en el panel lo que se ha movido
   movacc: single = 1.0;
@@ -837,11 +810,6 @@ $F1AB07
   zoom:    single = 50;
   zoomadd: single = 0;
 
-  StartV:      TVector3d;
-  MouseButton: integer;
-  MouseXVal, MouseYVal: integer;
-	Speed, MoveMode, AxisMode: byte;
-
   CenX, CenY, CenZ: glFloat;
 
   texturegallery: TTextureGallery;
@@ -866,7 +834,6 @@ $F1AB07
   MatSpecular: array [0..3] of GLfloat = (1.0, 1.0, 1.0, 1.0);
   MatShine:    GLfloat = 30.0;
 
-  lastMouseWorldPos: Tvector;
 
 const
   CAMERA_SPEED = 0.005;
@@ -982,125 +949,6 @@ begin
   if (wnd_object <> nil) and wnd_object.Visible then
     wnd_object.Reload;
 end;
-
-procedure ScreenToWorldCoordsDrag(X, Y: double; var OutV: TVector3d);
-var
-  Proj:     TMatrix4d;
-  Modl:     TMatrix4d;
-  ViewPort: TVector4i;
-  FindV, NearV, DiffV: TVector3d;
-begin
-  //  wglMakeCurrent(dc, rc);
-
-  glGetDoublev(GL_PROJECTION_MATRIX, @Proj);
-  glGetDoublev(GL_MODELVIEW_MATRIX, @Modl);
-  glGetIntegerv(GL_VIEWPORT, @ViewPort);
-  Modl[3][0] := 0;
-  Modl[3][1] := 0;
-  Modl[3][2] := 0;
-  Y := Viewport[3] - Y - 1;
-
-  gluUnProject(X, Y, 0, Modl, Proj, ViewPort, @NearV[0], @NearV[1], @NearV[2]);
-  gluUnProject(X, Y, 1, Modl, Proj, ViewPort, @DiffV[0], @DiffV[1], @DiffV[2]);
-
-  DiffV[0] := DiffV[0] - NearV[0];
-  DiffV[1] := DiffV[1] - NearV[1];
-  DiffV[2] := DiffV[2] - NearV[2];
-
-  FindV[2] := CenZ - NearV[2];
-  FindV[0] := NearV[0] + (FindV[2] / DiffV[2]) * DiffV[0];
-  FindV[1] := NearV[1] + (FindV[2] / DiffV[2]) * DiffV[1];
-
-  OutV[0] := NearV[0] + FindV[0];
-  OutV[1] := NearV[1] + FindV[1];
-  OutV[2] := NearV[2] + FindV[2];
-end;
-
-procedure ScreenToWorldCoords(X, Y: double; ObjV: TVector3d; inMode: byte; var OutV: TVector3d);
-var
-  Proj:     TMatrix4d;
-  Modl:     TMatrix4d;
-  ViewPort: TVector4i;
-  FindV, NearV, DiffV: TVector3d;
-begin
-  //  wglMakeCurrent(dc, rc);
-
-  glGetDoublev(GL_PROJECTION_MATRIX, @Proj);
-  glGetDoublev(GL_MODELVIEW_MATRIX, @Modl);
-  glGetIntegerv(GL_VIEWPORT, @ViewPort);
-  Y := Viewport[3] - Y - 1;
-
-  gluUnProject(X, Y, 0, Modl, Proj, ViewPort, @NearV[0], @NearV[1], @NearV[2]);
-  gluUnProject(X, Y, 1, Modl, Proj, ViewPort, @DiffV[0], @DiffV[1], @DiffV[2]);
-
-  DiffV[0] := DiffV[0] - NearV[0];
-  DiffV[1] := DiffV[1] - NearV[1];
-  DiffV[2] := DiffV[2] - NearV[2];
-
-  case inMode of
-    SCREEN_XYPLANE:
-    begin
-      FindV[2] := ObjV[2] - NearV[2];
-      FindV[0] := NearV[0] + (FindV[2] / DiffV[2]) * DiffV[0];
-      FindV[1] := NearV[1] + (FindV[2] / DiffV[2]) * DiffV[1];
-
-      OutV[0] := NearV[0] + FindV[0];
-      OutV[1] := NearV[1] + FindV[1];
-      OutV[2] := NearV[2] + FindV[2];
-    end;
-    SCREEN_XZPLANE:
-    begin
-      FindV[1] := ObjV[1] - NearV[1];
-      FindV[0] := NearV[0] + (FindV[1] / DiffV[1]) * DiffV[0];
-      FindV[2] := NearV[2] + (FindV[1] / DiffV[1]) * DiffV[2];
-
-      OutV[0] := NearV[0] + FindV[0];
-      OutV[1] := NearV[1] + FindV[1];
-      OutV[2] := NearV[2] + FindV[2];
-    end;
-    SCREEN_YZPLANE:
-    begin
-      FindV[0] := ObjV[0] - NearV[0];
-      FindV[1] := NearV[1] + (FindV[0] / DiffV[0]) * DiffV[1];
-      FindV[2] := NearV[2] + (FindV[0] / DiffV[0]) * DiffV[2];
-
-      OutV[0] := NearV[0] + FindV[0];
-      OutV[1] := NearV[1] + FindV[1];
-      OutV[2] := NearV[2] + FindV[2];
-    end;
-	SCREEN_XAXIS:
-    begin
-      FindV[1] := ObjV[1] - NearV[1];
-      FindV[2] := ObjV[2] - NearV[2];
-      FindV[0] := NearV[0] + (FindV[2] / DiffV[2]) * DiffV[0];
-
-      OutV[0] := NearV[0] + FindV[0];
-      OutV[1] := NearV[1] + FindV[1];
-      OutV[2] := NearV[2] + FindV[2];
-    end;
-    SCREEN_YAXIS:
-    begin
-      FindV[0] := ObjV[0] - NearV[0];
-      FindV[2] := ObjV[2] - NearV[2];
-      FindV[1] := NearV[1] + (FindV[2] / DiffV[2]) * DiffV[1];
-
-      OutV[0] := NearV[0] + FindV[0];
-      OutV[1] := NearV[1] + FindV[1];
-      OutV[2] := NearV[2] + FindV[2];
-    end;
-    SCREEN_ZAXIS:
-    begin
-      FindV[0] := ObjV[0] - NearV[0];
-      FindV[1] := ObjV[1] - NearV[1];
-      FindV[2] := NearV[2] + (FindV[1] / DiffV[1]) * DiffV[2];
-
-      OutV[0] := NearV[0] + FindV[0];
-      OutV[1] := NearV[1] + FindV[1];
-      OutV[2] := NearV[2] + FindV[2];
-    end;
-  end;
-end;
-
 
 procedure ScanLinesFromRaw(stream: Tstream; Bitmap: TBitmap; linebytes: integer);
 var
@@ -1764,7 +1612,7 @@ begin
       if nudging = False then
       begin
         // al soltar las flechas empieza otro paso de deshacer
-        if (mmp <> 10) and (mousecontrol = False) then
+        if mmp <> 10 then
           makeundogroup();
         mmp := 10;
       end;
@@ -4406,19 +4254,12 @@ begin
   AxisPicker.LetGo;
   if leftheld then
     endsweep;
-  if mousecontrol or Gizmo.Dragging then
+  if Gizmo.Dragging then
   begin
-    mousecontrol := False;
     Gizmo.EndDrag;
     if panelpending then
       updateeditorfromipl;
     makeundogroup;
-  end;
-  // el puntero: performmousemoving y axiscursor lo esconden
-  if cursorseen = False then
-  begin
-    ShowCursor(True);
-    cursorseen := True;
   end;
   axishidden   := False;
   axiscentered := False;
@@ -4597,7 +4438,7 @@ begin
   // estas valen tambien con Shift, Alt o Ctrl de mas, como al mirar o volar; al escribir, no:
   // Shift+Insert pega
   if (hk = hkNone) and ((gcp and FlyKey(key)) = False) and not (ActiveControl is TCustomEdit) and
-    (HotkeyLoose(key, Shift) in [hkInsert, hkClone, hkCloneMove, hkMode1..hkMode5]) then
+    (HotkeyLoose(key, Shift) in [hkInsert, hkClone, hkCloneMove]) then
     hk := HotkeyLoose(key, Shift);
 
   // las del menu, que valen tambien dentro de el y antes de cargar el juego
@@ -4734,9 +4575,6 @@ begin
       end;
       hkHide:   hideselection;
       hkUnhide: showhidden;
-      hkMode1..hkMode5:
-        if (ActiveControl is TListBox) = False then
-          setmousemode(Ord(hk) - Ord(hkMode1));
     end;
     // las de mover, solo con Alt: Windows buscaria un menu con esa letra y sonaria un aviso
     if (hk <> hkNone) and (not (hk in NUDGE_KEYS) or (ssAlt in Shift)) then
@@ -4777,7 +4615,6 @@ end;
 procedure TGtaEditor.GlPanelMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
 var
   i:    integer;
-  ObjV: TVector3d;
   nkey: word;
   v:    TVector;
 	pickres: Tvector;
@@ -4956,11 +4793,7 @@ begin
           clickrepeat := ckGroup;   // el eje tapa el objeto, que puede ser de un grupo
         exit;
       end;
-    mousecontrol := False;
-  end
-  else
-    // tampoco el objeto que se elige con este mismo clic
-    mousecontrol := (Sender = nil) or (showaxis = False);
+  end;
 
   if (Sender <> nil) and (button = mbLeft) and (gcp = False) then
   begin
@@ -4971,57 +4804,17 @@ begin
       if objectexists(loword(picked), hiword(picked)) and
         (PlacedName(city.IPL[loword(picked)].InstObjects[hiword(picked)].prefab) <> '') then
       begin
-        mousecontrol := False;
         SelectPiece(loword(picked), hiword(picked));
         exit;
       end;
     end;
     if ssShift in Shift then
     begin
-      mousecontrol := False;
       sweepbegin(X, Y);
       exit;
     end;
   end;
-  MouseXVal    := X;
-  MouseYVal    := Y;
-
   mouse3d := GetOpenGLPos(X, Y);
-
-  if selipl <> 0 then
-	begin
-
-    MouseButton := 1;
-
-		ObjV[0] := city.IPL[selipl].InstObjects[selitem].Location[0];
-    ObjV[1] := city.IPL[selipl].InstObjects[selitem].Location[1];
-    ObjV[2] := city.IPL[selipl].InstObjects[selitem].Location[2];
-
-    if Button = mbMiddle then
-      MoveMode := SCREEN_ZAXIS
-    else
-      MoveMode := SCREEN_XYPLANE;
-
-    ScreenToWorldCoords(X, Y, ObjV, MoveMode, StartV);
-
-{    oyea.Lines.Add(format('(%0.4f %0.4f %0.4f)' + #10 + #13 + '(%0.4f, %0.4f, %0.4f)' + #10 + #13 + '(%0.4f, %0.4f, %0.4f) E', [
-
-ObjV[0],
-ObjV[1],
-ObjV[2],
-
-city.IPL[selipl].InstObjects[selitem].Location[0],
-city.IPL[selipl].InstObjects[selitem].Location[1],
-city.IPL[selipl].InstObjects[selitem].Location[2],
-
-StartV[0],
-StartV[1],
-StartV[2]
-
-]
-));}
-
-  end;
 
   if single and cyclinghere(X, Y) then
     picked := MakeLong(selipl, selitem)   // sigue el de detras, aunque tape otro
@@ -5034,10 +4827,7 @@ StartV[2]
 
   // Ctrl sobre un objeto agrupado o de un prefab: entero
   if (Sender <> nil) and (ssCtrl in Shift) and pickgroup(picked) then
-  begin
-    mousecontrol := False;
     exit;
-  end;
 
   selipl  := loword(picked);
 	selitem := hiword(picked);
@@ -5096,9 +4886,6 @@ begin
 	Reg := TRegistry.Create;
 	Reg.RootKey := HKEY_CURRENT_USER;
 	Reg.OpenKey(editor_regkey, False);
-	if Reg.ValueExists('autokeys') then
-		mouseauto:= Reg.readbool('autokeys');
-
 	Snapper.Mine := not Reg.ValueExists('snap_created') or Reg.readbool('snap_created');
 	Snapper.Map  := not Reg.ValueExists('snap_map') or Reg.readbool('snap_map');
 
@@ -5116,8 +4903,6 @@ begin
 			if Reg.readinteger('ruler_off') and (1 shl Ord(part)) <> 0 then
 				Exclude(Ruler.Parts, part);
 
-	if Reg.ValueExists('show_axis') then
-		cb_axis.checked:= Reg.readbool('show_axis');
 	if Reg.ValueExists('axis_follow') then
 		cb_axisfollow.checked:= Reg.readbool('axis_follow');
 	axischanged;
@@ -5531,27 +5316,10 @@ end;
 
 procedure TGtaEditor.axischanged;
 begin
-  showaxis := cb_axis.Checked;
   AxisSpot.Follow := cb_axisfollow.Checked;
   Gizmo.ShowPivot := AxisSpot.Follow;   // sin deslizarse, los ejes ya estan ahi
   Gizmo.EndDrag;
   Gizmo.Hot := ghNone;
-end;
-
-// Teclas 1 a 5: que hace arrastrar un objeto cuando no se ven los ejes.
-procedure TGtaEditor.setmousemode(mode: integer);
-const
-  NAMES: array[0..4] of string = ('move on the ground', 'move up and down', 'turn', 'tilt', 'automatic');
-begin
-  mouseauto := mode = 4;
-  if mouseauto then
-    mousemode := 0
-  else
-    mousemode := mode;
-  if showaxis then
-    ShowToast('Mouse modes need Toggle Axis off')
-  else
-    ShowToast('Mouse mode: ' + NAMES[mode]);
 end;
 
 function TGtaEditor.objectexists(ipl, item: integer): boolean;
@@ -7271,10 +7039,6 @@ begin
 end;
 
 procedure TGtaEditor.GlPanelMouseMove(Sender: TObject; Shift: TShiftState; X, Y: integer);
-var
-  OutV, ObjV: TVector3d;
-  SendV:      Tvector3f;
-  newPos:     Tvector;
 begin
 
   // normal world mode
@@ -7299,26 +7063,7 @@ begin
     exit;
   end;
 
-  // El arrastre de objetos lo atiende dragobject, una vez por imagen.
-
-{
-  newPos:= MouseWorldPos(x, y);
-
-//  if Assigned(currentPick) and (VectorNorm(lastMouseWorldPos)<>0) then
-//  currentPick.Position.Translate(VectorSubtract(newPos, lastMouseWorldPos));
-
-  SendV[0] := newPos[0] - lastMouseWorldPos[0];
-  SendV[1] := newPos[1] - lastMouseWorldPos[1];
-  SendV[2] := newPos[2] - lastMouseWorldPos[2];
-
-
-	city.IPL[selipl].InstObjects[selitem].Location[0] := city.IPL[selipl].InstObjects[selitem].Location[0] + SendV[0];
-  city.IPL[selipl].InstObjects[selitem].Location[1] := city.IPL[selipl].InstObjects[selitem].Location[1] + SendV[1];
-  city.IPL[selipl].InstObjects[selitem].Location[2] := city.IPL[selipl].InstObjects[selitem].Location[2] + SendV[2];
-
-  lastMouseWorldPos:= newPos;
-}
-
+  // Los ejes y la seleccion con Shift los atiende dragobject, una vez por imagen.
 end;
 
 procedure TGtaEditor.renderpredabbtnClick(Sender: TObject);
@@ -7537,13 +7282,6 @@ begin
     updateeditorfromipl;
   makeundogroup();
 
-  if cursorseen = False then
-  begin
-    ShowCursor(True);
-    cursorseen := True;
-  end;
-
-
   GlPanel.Cursor := crDefault;
   if button <> mbRight then
     axiscursor;
@@ -7558,10 +7296,7 @@ begin
   begin
     nkey := VK_RBUTTON;
     FormKeyUp(Sender, nkey, Shift);
-    exit;
   end;
-
-  mousecontrol := False;
 end;
 
 
@@ -8325,13 +8060,6 @@ begin
   if (key = HotkeyCode(hkPivot)) or (key = HotkeyCode(hkAxes)) or (key = HotkeyCode(hkFullScreen)) then
     turnheld := False;
 
-
-  if cursorseen = False then
-  begin
-    ShowCursor(True);
-    cursorseen := True;
-  end;
-
   if ((key = VK_RBUTTON) or (key = VK_MENU) or (key = HotkeyCode(hkLook))) and (gcp = True) then
   begin
     // si no, al soltar ALT Windows abriria el menu de la ventana
@@ -8544,7 +8272,6 @@ begin
 
   // map has been edited.
   mapedited();
-  mousecontrol := False;
 
   refreshselectedobjectineditors();
 
@@ -8783,8 +8510,6 @@ begin
 	Reg := TRegistry.Create;
 	Reg.RootKey := HKEY_CURRENT_USER;
 	Reg.OpenKey(editor_regkey, true);
-	Reg.writebool('autokeys', mouseauto);
-	Reg.writebool('show_axis', cb_axis.checked);
 	Reg.writebool('axis_follow', cb_axisfollow.checked);
 	Reg.writebool('show_effects', cb_effects.checked);
 	Reg.writebool('show_notes', opt_tagnotes);
@@ -9540,27 +9265,6 @@ begin
 	NewtonWorldForEachBodyDo(nWorld, DebugShowBodyCollision_POLY);
 end;
 
-function TGtaEditor.MouseWorldPos(x, y: integer): TVector;
-var
-  v, pickres: TVector;
-begin
-  y := glpanel.Height - y;
-
-  geometry.SetVector(v, city.IPL[selipl].InstObjects[selitem].Location[0], city.IPL[selipl].InstObjects[selitem].Location[1], 0);
-
-  ScreenVectorIntersectWithPlaneXY(v, city.IPL[selipl].InstObjects[selitem].Location[2], pickres);
-
-  Result := pickres;
-end;
-
-function TGtaEditor.ScreenVectorIntersectWithPlaneXY(const aScreenPoint: TVector; const z: single; var intersectPoint: TVector): boolean;
-begin
-
-  Result := ScreenVectorIntersectWithPlane(aScreenPoint, geometry.VectorMake(0, 0, z), ZHmgVector, intersectPoint);
-  intersectPoint[3] := 0;
-
-end;
-
 procedure TGtaEditor.renderbackground;
 var
   w, h: integer;
@@ -9605,38 +9309,6 @@ begin
     glDepthMask(True);
 
   end;
-end;
-
-function TGtaEditor.ScreenVectorIntersectWithPlane(const aScreenPoint, planePoint, planeNormal: TVector; var intersectPoint: TVector): boolean;
-var
-  v: TVector;
-begin
-
-  geometry.SetVector(v, ScreenToVector(aScreenPoint));
-  Result := geometry.RayCastPlaneIntersect(geometry.VectorMake(Camera.Position[0], Camera.Position[1], Camera.Position[2]), v, planePoint, planeNormal, @intersectPoint);
-  intersectPoint[3] := 1;
-
-end;
-
-function TGtaEditor.ScreenToVector(const aPoint: TVector): TVector;
-begin
-  Result    := geometry.VectorSubtract(ScreenToWorld(aPoint), geometry.VectorMake(Camera.Position[0], Camera.Position[1], Camera.Position[2]));
-  Result[3] := 0;
-end;
-
-function TGtaEditor.ScreenToWorld(const aPoint: TVector): TVector;
-var
-  proj, mv: THomogeneousDblMatrix;
-  x, y, z:  double;
-begin
-{
-      SetMatrix(proj, ProjectionMatrix);
-      SetMatrix(mv, ModelViewMatrix);
-      gluUnProject(aPoint[0], aPoint[1], aPoint[2],
-                   mv, proj, PHomogeneousIntVector(@FViewPort)^,
-                   @x, @y, @z);
-      SetVector(Result, x, y, z);
-}
 end;
 
 function bla: tvector;
@@ -9885,7 +9557,7 @@ var
 begin
   GetCursorPos(pt);
   pt := GlPanel.ScreenToClient(pt);
-  if (maploaded = False) or inmenu or RawPlacer.Active or Painter.Active or PathMaker.TakesClicks or gcp or sweeping or mousecontrol or Gizmo.Dragging or pnl_addide.Visible or
+  if (maploaded = False) or inmenu or RawPlacer.Active or Painter.Active or PathMaker.TakesClicks or gcp or sweeping or Gizmo.Dragging or pnl_addide.Visible or
     (pt.x < 0) or (pt.y < 0) or (pt.x >= GlPanel.Width) or (pt.y >= GlPanel.Height) or
     overlayat(pt.x, pt.y) or (HintAt(pt.x, pt.y) >= 0) then
   begin
@@ -10139,28 +9811,19 @@ var
 begin
   if leftheld and (keys[VK_LBUTTON] <= 13) then
     endsweep; // se solto sin que llegara el aviso
-  if (mousecontrol = False) and (showaxis = False) and (leftheld = False) then
-    exit;
   GetCursorPos(pt);
   pt := GlPanel.ScreenToClient(pt);
 
   if leftheld and (gcp = False) and (keys[vk_shift] > 13) then
   begin
     if sweeping = False then // Shift se pulso con el boton ya apretado
-    begin
-      mousecontrol := False;
       sweepbegin(pt.x, pt.y);
-    end;
     sweepselect(pt.x, pt.y);
   end
   else
     sweeping := False;
 
-  if showaxis then
-    trackaxis(pt.x, pt.y);
-  if mousecontrol = False then
-    exit;
-  performmousemoving(pt.x, pt.y);
+  trackaxis(pt.x, pt.y);
 end;
 
 // Si se estan cambiando las texturas de un objeto, en drawplace o en drawground: no se dibuja nada encima del mapa.
@@ -10180,7 +9843,7 @@ var
   shown: array of TMapItem;
 begin
   Result := False;
-  if (showaxis = False) or cleanview or Painter.Active or PathMaker.TakesClicks or AxisPicker.Active then
+  if cleanview or Painter.Active or PathMaker.TakesClicks or AxisPicker.Active then
     exit;
 
   if Gizmo.Dragging = False then
@@ -10616,7 +10279,7 @@ begin
   end
   else
   begin
-    if showaxis and (Length(axisobjs) > 0) then
+    if Length(axisobjs) > 0 then
     begin
       Add(KeyHint('Drag', 'Move', False));
       Add(KeyHint('Shift', 'Snap to nearby objects', shift));
@@ -10684,235 +10347,6 @@ begin
     HideHints
   else
     DrawHints(GlPanel.Width, GlPanel.Height, rows, hinthover);
-end;
-
-procedure TGtaEditor.performmousemoving(X, Y: integer);
-var
-  oldpos: Tpoint;
-  OutV, ObjV: TVector3d;
-  SendV:      Tvector3f;
-  newPos:     Tvector;
-
-  rect: Trect;
-  middleX, middleY: integer;
-
-  mx, my: integer;
-  chead:  single;
-  before: TPose;
-
-begin
-
-  if mousecontrol = False then
-    exit;
-
-  if selipl = 0 then
-    exit;
-
-try
-	if city.IPL[selipl].InstObjects[selitem].added = False then
-		exit;
-
-except
-	exit;
-end;
-
-  //  GlPanel.Cursor:= crNone;
-
-  mx := MouseXVal - X;
-  my := MouseYVal - Y;
-
-  if (mx = 0) and (my = 0) then
-    exit; // nothing changed.
-
-  before := PoseOf(city.IPL[selipl].InstObjects[selitem]);
-  chead := camera.getheading;
-
-  if mouseauto = True then
-  begin
-
-    if (MoveMode = SCREEN_ZAXIS) then
-    begin // middle mouse button
-
-      if keys[vk_control] > 13 then
-      begin
-        mousemode := 3;
-      end
-      else
-      begin
-        mousemode := 1;
-      end;
-
-    end
-    else
-    begin
-
-      if keys[vk_control] > 13 then
-      begin
-        mousemode := 2;
-      end
-      else
-      begin
-        mousemode := 0;
-      end;
-
-    end;
-
-  end;
-
-
-  if mousemode = 3 then
-  begin
-    if my <> 0 then
-		begin
-			makeundo(selipl, selitem, 1, 'edited');
-			city.IPL[selipl].InstObjects[selitem].rux := city.IPL[selipl].InstObjects[selitem].rux + my * blobs * 3;
-			city.IPL[selipl].InstObjects[selitem].SetGTARotation(city.IPL[selipl].InstObjects[selitem].rux, city.IPL[selipl].InstObjects[selitem].ruy, city.IPL[selipl].InstObjects[selitem].ruz);
-		end;
-
-		if mx <> 0 then
-		begin
-			makeundo(selipl, selitem, 1, 'edited');
-			city.IPL[selipl].InstObjects[selitem].ruy := city.IPL[selipl].InstObjects[selitem].ruy + mx * blobs * 3;
-			city.IPL[selipl].InstObjects[selitem].SetGTARotation(city.IPL[selipl].InstObjects[selitem].rux, city.IPL[selipl].InstObjects[selitem].ruy, city.IPL[selipl].InstObjects[selitem].ruz);
-		end;
-	end;
-
-	if mousemode = 1 then
-	begin
-		if my < 0 then
-		begin
-			makeundo(selipl, selitem, 1, 'edited');
-			city.IPL[selipl].InstObjects[selitem].Location[2] := city.IPL[selipl].InstObjects[selitem].Location[2] - (cos(chead) * my * blobs);
-		end;
-
-		if my > 0 then
-		begin
-			makeundo(selipl, selitem, 1, 'edited');
-			city.IPL[selipl].InstObjects[selitem].Location[2] := city.IPL[selipl].InstObjects[selitem].Location[2] - (cos(chead) * my * blobs);
-		end;
-	end;
-
-
-	if mousemode = 2 then
-	begin
-		if mx <> 0 then
-		begin
-			makeundo(selipl, selitem, 1, 'edited');
-			city.IPL[selipl].InstObjects[selitem].ruz := city.IPL[selipl].InstObjects[selitem].ruz + mx * blobs * 3;
-			city.IPL[selipl].InstObjects[selitem].SetGTARotation(city.IPL[selipl].InstObjects[selitem].rux, city.IPL[selipl].InstObjects[selitem].ruy, city.IPL[selipl].InstObjects[selitem].ruz);
-		end;
-	end;
-
-
-
-	if mousemode = 0 then
-	begin
-		// left
-		if mx < 0 then
-		begin
-			makeundo(selipl, selitem, 1, 'edited');
-			city.IPL[selipl].InstObjects[selitem].Location[0] := city.IPL[selipl].InstObjects[selitem].Location[0] + (cos(chead + 1.57079633) * mx * blobs);
-			city.IPL[selipl].InstObjects[selitem].Location[1] := city.IPL[selipl].InstObjects[selitem].Location[1] + (sin(chead + 1.57079633) * mx * blobs);
-		end;
-
-		// right
-		if mx > 0 then
-		begin
-			makeundo(selipl, selitem, 1, 'edited');
-			city.IPL[selipl].InstObjects[selitem].Location[0] := city.IPL[selipl].InstObjects[selitem].Location[0] + (cos(chead + 1.57079633) * mx * blobs);
-			city.IPL[selipl].InstObjects[selitem].Location[1] := city.IPL[selipl].InstObjects[selitem].Location[1] + (sin(chead + 1.57079633) * mx * blobs);
-		end;
-
-		if my < 0 then
-		begin
-			makeundo(selipl, selitem, 1, 'edited');
-			city.IPL[selipl].InstObjects[selitem].Location[0] := city.IPL[selipl].InstObjects[selitem].Location[0] + (cos(chead) * my * blobs);
-			city.IPL[selipl].InstObjects[selitem].Location[1] := city.IPL[selipl].InstObjects[selitem].Location[1] + (sin(chead) * my * blobs);
-		end;
-
-		if my > 0 then
-		begin
-			makeundo(selipl, selitem, 1, 'edited');
-      city.IPL[selipl].InstObjects[selitem].Location[0] := city.IPL[selipl].InstObjects[selitem].Location[0] + (cos(chead) * my * blobs);
-      city.IPL[selipl].InstObjects[selitem].Location[1] := city.IPL[selipl].InstObjects[selitem].Location[1] + (sin(chead) * my * blobs);
-    end;
-
-  end;
-
-  if PrefabOf(selipl, selitem) > 0 then
-    CarryPrefab(city.IPL[selipl].InstObjects[selitem], before);   // las demas piezas, detras
-  panelpending := True;
-  a2mp;
-
-  GetWindowRect(GlPanel.Handle, rect);
-
-  middleX := rect.Left + ((rect.right - rect.left) div 2);
-  middleY := rect.top + ((rect.bottom - rect.top) div 2);
-
-  // Set the mouse position to the middle of our window
-  SetCursorPos(middleX, middleY);
-  //  SetCursorPos(left + middleX, top + middleY + glpanel.top);
-
-  // Se lee donde ha quedado de verdad: con escalado de pantalla puede variar un
-  // pixel, y el objeto se iria moviendo solo.
-  GetCursorPos(oldpos);
-  oldpos    := GlPanel.ScreenToClient(oldpos);
-  MouseXVal := oldpos.x;
-  MouseYVal := oldpos.y;
-
-  if cursorseen = True then
-  begin
-    ShowCursor(False);
-    cursorseen := False;
-  end;
-
-{
-  exit;
-
-  ObjV[0] := city.IPL[selipl].InstObjects[selitem].Location[0];
-  ObjV[1] := city.IPL[selipl].InstObjects[selitem].Location[1];
-  ObjV[2] := city.IPL[selipl].InstObjects[selitem].Location[2];
-
-  ScreenToWorldCoords(X, Y, ObjV, MoveMode, OutV);
-
-  SendV[0] := 0;
-  SendV[1] := 0;
-  SendV[2] := 0;
-
-  if (MoveMode = SCREEN_XYPLANE) then
-  begin
-    SendV[0] := (OutV[0] - StartV[0]);
-    SendV[1] := (OutV[1] - StartV[1]);
-
-    if SendV[0] > 10 then
-      exit;
-    if SendV[1] > 10 then
-      exit;
-
-    SendV[2] := 0;
-  end;
-
-  if (MoveMode = SCREEN_ZAXIS) then
-  begin
-    SendV[0] := 0;
-    SendV[1] := 0;
-    SendV[2] := OutV[2] - StartV[2];
-    if SendV[2] > 1 then
-      exit;
-  end;
-
-  city.IPL[selipl].InstObjects[selitem].Location[0] := city.IPL[selipl].InstObjects[selitem].Location[0] + SendV[0];
-  city.IPL[selipl].InstObjects[selitem].Location[1] := city.IPL[selipl].InstObjects[selitem].Location[1] + SendV[1];
-  city.IPL[selipl].InstObjects[selitem].Location[2] := city.IPL[selipl].InstObjects[selitem].Location[2] + SendV[2];
-
-  ObjV[0] := city.IPL[selipl].InstObjects[selitem].Location[0];
-  ObjV[1] := city.IPL[selipl].InstObjects[selitem].Location[1];
-  ObjV[2] := city.IPL[selipl].InstObjects[selitem].Location[2];
-
-  ScreenToWorldCoords(X, Y, ObjV, MoveMode, StartV);
-
-	updateeditorfromipl;
-}
 end;
 
 function TGtaEditor.calculatecenterofmapping: t3drect;

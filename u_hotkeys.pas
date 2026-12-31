@@ -31,8 +31,7 @@ type
     hkTurnLeft, hkTurnRight, hkTurnXLeft, hkTurnXRight, hkTurnYLeft, hkTurnYRight,   // ver TURN_KEYS
     hkBring, hkHide, hkUnhide,
     // se mantienen pulsadas para mover lo seleccionado: ver NUDGE_KEYS
-    hkNudgeForward, hkNudgeBack, hkNudgeLeft, hkNudgeRight, hkSpinLeft, hkSpinRight, hkRaise, hkLower,
-    hkMode1, hkMode2, hkMode3, hkMode4, hkMode5);
+    hkNudgeForward, hkNudgeBack, hkNudgeLeft, hkNudgeRight, hkSpinLeft, hkSpinRight, hkRaise, hkLower);
 
 const
   KEY_SHIFT = $100;
@@ -121,12 +120,7 @@ const
     (id: 'spin_left'; name: 'Turn left'; combo: KEY_CTRL or VK_LEFT),
     (id: 'spin_right'; name: 'Turn right'; combo: KEY_CTRL or VK_RIGHT),
     (id: 'raise'; name: 'Raise'; combo: KEY_CTRL or VK_UP),
-    (id: 'lower'; name: 'Lower'; combo: KEY_CTRL or VK_DOWN),
-    (id: 'mode_ground'; name: 'Drag: ground'; combo: Ord('1')),
-    (id: 'mode_height'; name: 'Drag: height'; combo: Ord('2')),
-    (id: 'mode_turn'; name: 'Drag: turn'; combo: Ord('3')),
-    (id: 'mode_tilt'; name: 'Drag: tilt'; combo: Ord('4')),
-    (id: 'mode_auto'; name: 'Drag: by mouse button'; combo: Ord('5')));
+    (id: 'lower'; name: 'Lower'; combo: KEY_CTRL or VK_DOWN));
 
 var
   combos: array[THotkey] of integer;

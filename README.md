@@ -121,8 +121,7 @@ deformación por el calor.
 
 Con algo seleccionado, abajo a la derecha, "Object options" muestra su nombre, su posición y su rotación (un clic las copia) y el
 icono de los ejes, que abre el panel del objeto: ID, distancia de dibujado, posición y rotación del objeto
-(Enter aplica, Esc descarta) y botones para mover o girar toda la selección paso a paso. Con "Toggle Axis" apagado, las
-teclas 1 a 5 eligen qué hace arrastrar un objeto. "Reset rotation" pone a 0 la rotación de cada objeto seleccionado, sin moverlo. Si es un vehículo sale arriba un icono de coche, para sus colores.
+(Enter aplica, Esc descarta) y botones para mover o girar toda la selección paso a paso. "Reset rotation" pone a 0 la rotación de cada objeto seleccionado, sin moverlo. Si es un vehículo sale arriba un icono de coche, para sus colores.
 De las piezas que el juego pone al azar, como los carteles de la Mule, se ve siempre la misma; en el servidor puede salir otra.
 
 Un clic elige el objeto que se ve en ese punto. Las rejas, los vidrios y demás texturas de trama fina cuentan como sólidos;
@@ -246,11 +245,10 @@ de gran distancia, como el piso 19531. Para una ventana conviene un modelo que y
 "Faint parts, as in interiors" lo muestra igual con la cámara por encima de 900 de altura; hay que apagarla si el sitio
 usa el interior 0.
 
-"Toggle Axis", en "Editor Options", muestra u oculta los ejes de lo seleccionado (uno o varios
-objetos). Las flechas mueven en un eje (la punta suelta del otro lado hace lo mismo), los cuadrados en un plano y los anillos giran (el blanco, según
+Lo seleccionado, uno o varios objetos, se mueve y se gira con sus ejes. Las flechas mueven en un eje (la punta suelta del otro lado hace lo mismo), los cuadrados en un plano y los anillos giran (el blanco, según
 se mira). Las flechas y los cuadrados salen siempre hacia el lado de la cámara. Con "Axis follows view", los ejes se ven
 en el punto de lo seleccionado más cercano al centro de la vista y se deslizan por él al mover la cámara; un punto blanco
-marca la posición del objeto, sobre la que gira. De los árboles y postes cuenta solo el tronco, también para la regla. Sin esa opción se quedan siempre ahí. Con los ejes visibles, arrastrar fuera de ellos no mueve nada. Al usar un eje se muestra su
+marca la posición del objeto, sobre la que gira. De los árboles y postes cuenta solo el tronco, también para la regla. Sin esa opción se quedan siempre ahí. Arrastrar fuera de los ejes no mueve nada. Al usar un eje se muestra su
 valor. Después de agarrarlo:
 
 - Shift: el giro va de 5 en 5 grados; al mover, se pega a los objetos cercanos. Al bajar un solo objeto

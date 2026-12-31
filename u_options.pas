@@ -463,8 +463,7 @@ var
   mode: TRulerMode;
   x: integer;
 begin
-  s.AddBox(GtaEditor.cb_axis, 'Toggle Axis', 0);
-  s.AddBox(GtaEditor.cb_axisfollow, 'Axis follows view', COLUMN);
+  s.AddBox(GtaEditor.cb_axisfollow, 'Axis follows view', 0);
   Inc(s.FTop, 30);
   s.AddHead('Ruler');
   x := 2;
@@ -560,7 +559,7 @@ end;
 
 procedure Twnd_options.BoxChange(Sender: TObject);
 begin
-  if (Sender = GtaEditor.cb_axis) or (Sender = GtaEditor.cb_axisfollow) then
+  if Sender = GtaEditor.cb_axisfollow then
     GtaEditor.axischanged;
   Refresh_(nil);
   Application.QueueAsyncCall(ReturnFocus, 0);

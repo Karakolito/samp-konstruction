@@ -536,16 +536,6 @@ object GtaEditor: TGtaEditor
       ParentColor = False
       TabOrder = 13
     end
-    object cb_axis: TCheckBox
-      Left = 3
-      Top = 200
-      Width = 93
-      Height = 17
-      Caption = 'Toggle Axis'
-      Checked = True
-      State = cbChecked
-      TabOrder = 30
-    end
     object cb_axisfollow: TCheckBox
       Left = 98
       Top = 200
