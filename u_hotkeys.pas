@@ -87,7 +87,7 @@ const
     (id: 'export'; name: 'Export Map'; combo: Ord('K')),
     (id: 'camera'; name: 'Camera'; combo: Ord('C')),
     (id: 'brush'; name: 'Brush'; combo: Ord('X')),
-    (id: 'path'; name: 'Path'; combo: Ord('L')),
+    (id: 'path'; name: 'Path'; combo: Ord('Z')),
     (id: 'objects'; name: 'Object Finder'; combo: Ord('B')),
     (id: 'textures'; name: 'Texture Finder'; combo: Ord('T')),
     (id: 'world_map'; name: 'World Map'; combo: Ord('M')),

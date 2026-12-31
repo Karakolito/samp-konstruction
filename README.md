@@ -202,7 +202,7 @@ círculo y arrastrando se sigue pintando. El botón derecho sigue moviendo la c�
 - La pestaña "Saved brushes" guarda el pincel con un nombre: sus ajustes y sus objetos con lo que llevan. Ahí se cargan, se renombran y se borran. Cada uno es un archivo de la carpeta `Brushes` del juego, que se puede copiar para compartirlo.
 - Los objetos del pincel no cuentan como suelo, así que no se apilan. El agua tampoco: se pinta en el fondo.
 
-"Path" (tecla L, o su icono, junto al del pincel) reparte objetos a lo largo de un camino: vallas, barandillas, farolas...
+"Path" (tecla Z, o su icono, junto al del pincel) reparte objetos a lo largo de un camino: vallas, barandillas, farolas...
 Cada clic en el mapa marca un punto, y arrastrando uno se mueve. La vista enseña en azul cómo quedaría; Enter o "Create" lo
 crea, y Ctrl+Z quita el último punto o, si no hay, deshace el camino entero.
 
