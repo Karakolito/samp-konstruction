@@ -120,7 +120,7 @@ objetos animados, como las bombas de petróleo o las cascadas. Las dos están ac
 deformación por el calor.
 
 "Lamps: glow and light around them" muestra las luces de los modelos (`u_lights.pas`): el halo de las farolas y lo que
-alumbran. La mayoría se encienden a las 20 y se apagan a las 7, según "Hour" (con "Light of the game" apagada, con "Night Colors Mode"). Como en el juego:
+alumbran. La mayoría se encienden a las 20 y se apagan a las 7, según "Hour" (con "Light of the game" apagada, con "Night Colors Mode"). Los semáforos funcionan a cualquier hora, con el ciclo del juego y su señal de peatones. Como en el juego:
 
 - La mancha de luz del suelo solo cae sobre el mapa original, aunque la farola sea creada; un piso creado no la recibe.
 - Los objetos, creados o no, solo reciben luz en las piezas sin luz propia (sin colores de vértice o con un color de

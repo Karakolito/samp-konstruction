@@ -1,4 +1,4 @@
-{ Las luces de los modelos (farolas, focos, semaforos de obra...) y lo que iluminan, como en
+{ Las luces de los modelos (farolas, focos, semaforos...) y lo que iluminan, como en
   el juego. Vienen en el .dff como efectos 2dfx de tipo 0; las lee u_modelanim.
 
     el halo                 un brillo que mira a la camara y se suma a lo de detras
@@ -8,17 +8,21 @@
                             de SetObjectMaterial), sean del mapa o creadas. Va por objeto entero,
                             segun lo cerca que este su posicion. Necesita "Light of the game"
 
+  Los semaforos (TRAFFIC) llevan el ciclo del juego: 16384 pasos de 2 ms, unos 33 segundos, el
+  mismo para todos. Los que miran a un eje del mapa y los que miran al otro se turnan, y al
+  final tienen paso los peatones. Lucen tambien de dia, solo por el lado al que miran.
+
   En cada imagen, desde glDraw:
     Lights.BeginFrame(...);        con la camara ya puesta
-    Lights.Place(objeto, modelo);  cada objeto cercano, aunque no se vea: su luz puede verse
+    Lights.Place(objeto, modelo, ...);  cada objeto cercano, aunque no se vea: su luz puede verse
     Lights.Light(posicion);        antes de dibujar un objeto que la reciba
     Lights.EndObjects;             tras el ultimo
     Lights.Draw(ancho, alto);      al final, con lo dibujado en la plantilla: ON_MAP o no
 
   Light usa las luces de la imagen anterior: las de esta aun no se conocen todas.
   Las reglas y los numeros salen de gta_sa.exe (CEntity::ProcessLightsForEntity, CCoronas,
-  CPointLights::GenerateLightsAffectingObject, CShadows). No se imitan los semaforos, los pasos
-  a nivel ni las luces que dependen de la lluvia: quedan apagados. }
+  CPointLights::GenerateLightsAffectingObject, CShadows, CTrafficLights, CBrightLights). No se
+  imitan los pasos a nivel ni las luces que dependen de la lluvia: quedan apagados. }
 unit u_lights;
 
 {$mode delphi}
@@ -39,12 +43,24 @@ type
     data: TModelLight;
     place: TVector3f;
     level: single;          // de 0 a 1, segun la hora y el parpadeo
+    glow: single;           // lo mismo, para el halo
     seen: boolean;          // el halo se ve desde donde esta la camara
+    bulb: single;           // radio de la bombilla encendida de un semaforo, o 0
+    across, up: TVector3f;  // y hacia donde se extiende
+  end;
+
+  // La senal de los peatones: un rectangulo con media textura "handman".
+  TSign = record
+    corners: array[0..3] of TVector3f;
+    walk: boolean;
+    level: single;
   end;
 
   TLightList = record
     items: array of TPlacedLight;
     count: integer;
+    signs: array of TSign;
+    signcount: integer;
   end;
 
   TLights = class
@@ -57,7 +73,7 @@ type
     FTick: QWord;
     FGlow: single;               // brillo de los halos con ese clima
     FFilter: array[0..2] of single;
-    FHalo, FPool: GLuint;        // texturas
+    FHalo, FPool, FWalkers: GLuint;   // texturas
     FLit: boolean;               // hay alguna GAME_LAMP con color
     FProgram: GLuint;
     FFailed: boolean;
@@ -70,10 +86,14 @@ type
     procedure CopyDepth(w, h: integer);
     procedure DrawPools(w, h: integer);
     procedure DrawHalos;
+    procedure Add(const light: TPlacedLight);
+    procedure PlaceTraffic(inst: TINST; model: TDffLoader; const world: TMatrix4f; amount: single);
+    procedure DrawTraffic;
   public
-    // view: cual de las dos vistas. night: de 0 (de dia) a 1. halo y pool: sus texturas.
-    procedure BeginFrame(view: boolean; const eye: TVector3f; night: single; halo, pool: GLuint);
-    procedure Place(inst: TINST; model: TDffLoader; seed: integer);
+    // view: cual de las dos vistas. night: de 0 (de dia) a 1. Lo demas, sus texturas.
+    procedure BeginFrame(view: boolean; const eye: TVector3f; night: single; halo, pool, walkers: GLuint);
+    // amount: de 0 a 1, cuanto se ve ya el objeto
+    procedure Place(inst: TINST; model: TDffLoader; seed: integer; amount: single = 1);
     procedure Light(const spot: TVector3f);
     procedure EndObjects;
     // glow y filter: GameGlow y GameFilter, de u_gamelight.
@@ -100,6 +120,31 @@ const
   LF_FAST      = $200;     // una de cada cuatro imagenes
   LF_FACING    = $800;     // el halo solo se ve desde el lado al que mira
   LF_STROBE    = $1000;    // un destello de vez en cuando
+
+  // Los modelos que el juego trata como semaforos. bulb: radio de la bombilla. sign: esquinas
+  // opuestas de su senal de peatones, si tiene; la primera mitad es la de no pasar.
+  TRAFFIC: array[0..8] of record
+    id: integer;
+    bulb: single;
+    walkers: boolean;
+    sign: array[0..1] of TVector3f;
+  end = (
+    (id: 1262; bulb: 0.18; walkers: False; sign: ((0, 0, 0), (0, 0, 0))),
+    (id: 1283; bulb: 0.10; walkers: False; sign: ((0, 0, 0), (0, 0, 0))),
+    (id: 1284; bulb: 0.18; walkers: False; sign: ((0, 0, 0), (0, 0, 0))),
+    (id: 3516; bulb: 0.18; walkers: False; sign: ((0, 0, 0), (0, 0, 0))),
+    (id: 1352; bulb: 0.10; walkers: False; sign: ((0, 0, 0), (0, 0, 0))),
+    (id: 1350; bulb: 0.10; walkers: True; sign: ((-0.141, -0.157, 1.607), (0.189, -0.157, 1.848))),
+    (id: 3855; bulb: 0.10; walkers: True; sign: ((-0.141, -0.157, 1.607), (0.189, -0.157, 1.848))),
+    (id: 1351; bulb: 0.10; walkers: True; sign: ((-0.044, -0.261, 1.561), (0.222, -0.261, 1.867))),
+    (id: 1315; bulb: 0.18; walkers: True; sign: ((2.673, 1.262, -0.539), (2.673, 0.713, -0.127))));
+  TRAFFIC_SHOW  = 7;      // TModelLight.show de sus bombillas; las demas son de farola
+  TRAFFIC_HALO  = 1.75;
+  TRAFFIC_GLOW  = 0.7;    // brillan menos que las farolas
+  TRAFFIC_RANGE = 14;     // de noche iluminan lo cercano...
+  TRAFFIC_POWER = 0.4;
+  TRAFFIC_POOL  = 8;      // ...y el suelo
+  TRAFFIC_FAR   = 60;     // hasta donde se ven la bombilla y la senal
 
   UPRIGHT    = 0.96;    // mas inclinado que esto, no da luz
   HALO_NEAR  = 0.8;     // el halo se dibuja este trozo mas cerca, por delante de la bombilla
@@ -132,15 +177,17 @@ begin
   Result := Sqrt(Sqr(a[0] - b[0]) + Sqr(a[1] - b[1]) + Sqr(a[2] - b[2]));
 end;
 
-procedure TLights.BeginFrame(view: boolean; const eye: TVector3f; night: single; halo, pool: GLuint);
+procedure TLights.BeginFrame(view: boolean; const eye: TVector3f; night: single; halo, pool, walkers: GLuint);
 begin
   FView  := view;
   FNow   := not FNow;
   FLists[FView, FNow].count := 0;
+  FLists[FView, FNow].signcount := 0;
   FEye   := eye;
   FNight := night;
   FHalo  := halo;
   FPool  := pool;
+  FWalkers := walkers;
   FTick  := GetTickCount64;
   FLit   := True;
   Dark;
@@ -179,7 +226,161 @@ begin
     Result := 0;
 end;
 
-procedure TLights.Place(inst: TINST; model: TDffLoader; seed: integer);
+procedure TLights.Add(const light: TPlacedLight);
+begin
+  with FLists[FView, FNow] do
+  begin
+    if count = Length(items) then
+      SetLength(items, count * 2 + 64);
+    items[count] := light;
+    Inc(count);
+  end;
+end;
+
+// Ese punto de una pieza, en el mapa.
+function Spot(const own: TMatrix4f; const p: TVector3f): TVector3f;
+var
+  k: integer;
+begin
+  for k := 0 to 2 do
+    Result[k] := own[3][k] + own[0][k] * p[0] + own[1][k] * p[1] + own[2][k] * p[2];
+end;
+
+procedure TLights.PlaceTraffic(inst: TINST; model: TDffLoader; const world: TMatrix4f; amount: single);
+type
+  TLamp = (laGreen, laAmber, laRed);
+const
+  COLORS: array[TLamp] of array[0..2] of byte = ((0, 255, 0), (255, 128, 0), (255, 0, 0));
+  LEAST = 50;     // lo que ilumina lleva al menos esto de cada color
+var
+  i, k, kind, step, sum: integer;
+  angle, side: single;
+  now_, lamp: TLamp;
+  own: TMatrix4f;
+  new_: TPlacedLight;
+  middle, a, b, m: TVector3f;
+begin
+  kind := 0;
+  while (kind <= High(TRAFFIC)) and (TRAFFIC[kind].id <> inst.id) do
+    Inc(kind);
+  if kind > High(TRAFFIC) then
+    exit;
+
+  step  := (FTick shr 1) and $3FFF;
+  angle := RadToDeg(ArcTan2(world[1][1], world[1][0]));
+  if angle < 0 then
+    angle := angle + 360;
+  now_ := laRed;
+  if (angle > 60) and (angle < 150) or (angle > 240) and (angle < 330) then
+  begin
+    if step < 5000 then
+      now_ := laGreen
+    else if step < 6000 then
+      now_ := laAmber;
+  end
+  else if (step >= 6000) and (step < 11000) then
+    now_ := laGreen
+  else if (step >= 11000) and (step < 12000) then
+    now_ := laAmber;
+
+  sum := 0;
+  FillChar(middle, SizeOf(middle), 0);
+  for i := 0 to High(model.Anim.Lights) do
+  begin
+    if model.Anim.Lights[i].show <> TRAFFIC_SHOW then
+      continue;
+    new_.data  := model.Anim.Lights[i];
+    own        := Combine(world, model.GeometryMatrix(new_.data.geometry));
+    new_.place := Spot(own, new_.data.position);
+    Inc(sum);
+    for k := 0 to 2 do
+      middle[k] := middle[k] + new_.place[k];
+    // que bombilla es lo dice su color
+    lamp := laGreen;
+    if new_.data.color[0] > 200 then
+      if new_.data.color[1] > 100 then
+        lamp := laAmber
+      else
+        lamp := laRed;
+    if lamp <> now_ then
+      continue;
+    // cada una mira hacia el lado del modelo en el que esta
+    side := 0;
+    for k := 0 to 2 do
+      side := side + (FEye[k] - new_.place[k]) * own[1][k];
+    if (side > 0) <> (new_.data.position[1] > 0) then
+      continue;
+    Move(COLORS[lamp], new_.data.color, SizeOf(COLORS[lamp]));
+    new_.data.range := 0;
+    new_.data.pool  := 0;
+    new_.data.halo  := TRAFFIC_HALO;
+    new_.level := amount;
+    new_.glow  := amount * TRAFFIC_GLOW;
+    new_.seen  := True;
+    new_.bulb  := TRAFFIC[kind].bulb;
+    for k := 0 to 2 do
+    begin
+      new_.across[k] := own[0][k];
+      new_.up[k]     := own[2][k];
+    end;
+    Add(new_);
+  end;
+
+  // lo que ilumina, desde el centro de todas las bombillas
+  if (sum > 0) and (FNight > 0) then
+  begin
+    FillChar(new_, SizeOf(new_), 0);
+    for k := 0 to 2 do
+    begin
+      new_.place[k]      := middle[k] / sum;
+      new_.data.color[k] := Max(LEAST, COLORS[now_][k]);
+    end;
+    new_.data.range     := TRAFFIC_RANGE;
+    new_.data.pool      := TRAFFIC_POOL;
+    new_.data.poolcolor := 80;    // level ya lo rebaja
+    new_.data.drop      := 12;
+    new_.level          := amount * FNight * TRAFFIC_POWER;
+    Add(new_);
+  end;
+
+  // los peatones pasan al final del ciclo; en los ultimos dos segundos, parpadeando
+  if (TRAFFIC[kind].walkers = False) or (step >= 15384) and (FTick and $100 = 0) then
+    exit;
+  with FLists[FView, FNow] do
+  begin
+    if signcount = Length(signs) then
+      SetLength(signs, signcount * 2 + 16);
+    a := TRAFFIC[kind].sign[0];
+    b := TRAFFIC[kind].sign[1];
+    m[0] := (a[0] + b[0]) / 2;
+    m[1] := (a[1] + b[1]) / 2;
+    signs[signcount].walk  := step >= 12000;
+    signs[signcount].level := amount;
+    if signs[signcount].walk then
+    begin
+      a[0] := m[0];
+      a[1] := m[1];
+    end
+    else
+    begin
+      b[0] := m[0];
+      b[1] := m[1];
+    end;
+    // de arriba abajo, empezando por a
+    for i := 0 to 3 do
+    begin
+      if i in [0, 3] then
+        m := a
+      else
+        m := b;
+      m[2] := IfThen(i < 2, b[2], a[2]);
+      signs[signcount].corners[i] := Spot(world, m);
+    end;
+    Inc(signcount);
+  end;
+end;
+
+procedure TLights.Place(inst: TINST; model: TDffLoader; seed: integer; amount: single = 1);
 var
   i, k: integer;
   x, y, z, w, side: single;
@@ -210,7 +411,9 @@ begin
   for k := 0 to 2 do
     world[3][k] := inst.Location[k];
   world[3][3] := 1;
+  PlaceTraffic(inst, model, world, amount);
 
+  FillChar(new_, SizeOf(new_), 0);
   for i := 0 to High(model.Anim.Lights) do
   begin
     new_.data := model.Anim.Lights[i];
@@ -223,11 +426,11 @@ begin
       level := level * Flicker(new_.data, seed + i);
     if level <= 0 then
       continue;
+    level      := level * amount;
     new_.level := level;
+    new_.glow  := level;
     own := Combine(world, model.GeometryMatrix(new_.data.geometry));
-    for k := 0 to 2 do
-      new_.place[k] := own[3][k] + own[0][k] * new_.data.position[0] + own[1][k] * new_.data.position[1] +
-        own[2][k] * new_.data.position[2];
+    new_.place := Spot(own, new_.data.position);
     new_.seen := new_.data.halo > 0;
     if (new_.data.flags and LF_FROMBELOW <> 0) and (FEye[2] > new_.place[2]) then
       new_.seen := False;
@@ -239,14 +442,7 @@ begin
           own[2][k] * new_.data.look[2]);
       new_.seen := side > 0;
     end;
-
-    with FLists[FView, FNow] do
-    begin
-      if count = Length(items) then
-        SetLength(items, count * 2 + 64);
-      items[count] := new_;
-      Inc(count);
-    end;
+    Add(new_);
   end;
 end;
 
@@ -503,7 +699,7 @@ begin
       away := Distance(place, FEye);
       if (away >= data.far_) or (away <= HALO_NEAR) then
         continue;
-      power := level * FGlow * Min(1, 2 - 2 * away / data.far_) / 255;
+      power := glow * FGlow * Min(1, 2 - 2 * away / data.far_) / 255;
       glColor3f(data.color[0] * power * FFilter[0], data.color[1] * power * FFilter[1], data.color[2] * power * FFilter[2]);
       for c := 0 to 3 do
       begin
@@ -518,11 +714,79 @@ begin
   glEnd;
 end;
 
+// Las bombillas encendidas de los semaforos y las senales de los peatones.
+procedure TLights.DrawTraffic;
+const
+  SIDES = 12;
+  FRONT = 0.03;     // por delante del cristal
+var
+  i, k, c: integer;
+  away, power, u, v: single;
+  p: TVector3f;
+  list: ^TLightList;
+
+  function Faded(const place: TVector3f; amount: single): single;
+  begin
+    away   := Distance(place, FEye);
+    Result := amount * EnsureRange((TRAFFIC_FAR - away) / (TRAFFIC_FAR * 0.25), 0, 1);
+  end;
+
+begin
+  list := @FLists[FView, FNow];
+  glEnable(GL_DEPTH_TEST);
+  glDisable(GL_CULL_FACE);
+  glDisable(GL_TEXTURE_2D);
+  for i := 0 to list.count - 1 do
+    with list.items[i] do
+    begin
+      if bulb <= 0 then
+        continue;
+      power := Faded(place, level) / 255;
+      if power <= 0 then
+        continue;
+      glColor3f(data.color[0] * power, data.color[1] * power, data.color[2] * power);
+      glBegin(GL_TRIANGLE_FAN);
+      for c := 0 to SIDES - 1 do
+      begin
+        u := Cos(c * 2 * Pi / SIDES) * bulb;
+        v := Sin(c * 2 * Pi / SIDES) * bulb;
+        for k := 0 to 2 do
+          p[k] := place[k] + across[k] * u + up[k] * v + (FEye[k] - place[k]) * FRONT / Max(away, FRONT);
+        glVertex3fv(@p);
+      end;
+      glEnd;
+    end;
+  if FWalkers = 0 then
+    exit;
+  glEnable(GL_TEXTURE_2D);
+  glBindTexture(GL_TEXTURE_2D, FWalkers);
+  for i := 0 to list.signcount - 1 do
+    with list.signs[i] do
+    begin
+      power := Faded(corners[0], level);
+      if power <= 0 then
+        continue;
+      if walk then
+        glColor3f(power, power, power)
+      else
+        glColor3f(power, 0, 0);
+      glBegin(GL_QUADS);
+      for c := 0 to 3 do
+      begin
+        glTexCoord2f(0.5 * Ord(walk) + 0.5 * Ord(c in [0, 3]), Ord(c >= 2));
+        for k := 0 to 2 do
+          p[k] := corners[c][k] + (FEye[k] - corners[c][k]) * FRONT / Max(away, FRONT);
+        glVertex3fv(@p);
+      end;
+      glEnd;
+    end;
+end;
+
 procedure TLights.Draw(w, h: integer; glow: single; const filter: array of single);
 var
   k: integer;
 begin
-  if FLists[FView, FNow].count = 0 then
+  if FLists[FView, FNow].count + FLists[FView, FNow].signcount = 0 then
     exit;
   FGlow := glow;
   for k := 0 to 2 do
@@ -538,6 +802,7 @@ begin
   glBlendFunc(GL_ONE, GL_ONE);
   DrawPools(w, h);
   DrawHalos;
+  DrawTraffic;
   glPopAttrib;
 end;
 

@@ -1703,6 +1703,8 @@ var
   selectstamp: longword = 0;
 
 const
+  FADE_TIME   = 350;    // milisegundos que tarda un objeto en aparecer o en irse
+  FADE_LEVELS = 64;
   NEAR_MARGIN = 80;
   NEAR_AGE    = 60;     // imagenes; por si algo ha cambiado sin avisar
 
@@ -1719,6 +1721,37 @@ end;
 procedure forgetnearby;
 begin
   Inc(nearstamp);
+end;
+
+var
+  viewframe: longword = 1;      // imagenes de la vista principal
+  viewclock: double = 0;        // cuando fue la ultima
+  viewfrom: TVector3f;          // y desde donde
+  { Tramas para dibujar un objeto a medias: con la n se ven n de cada 64 puntos, y con la -n
+    justo los otros. Asi un modelo y el que lo sustituye se reparten la pantalla sin huecos,
+    y no hay que ordenarlos como si fueran transparentes. }
+  fademasks: array[-FADE_LEVELS..FADE_LEVELS] of array[0..127] of byte;
+  fadeready: boolean = False;
+
+procedure makefademasks;
+const
+  ORDER: array[0..7, 0..7] of byte = (
+    (0, 32, 8, 40, 2, 34, 10, 42), (48, 16, 56, 24, 50, 18, 58, 26),
+    (12, 44, 4, 36, 14, 46, 6, 38), (60, 28, 52, 20, 62, 30, 54, 22),
+    (3, 35, 11, 43, 1, 33, 9, 41), (51, 19, 59, 27, 49, 17, 57, 25),
+    (15, 47, 7, 39, 13, 45, 5, 37), (63, 31, 55, 23, 61, 29, 53, 21));
+var
+  level, i, bit: integer;
+begin
+  fadeready := True;
+  for level := -FADE_LEVELS to FADE_LEVELS do
+    for i := 0 to 127 do
+    begin
+      fademasks[level][i] := 0;
+      for bit := 0 to 7 do
+        if (ORDER[(i div 4) and 7, bit] < abs(level)) = (level >= 0) then
+          fademasks[level][i] := fademasks[level][i] or ($80 shr bit);
+    end;
 end;
 
 procedure findnearby(place: boolean; reach: integer);
@@ -1868,6 +1901,7 @@ type
   TDeferred = record
     ipl, item: integer;
     distance: single;
+    fade: integer;     // el de setfade
   end;
 
 var
@@ -1967,6 +2001,11 @@ var
   culling: integer;      // 0, 1 o -1, no se sabe
   alphacut: integer;     // el de AlphaAbove, SOLID_ o -1, no se sabe
   prelit: boolean;       // con PrelitLight
+  fade: integer;         // el de setfade
+
+  fading: boolean;       // es la vista principal: las cosas aparecen y se van poco a poco
+  fadestep: single;      // lo que avanzan en esta imagen
+  moved: single;         // lo que se ha movido la camara desde la anterior
 
   procedure setculling(on_: boolean);
   begin
@@ -1989,6 +2028,21 @@ var
       AlphaSolid
     else
       AlphaAbove(cut);
+  end;
+
+  // Dibuja solo una parte de los puntos: ver fademasks. FADE_LEVELS: todos.
+  procedure setfade(level: integer);
+  begin
+    if fade = level then
+      exit;
+    fade := level;
+    if level = FADE_LEVELS then
+      glDisable(GL_POLYGON_STIPPLE)
+    else
+    begin
+      glEnable(GL_POLYGON_STIPPLE);
+      glPolygonStipple(@fademasks[level][0]);
+    end;
   end;
 
   // Con la luz de los modelos o, para lo demas, sin ella.
@@ -2017,6 +2071,7 @@ var
       setlength(deferred, deferredcount + 256);
     deferred[deferredcount].ipl      := iplfile;
     deferred[deferredcount].item     := IplItem;
+    deferred[deferredcount].fade     := fade;
     deferred[deferredcount].distance := geometry.VectorDistance(Camera.Position, city.IPL[iplfile].InstObjects[IplItem].Location);
     Inc(deferredcount);
   end;
@@ -2572,7 +2627,14 @@ var
           LoadedModelIndex := rendermodel(id); // finds model (if loaded)
           if probing then
             exit;
+          if findIDE(id, False) <> nil then
+          begin
+            if (LoadedModelIndex = -1) and (is_picking = False) then
+              want(missing, id, geometry.VectorDistance(Camera.Position, Location), Location);
+            exit;
+          end;
 
+          // un punto rojo donde hay un objeto que este juego no tiene
           setprelit(False);
           if IdView.Active then
             IdView.SetObject(0);
@@ -2582,12 +2644,6 @@ var
           glbegin(gl_points);
           glvertex3fv(@location);
           glend;
-
-          if ((distance < 0.0) or (distance < opt_drawdistance) and (LoadedModelIndex = -1)) then
-          begin
-            if is_picking = False then
-              want(missing, id, geometry.VectorDistance(Camera.Position, Location), Location);
-		  end;
 
         end;
 
@@ -2728,28 +2784,29 @@ var
     glPopAttrib;
   end;
 
-  // Dibuja un objeto del mapa, o el LOD que lo sustituye de lejos, si puede verse.
   // Empieza una imagen con las luces de los modelos.
   procedure beginlamps;
   const
     NIGHT: array[boolean] of single = (0, 1);
   var
     night_: single;
-    halo, pool: GLuint;
+    halo, pool, walkers: GLuint;
   begin
-    halo := 0;
-    pool := 0;
+    halo    := 0;
+    pool    := 0;
+    walkers := 0;
     if particletxd <> -1 then
       with (GtaObject.Components[particletxd] as TTxdUnit).texture do
       begin
         halo := findglid('coronastar');
         pool := findglid('shad_exp');
+        walkers := findglid('handman');
       end;
     if gamelight then
       night_ := LampNight(opt_hour)
     else
       night_ := NIGHT[darkcolors];
-    Lights.BeginFrame(placing, Camera.Position, night_, halo, pool);
+    Lights.BeginFrame(placing, Camera.Position, night_, halo, pool, walkers);
     // la mancha del suelo solo cae sobre el mapa original: se apunta donde se ve
     glClearStencil(0);
     glClear(GL_STENCIL_BUFFER_BIT);
@@ -2759,12 +2816,79 @@ var
     onmap := 0;
   end;
 
+  // Si ese modelo esta cargado.
+  function usable(L, item: integer): boolean;
+  var
+    seen: TDFFUnit;
+  begin
+    with city.IPL[L].InstObjects[item] do
+    begin
+      if LoadedModelIndex <> -1 then
+      begin
+        seen := TDFFUnit(GtaObject.Components[LoadedModelIndex]);
+        if (seen.IDE <> id) or seen.markclear or (seen.model = nil) then
+          LoadedModelIndex := -1;
+      end;
+      if LoadedModelIndex = -1 then
+        LoadedModelIndex := rendermodel(id);
+      Result := LoadedModelIndex <> -1;
+    end;
+  end;
+
+  { Lo que se dibuja del objeto root cuando le toca verse como wanted, el o uno de sus LOD. Si
+    wanted no esta cargado lo pide y, mientras, sigue lo que ya se veia u otro de ellos, mejor
+    con menos detalle. -1 si no hay ninguno. }
+  function standin(L, root, wanted: integer; recent: boolean): integer;
+  var
+    item, steps: integer;
+    passed: boolean;
+  begin
+    if (wanted < 0) or (wanted > high(city.IPL[L].InstObjects)) then
+      exit(-1);
+    Result := wanted;
+    if absent(city.IPL[L].InstObjects[wanted]) or usable(L, wanted) or
+      (findIDE(city.IPL[L].InstObjects[wanted].id, False) = nil) then
+      exit;
+    if (probing or is_picking) = False then
+      with city.IPL[L].InstObjects[wanted] do
+        want(missing, id, geometry.VectorDistance(Camera.Position, Location), Location);
+
+    item := city.IPL[L].InstObjects[root].shownitem;
+    if recent and (item >= 0) and (item <= high(city.IPL[L].InstObjects)) and
+      (absent(city.IPL[L].InstObjects[item]) = False) and usable(L, item) then
+      exit(item);
+    Result := -1;
+    if opt_showlod then
+      exit;
+    item   := root;
+    passed := False;
+    for steps := 0 to 10 do
+    begin
+      if (item < 0) or (item > high(city.IPL[L].InstObjects)) then
+        break;
+      if (absent(city.IPL[L].InstObjects[item]) = False) and usable(L, item) then
+      begin
+        Result := item;
+        if passed then
+          break;
+      end;
+      passed := passed or (item = wanted);
+      item   := city.IPL[L].InstObjects[item].lod;
+    end;
+  end;
+
+  { Dibuja un objeto del mapa, o el LOD que lo sustituye de lejos, si puede verse.
+
+    En la vista principal nada aparece ni se va de golpe: ni al cargarse, ni al cruzar "Draw
+    Distance", ni al cambiar un modelo por su LOD. Cada objeto recuerda que se ve de el y cuanto.
+    Lo que ya estaba cargado y entra por un lado al girar la camara si se ve entero. }
   procedure visit(L, i: integer; inst: TINST);
   var
     unit3d: TDFFUnit;
-    distance: single;
-    realvis: integer;
+    distance, amount: single;
+    realvis, level: integer;
     lodinfo: Tlodarray;
+    recent, outside: boolean;
   begin
     with inst do
     begin
@@ -2782,11 +2906,14 @@ var
       end;
 
       // casi todos caen aqui: se descartan sin calcular la distancia exacta
-      if (abs(Camera.Position[0] - Location[0]) > opt_drawdistance) or (abs(Camera.Position[1] - Location[1]) > opt_drawdistance) then
+      recent  := fading and (shownframe = viewframe - 1);
+      outside := (abs(Camera.Position[0] - Location[0]) > opt_drawdistance) or (abs(Camera.Position[1] - Location[1]) > opt_drawdistance);
+      if outside and (recent = False) then
         exit;
       distance := geometry.VectorDistance(Camera.Position, Location);
-      if distance > opt_drawdistance then
-        exit; // too far
+      outside  := distance > opt_drawdistance;
+      if outside and ((recent = False) or (shownitem < 0) and (olditem < 0)) then
+        exit; // too far, y ya se ha ido del todo
       if probing and absent(inst) then
         exit;
 
@@ -2809,7 +2936,15 @@ var
       // antes de descartar lo que no se ve: su luz puede llegar a lo que si
       if lamps and (unit3d <> nil) and (unit3d.IDE = id) and (Length(unit3d.model.Anim.Lights) > 0) and (lodobject = False) and
         (absent(inst) = False) then
-        Lights.Place(inst, unit3d.model, i);
+      begin
+        amount := 1;
+        if recent then
+          if (shownitem = i) and (olditem = -1) then
+            amount := shownpart
+          else if shownitem = -1 then
+            amount := 1 - shownpart;
+        Lights.Place(inst, unit3d.model, i, amount);
+      end;
 
       if id = SKIN_ID then
         visibility := Frustum.IsSphereWithin(Location, SKIN_RADIUS)   // no tiene colision que lo diga
@@ -2823,16 +2958,55 @@ var
       if visibility = False then
         exit;
 
-      if opt_showlod then
+      if outside then
+        realvis := -1
+      else if opt_showlod then
+        realvis := standin(L, i, i, recent)
+      else if haslod then
+        exit
+      else
+        realvis := standin(L, i, lookuplods(L, i, distance, 0, lodinfo), recent);
+      if fading = False then
       begin
-        distance := -1;
-        drawthisobject(L, i, distance, darkcolors, 0);
-      end
-      else if haslod = False then
-      begin
-        realvis := lookuplods(L, i, distance, 0, lodinfo);
         drawthisobject(L, realvis, distance, darkcolors, 0);
+        exit;
       end;
+
+      if recent = False then
+      begin
+        olditem   := -1;
+        shownitem := realvis;
+        shownpart := Ord(distance < opt_drawdistance - moved * 2 - 1);   // recien llegado al borde: desde 0
+      end
+      else if realvis <> shownitem then
+        if (shownpart >= 1) or (shownitem = -1) and (olditem = -1) then
+        begin
+          olditem   := shownitem;
+          shownitem := realvis;
+          shownpart := 0;
+        end
+        else if realvis = olditem then
+        begin
+          olditem   := shownitem;   // vuelve lo que se estaba yendo
+          shownitem := realvis;
+          shownpart := 1 - shownpart;
+        end;
+      shownframe := viewframe;
+      if shownpart < 1 then
+        shownpart := Min(1, shownpart + fadestep);
+
+      level := Round(shownpart * FADE_LEVELS);
+      if level > 0 then
+      begin
+        setfade(level);
+        drawthisobject(L, shownitem, distance, darkcolors, 0);
+      end;
+      if (level < FADE_LEVELS) and (olditem >= 0) and (olditem <= high(city.IPL[L].InstObjects)) and usable(L, olditem) then
+      begin
+        setfade(-level);
+        drawthisobject(L, olditem, distance, darkcolors, 0);
+      end;
+      setfade(FADE_LEVELS);
     end;
   end;
 
@@ -2852,6 +3026,7 @@ var
         with PDeferred(order[k])^ do
         begin
           away := distance;
+          setfade(fade);
           drawthisobject(ipl, item, away, darkcolors, 1);
         end;
     finally
@@ -2915,6 +3090,19 @@ begin
     l := pos(' ', selection_now[i]);
     markselected(StrToIntDef(copy(selection_now[i], 1, l - 1), -1), StrToIntDef(copy(selection_now[i], l + 1, 20), -1));
   end;
+  fading := (placing or probing or is_picking or IdView.Active) = False;
+  if fading then
+  begin
+    if fadeready = False then
+      makefademasks;
+    Inc(viewframe);
+    // tras un tiron el fundido no se salta: sigue donde estaba
+    fadestep  := Min(60, Clock - viewclock) / FADE_TIME;
+    viewclock := Clock;
+    moved     := geometry.VectorDistance(Camera.Position, viewfrom);
+    viewfrom  := Camera.Position;
+  end;
+  fade     := FADE_LEVELS;
   drawtime := GetTickCount;
   culling  := -1;
   alphacut := -1;
@@ -3288,6 +3476,7 @@ end; // not picking: water.
   if (placing or probing) = False then
     hiddencount := unseencount;
   drawdeferred;
+  setfade(FADE_LEVELS);
   if lamps then
     Lights.EndObjects;
   setprelit(False);

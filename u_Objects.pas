@@ -113,6 +113,10 @@ type
 
     newmaterials: TObjectMaterials;   // no modificar en el sitio: ver u_materials
     lookcache: TObject;               // lo que se deduce de ellos: MaterialsLook, en u_materials
+    // Lo que se ve de el, o de su LOD, y lo que deja de verse: ver visit, en glDraw.
+    shownitem, olditem: integer;      // en el mismo IPL; -1, nada
+    shownpart: single;                // de 0 a 1, cuanto ha aparecido ya shownitem
+    shownframe: longword;             // la imagen en que se miro; vale si es la anterior
     selectstamp: longword;            // elegido, si es la de la ultima imagen: ver glDraw
     // solo en los creados; se cambian en u_objprops
     note: string;        // comentario de su linea en el codigo; UTF-8, ver CleanNote
