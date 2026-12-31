@@ -44,6 +44,8 @@ para elegir el piso: de fábrica, el 19531 (hormigón, 125 x 125). "Object Finde
 "Editor Options" cambia ahí mismo las opciones del editor, por si
 alguna da problemas al cargar; se guardan al volver. Hasta que se abre un mapa no salen el botón "Menu" ni el icono de la cámara.
 
+Debajo de los FPS se lee en qué zona está la cámara, con los nombres del juego: "Ganton" y, más apagado, "Los Santos"; a la altura de los interiores, "Interior".
+
 El botón "Menu", encima de los FPS, o Esc sin nada seleccionado, abre el menú de pausa: "Map Options" (P), "Editor Options" (O) y
 "Controls". Cada opción abre a su derecha todas sus ventanas, una por sección; las que no caben en la fila pasan debajo de las
 primeras, y si la pantalla es muy pequeña, la rueda del ratón las desplaza. Mientras, la vista queda oscurecida, con el logo y los

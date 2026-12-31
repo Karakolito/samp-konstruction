@@ -50,7 +50,7 @@ uses
 const
   PANEL_WIDTH  = 300;
   PANEL_HEIGHT = 248;
-  PANEL_TOP    = OVERLAY_GAP + MENU_H + 38;   // debajo de "Menu" y de los FPS
+  PANEL_TOP    = OVERLAY_GAP + MENU_H + 66;   // debajo de "Menu", de los FPS y del sitio
   INNER        = PANEL_WIDTH - 16;
   FIELDS_X     = 62;
   STEPS: array[0..3] of double = (-1, -0.1, 0.1, 1);

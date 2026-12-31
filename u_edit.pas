@@ -885,7 +885,7 @@ function GetOpenGLPos(X, Y: integer): Tvector3f;   // el punto del mapa dibujado
 
 implementation
 
-uses LazFileUtils, u_workaxes, u_tutorial, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_path, u_pathpanel, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups, u_updates;
+uses LazFileUtils, u_zones, u_workaxes, u_tutorial, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_path, u_pathpanel, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups, u_updates;
 
 {$R *.lfm}
 
@@ -2081,6 +2081,7 @@ end;
 
 procedure TGtaEditor.glDraw();
 var
+  place, region: string;       // donde esta la camara
   hovername: string;
   hovercolor: longword;
   i, l:     integer;
@@ -3469,7 +3470,8 @@ end; // not picking: water.
       drawaxishelp;
       DrawGroupChain(GlPanel.Width, GlPanel.Height);
     end;
-    DrawCorner(GlPanel.Width, GlPanel.Height, fpstext, Session.Countdown);
+    PlaceAt(working_gta_dir, Camera.Position[0], Camera.Position[1], Camera.Position[2], place, region);
+    DrawCorner(GlPanel.Width, GlPanel.Height, fpstext, Session.Countdown, place, region);
     dimmer.Go(Ord(inmenu));
     if dimmer.Value > 0 then
     begin

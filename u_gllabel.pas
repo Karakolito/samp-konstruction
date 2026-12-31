@@ -12,7 +12,7 @@
       Fila que hay en ese punto del ultimo cuadro dibujado, o -1. HideHints lo
       olvida cuando no se dibuja.
 
-    DrawCorner(vieww, viewh, '60 FPS');
+    DrawCorner(vieww, viewh, '60 FPS', '', 'Ganton', 'Los Santos');
       Texto fijo en la esquina superior izquierda.
 
     ShowToast('Copied');  y  DrawToast(vieww, viewh, low) en cada imagen
@@ -50,9 +50,8 @@ procedure HideHints;
 function HintBox: TRect;                                          // el cuadro de controles; sin ancho, si no se ve
 procedure ShowToast(const text: string);
 procedure DrawToast(vieww, viewh: integer; low: boolean);   // low: abajo; con el menu, arriba lo taparia
-// detail: en pequeno, a la derecha.
-// Debajo del boton "Menu".
-procedure DrawCorner(vieww, viewh: integer; const text, detail: string);
+// Debajo del boton "Menu", una fila con text y otra con place; detail y region, en pequeno a su derecha.
+procedure DrawCorner(vieww, viewh: integer; const text, detail, place, region: string);
 // Etiqueta a la izquierda de x, centrada en y. n: cual de ellas es, de 0 a MAX_SIDES - 1.
 procedure DrawSide(n, x, y, vieww, viewh: integer; const text: string; alpha: single);
 // Una medida de u_ruler, centrada en x, y y con el texto de ese color. n: de 0 a MAX_RULES - 1.
@@ -89,6 +88,8 @@ const
   GROUP_SLOT  = 50;
   SIDE_SLOT   = 51;        // y las siguientes, una por etiqueta de DrawSide
   RULE_SLOT   = SIDE_SLOT + MAX_SIDES;   // y las siguientes, las de DrawRule
+  PLACE_SLOT  = RULE_SLOT + MAX_RULES;
+  REGION_SLOT = PLACE_SLOT + 1;
   SMALL_PX   = 11;
   TOAST_MS   = 1600;
   FADE_MS    = 350;
@@ -110,8 +111,8 @@ var
   toaststart: QWord;
   // 0: la etiqueta; TOAST_SLOT: el aviso; CORNER_SLOT: la esquina; NOTE_SLOT: la nota; PROPS_SLOT: las propiedades; GROUP_SLOT: el grupo; el
   // resto, los controles
-  slots: array[0..RULE_SLOT + MAX_RULES - 1] of TSlot;
-  small: HFONT = 0;        // la letra de DETAIL_SLOT
+  slots: array[0..REGION_SLOT] of TSlot;
+  small: HFONT = 0;        // la letra de DETAIL_SLOT y REGION_SLOT
 
 procedure Prepare;
 var
@@ -161,7 +162,7 @@ begin
 
   FillChar(bits^, TEX_W * TEX_H * 4, 0);
   wide := UTF8Decode(text);
-  if n = DETAIL_SLOT then
+  if n in [DETAIL_SLOT, REGION_SLOT] then
     font := SelectObject(dc, small);
   if wrap > 0 then
   begin
@@ -177,7 +178,7 @@ begin
     TextOutW(dc, 0, 0, PWideChar(wide), Length(wide));
   end;
   GdiFlush;
-  if n = DETAIL_SLOT then
+  if n in [DETAIL_SLOT, REGION_SLOT] then
     SelectObject(dc, font);
   for i := 0 to High(alpha) do
     alpha[i] := bits[i * 4];
@@ -347,31 +348,43 @@ begin
   End2D;
 end;
 
-procedure DrawCorner(vieww, viewh: integer; const text, detail: string);
+procedure DrawCorner(vieww, viewh: integer; const text, detail, place, region: string);
 const
   GAP = 10;
-  TOP = MARGIN + MENU_H + 6;
 var
-  w: integer;
+  top: integer;
+
+  procedure Row(slot, small_: integer; const text, detail: string);
+  var
+    w: integer;
+  begin
+    if text = '' then
+      exit;
+    SetText(slot, text);
+    w := slots[slot].w;
+    if detail <> '' then
+    begin
+      SetText(small_, detail);
+      w := w + GAP + slots[small_].w;
+    end;
+    DrawPanel(MARGIN, top, w + 2 * PAD_X, slots[slot].h + 2 * PAD_Y);
+    glColor4f(1, 1, 1, 0.95);
+    DrawSlot(slot, MARGIN + PAD_X, top + PAD_Y);
+    if detail <> '' then
+    begin
+      glColor4f(1, 1, 1, 0.6);
+      DrawSlot(small_, MARGIN + PAD_X + slots[slot].w + GAP, top + PAD_Y + (slots[slot].h - slots[small_].h + 1) div 2);
+    end;
+    top := top + slots[slot].h + 2 * PAD_Y + 4;
+  end;
+
 begin
   if text = '' then
     exit;
   Begin2D(vieww, viewh);
-  SetText(CORNER_SLOT, text);
-  w := slots[CORNER_SLOT].w;
-  if detail <> '' then
-  begin
-    SetText(DETAIL_SLOT, detail);
-    w := w + GAP + slots[DETAIL_SLOT].w;
-  end;
-  DrawPanel(MARGIN, TOP, w + 2 * PAD_X, slots[CORNER_SLOT].h + 2 * PAD_Y);
-  glColor4f(1, 1, 1, 0.95);
-  DrawSlot(CORNER_SLOT, MARGIN + PAD_X, TOP + PAD_Y);
-  if detail <> '' then
-  begin
-    glColor4f(1, 1, 1, 0.6);
-    DrawSlot(DETAIL_SLOT, MARGIN + PAD_X + slots[CORNER_SLOT].w + GAP, TOP + PAD_Y + (slots[CORNER_SLOT].h - slots[DETAIL_SLOT].h + 1) div 2);
-  end;
+  top := MARGIN + MENU_H + 6;
+  Row(CORNER_SLOT, DETAIL_SLOT, text, detail);
+  Row(PLACE_SLOT, REGION_SLOT, place, region);
   End2D;
 end;
 
