@@ -65,6 +65,7 @@ const
   hl_selected  = 1;
 	hl_novertexl = 2;
 
+	HIDDEN_COLOR = TColor($00F0B060);   // BGR: el punto del aviso de objetos ocultos
 	editor_regkey = 'SOFTWARE\JernejL\SAMP-MAPED\';
 
 type
@@ -245,7 +246,7 @@ type
     procedure bringselection;
     procedure hideselection;
     procedure showhidden;
-    procedure hiddeniconClick(Sender: TObject);
+    procedure hiddenmarkClick(Sender: TObject);
     procedure drawruler;
     function seenahead(const without: array of TMapItem; out place: TVector3f): boolean;
     procedure resetrotation;
@@ -416,12 +417,13 @@ type
 		 procedure WMActivate(var Msg: TWMActivate); message WM_ACTIVATE;
   public
     { Public declarations }
-    cameraicon, brushicon, pathicon, axisicon, caricon, hiddenicon: TOverlayIcon;
+    cameraicon, brushicon, pathicon, axisicon, caricon: TOverlayIcon;
     coordstext, rotationtext: TOverlayText;   // del objeto activo
     btn_axes: TDarkButton;       // junto a "Menu": el angulo de los ejes
     btn_count: TDarkButton;      // cuantos objetos hay creados y cuantos del mapa borrados
     counttime: QWord;            // cuando se contaron
     pivotmark: TOverlayText;     // a su lado, mientras haya pivote
+    hiddenmark: TOverlayText;    // y despues, mientras haya objetos ocultos
     loadcard: TLoadingCard;
     materials: TStrings;         // donde TDFFLoader escribe sus materiales
     logger: TMemo;               // el de wnd_log
@@ -4003,11 +4005,6 @@ begin
   pathicon.OnClick := pathiconClick;
   pathicon.Place(GlPanel, 2);
   pathicon.Visible := False;
-  hiddenicon := TOverlayIcon.Create(Self, ikHidden);
-  hiddenicon.OnClick := hiddeniconClick;
-  hiddenicon.ShowHint := True;
-  hiddenicon.Place(GlPanel, 3);
-  hiddenicon.Visible := False;
   axisicon := TOverlayIcon.Create(Self, ikAxis);
   axisicon.OnClick := axisiconClick;   // Twnd_objtools lo coloca, y los dos textos
   caricon := TOverlayIcon.Create(Self, ikCar);
@@ -4048,7 +4045,6 @@ begin
     cameraicon.Place(GlPanel, 0);
     brushicon.Place(GlPanel, 1);
     pathicon.Place(GlPanel, 2);
-    hiddenicon.Place(GlPanel, 3);
     caricon.Place(GlPanel, 3);
     placemenubutton;
   end;
@@ -5349,6 +5345,13 @@ begin
   pivotmark.Show_(#$E2#$97#$8F, 'Pivot');   // un punto
   pivotmark.ShowHint  := True;
   pivotmark.Visible   := False;
+  hiddenmark := TOverlayText.Create(Self);
+  hiddenmark.Cursor  := crHandPoint;
+  hiddenmark.OnClick := hiddenmarkClick;
+  hiddenmark.Parent    := Self;
+  hiddenmark.NameColor := HIDDEN_COLOR;
+  hiddenmark.ShowHint  := True;
+  hiddenmark.Visible   := False;
 
   LoadHotkeys;
   Tutorial.Load;
@@ -6042,7 +6045,7 @@ begin
     ShowToast(format('%d objects shown again', [count]));
 end;
 
-procedure TGtaEditor.hiddeniconClick(Sender: TObject);
+procedure TGtaEditor.hiddenmarkClick(Sender: TObject);
 begin
   showhidden;
 end;
@@ -6434,6 +6437,7 @@ end;
 procedure TGtaEditor.showcorners;
 var
   text: string;
+  beside: TControl;
 begin
   if btn_menu.Visible = starting then
     btn_menu.Visible := not starting;
@@ -6461,17 +6465,22 @@ begin
     pivotmark.Visible := pivotmark.Visible = False;
   if pivotmark.Visible then
     pivotmark.Hint := Trim('Go to ' + Pivot.Name + ', the pivot. Remove it  ' + HotkeyText(hkPivot));
-  // solo mientras haya algo oculto
-  if hiddenicon.Visible <> (cameraicon.Visible and (hiddencount > 0)) then
-    hiddenicon.Visible := hiddenicon.Visible = False;
-  if hiddenicon.Visible and (hiddenicon.Count <> hiddencount) then
+  text := Format('Hidden: %d', [hiddencount]);
+  if hiddenmark.Text <> text then
   begin
-    hiddenicon.Count := hiddencount;
-    hiddenicon.Hint  := Trim('Show hidden objects  ' + HotkeyText(hkUnhide));
+    hiddenmark.Show_(#$E2#$97#$8F, text);
+    hiddenmark.Canvas.Font := hiddenmark.Font;
+    hiddenmark.Width := hiddenmark.Canvas.TextWidth(#$E2#$97#$8F + '  ' + text) + 20;
   end;
-  // deja su sitio al de los colores del vehiculo cuando sale
-  if hiddenicon.Visible and (caricon <> nil) and ((hiddenicon.Left = caricon.Left) = caricon.Visible) then
-    hiddenicon.Place(GlPanel, 3 + Ord(caricon.Visible));
+  beside := btn_count;      // pegado al del pivote, o en su sitio si no lo hay
+  if pivotmark.Visible then
+    beside := pivotmark;
+  if (hiddenmark.Left <> beside.Left + beside.Width + 6) or (hiddenmark.Top <> beside.Top) then
+    hiddenmark.SetBounds(beside.Left + beside.Width + 6, beside.Top, hiddenmark.Width, MENU_H);
+  if hiddenmark.Visible <> (cameraicon.Visible and (hiddencount > 0)) then
+    hiddenmark.Visible := hiddenmark.Visible = False;
+  if hiddenmark.Visible then
+    hiddenmark.Hint := Trim('Show hidden objects  ' + HotkeyText(hkUnhide));
 end;
 
 // Lo de las versiones: en el inicio, la tarjeta de al lado del panel; en el menu, un boton arriba si
@@ -6506,6 +6515,8 @@ begin
   beside := btn_count;
   if pivotmark.Visible then
     beside := pivotmark;
+  if hiddenmark.Visible then
+    beside := hiddenmark;
   building := building and btn_count.Visible and Updater.Unseen and
     (beside.Left + beside.Width + 6 + 200 < corner.x + GlPanel.Width - ICONS_W);
   if (Updater.Notice = False) or wnd_version.Visible or Intro.Running or ((atstart or (inmenu and (starting = False)) or building) = False) then
@@ -8314,8 +8325,10 @@ begin
     Result := Result or PtInRect(btn_count.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
   if (pivotmark <> nil) and pivotmark.Visible then
     Result := Result or PtInRect(pivotmark.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
+  if (hiddenmark <> nil) and hiddenmark.Visible then
+    Result := Result or PtInRect(hiddenmark.BoundsRect, ScreenToClient(GlPanel.ClientToScreen(Point(x, y))));
   if caricon <> nil then
-    Result := Result or cameraicon.Covers(x, y) or brushicon.Covers(x, y) or pathicon.Covers(x, y) or caricon.Covers(x, y) or hiddenicon.Covers(x, y);
+    Result := Result or cameraicon.Covers(x, y) or brushicon.Covers(x, y) or pathicon.Covers(x, y) or caricon.Covers(x, y);
 end;
 
 function TGtaEditor.cursorinview: boolean;

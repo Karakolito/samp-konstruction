@@ -283,7 +283,7 @@ Teclado: Ctrl+C copia, Ctrl+V pega en el mismo sitio, Supr borra, Ctrl+Z deshace
 con Shift, sobre el eje X, y con Ctrl, sobre el Y: los del mapa, como los anillos rojo y verde. Varios objetos giran juntos alrededor de su
 centro; arrastrando un anillo con Ctrl+Shift, cada uno gira en su sitio. "Object options" tiene un botón por eje: clic gira 90° y clic derecho, -90°.
 Ahí mismo, "Hide" (H) oculta lo seleccionado para trabajar con lo que tapa: no se ve ni se puede elegir, pero se guarda
-y se exporta igual. Shift+H, o el icono del ojo tachado junto al de la cámara, vuelve a mostrarlo todo; también se
+y se exporta igual. Mientras haya algo oculto, arriba sale "Hidden: X", junto al aviso del pivote. Shift+H, o un clic ahí, vuelve a mostrarlo todo; también se
 muestra al cerrar el mapa, al elegirlo en la lista de objetos creados o al deshacer algo suyo.
 Junto a "Menu", "Obj(s): X  Rem(s): X" dice cuántos objetos hay creados y cuántos del juego borrados; un clic abre "Placed", en el
 "Object Finder".

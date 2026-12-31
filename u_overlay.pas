@@ -114,7 +114,7 @@ type
     property Title: string read GetTitle write SetTitle;
   end;
 
-  TIconKind = (ikCamera, ikAxis, ikCar, ikHidden, ikBrush, ikPath);
+  TIconKind = (ikCamera, ikAxis, ikCar, ikBrush, ikPath);
 
   // Icono en la esquina superior derecha de la vista (Place) o dentro de un panel.
   TOverlayIcon = class(TCustomControl)
@@ -122,11 +122,9 @@ type
     FKind: TIconKind;
     FActive, FHover: boolean;
     FView: TWinControl;
-    FCount: integer;
     FLit: TMotion;       // 1, en amarillo
     procedure LitStep(Sender: TObject);
     procedure SetActive(value: boolean);
-    procedure SetCount(value: integer);
   protected
     procedure Paint; override;
     procedure MouseEnter; override;
@@ -140,7 +138,6 @@ type
     procedure Place(view: TWinControl; slot: integer);
     function Covers(x, y: integer): boolean;
     property Active: boolean read FActive write SetActive; // su panel esta abierto
-    property Count: integer read FCount write SetCount;    // numero debajo; 0, sin el
     property ShowHint;
     property OnClick;
   end;
@@ -847,29 +844,6 @@ var
     end;
   end;
 
-  // Un ojo tachado; debajo va el numero.
-  procedure DrawHidden;
-  begin
-    with big.Canvas do
-    begin
-      Brush.Color := OVERLAY_BACK;
-      Pen.Color   := BlendColor(OVERLAY_TEXT, OVERLAY_MARK, FLit.Value);
-      Pen.Width := 2 * K;
-      PolyBezier([Point(7 * K, 13 * K), Point(12 * K, 5 * K), Point(24 * K, 5 * K), Point(29 * K, 13 * K),
-        Point(24 * K, 21 * K), Point(12 * K, 21 * K), Point(7 * K, 13 * K)]);
-      Brush.Color := Pen.Color;
-      Ellipse(15 * K, 10 * K, 21 * K, 16 * K);
-      Pen.Color := OVERLAY_BACK;   // el borde que separa la raya del ojo
-      Pen.Width := 6 * K;
-      Line(10 * K, 21 * K, 26 * K, 5 * K);
-      Pen.Color := Brush.Color;
-      Pen.Width := 2 * K;
-      Line(10 * K, 21 * K, 26 * K, 5 * K);
-    end;
-  end;
-
-var
-  text: string;
 begin
   FLit.Go(Ord(FActive or FHover), FADE_MS);
   big := TBitmap.Create;
@@ -887,8 +861,6 @@ begin
       DrawCamera
     else if FKind = ikCar then
       DrawCar
-    else if FKind = ikHidden then
-      DrawHidden
     else if FKind = ikBrush then
       DrawBrush
     else if FKind = ikPath then
@@ -901,27 +873,9 @@ begin
     end;
     SetStretchBltMode(Canvas.Handle, HALFTONE);
     StretchBlt(Canvas.Handle, 0, 0, Width, Height, big.Canvas.Handle, 0, 0, big.Width, big.Height, SRCCOPY);
-    if FCount > 0 then
-    begin
-      text := IntToStr(FCount);
-      Canvas.Font.Name   := OVERLAY_FONT;
-      Canvas.Font.Height := -10;
-      Canvas.Font.Color  := OVERLAY_TEXT;
-      Canvas.Brush.Style := bsClear;
-      Canvas.TextOut((Width - Canvas.TextWidth(text)) div 2, Height - Canvas.TextHeight(text) - 1, text);
-      Canvas.Brush.Style := bsSolid;
-    end;
   finally
     big.Free;
   end;
-end;
-
-procedure TOverlayIcon.SetCount(value: integer);
-begin
-  if value = FCount then
-    exit;
-  FCount := value;
-  Invalidate;
 end;
 
 procedure TOverlayIcon.SetActive(value: boolean);

@@ -68,7 +68,7 @@ const
       '%copy% / %paste%~Copies it, and pastes it in the same place: then move the copy.'#10 +
       '%delete%~Deletes it, also if it is of the game.'#10 +
       '%textures%~Changes its textures and colors, or writes a text on it.'#10 +
-      '%hide%~Hides it while you work on what is behind. %unhide% shows everything again.'#10 +
+      '%hide%~Hides it while you work on what is behind. %unhide%, or the notice at the top, shows everything again.'#10 +
       '"Object options", at the bottom right, has all the rest. The icon with the axes opens its exact numbers.'),
     (topic: tpSelected; title: 'Selecting more'; text:
       'Shift+Drag~Adds everything you pass over.'#10 +
