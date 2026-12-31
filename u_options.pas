@@ -19,7 +19,7 @@ uses
   u_mainpanels, u_ruler, u_worldmap;
 
 type
-  TSection = (osLoading, osWater, osLight, osObjects, osAxes, osWorldMap, osAutosave, osUpdates, osTutorial);
+  TSection = (osScreen, osLoading, osWater, osLight, osObjects, osAxes, osWorldMap, osAutosave, osUpdates, osTutorial);
 
   Twnd_section = class(TOverlayPanel)
   private
@@ -57,9 +57,10 @@ type
     FMaps: array[TWorldMapStyle] of TLabel;
     FGameLight, FWeather, FHour, FPrelight, FInside: TLabel;
     FUpdate, FUpdateText: TLabel;
-    FAutomatic, FTutorial: TDarkCheck;
-    FAgain: TLabel;
+    FAutomatic, FTutorial, FFullScreen: TDarkCheck;
+    FAgain, FFullKey: TLabel;
     FMinutes: TEdit;             // para otros minutos
+    procedure BuildScreen(s: Twnd_section);
     procedure BuildLoading(s: Twnd_section);
     procedure BuildWater(s: Twnd_section);
     procedure BuildLight(s: Twnd_section);
@@ -69,6 +70,7 @@ type
     procedure BuildAutosave(s: Twnd_section);
     procedure BuildUpdates(s: Twnd_section);
     procedure BuildTutorial(s: Twnd_section);
+    procedure FullScreenClick(Sender: TObject);
     procedure TutorialClick(Sender: TObject);
     procedure TutorialAgain(Sender: TObject);
     procedure TutorialChanged(Sender: TObject);
@@ -102,7 +104,7 @@ var
 implementation
 
 uses
-  u_edit, u_tags, u_updates, u_session, u_hotkeys, u_gamelight, u_tutorial;
+  u_edit, u_tags, u_updates, u_session, u_hotkeys, u_gamelight, u_tutorial, u_fullscreen;
 
 const
   PANEL_WIDTH = 330;   // de cada seccion
@@ -248,7 +250,7 @@ end;
 
 constructor Twnd_options.Create(AOwner: TComponent);
 const
-  SECTIONS: array[TSection] of string = ('Loading', 'Water', 'Light and effects', 'Objects', 'Axes and ruler', 'World Map', 'Autosave', 'Updates', 'Tutorial');
+  SECTIONS: array[TSection] of string = ('Screen', 'Loading', 'Water', 'Light and effects', 'Objects', 'Axes and ruler', 'World Map', 'Autosave', 'Updates', 'Tutorial');
 var
   s: TSection;
 begin
@@ -259,6 +261,7 @@ begin
     FSections[s] := Twnd_section.Create(Self);
     FSections[s].Title := SECTIONS[s];
     case s of
+      osScreen:   BuildScreen(FSections[s]);
       osLoading:  BuildLoading(FSections[s]);
       osWater:    BuildWater(FSections[s]);
       osLight:    BuildLight(FSections[s]);
@@ -279,6 +282,24 @@ begin
   if Updater <> nil then
     Updater.OnChange := nil;
   inherited;
+end;
+
+procedure Twnd_options.BuildScreen(s: Twnd_section);
+begin
+  FFullScreen := TDarkCheck.Make(s.FBody, 'Full screen', 2, s.FTop, COLUMN - 6, nil);
+  FFullScreen.TabStop  := False;
+  FFullScreen.OnChange := FullScreenClick;
+  FFullKey := s.AddText('', PANEL_WIDTH - 120, s.FTop + 1, 100, OVERLAY_DIM);
+  FFullKey.Alignment := taRightJustify;
+  Inc(s.FTop, 24);
+  s.AddText('Without the title bar: Alt+F4 closes the editor.', 2, s.FTop, PANEL_WIDTH - 24, OVERLAY_DIM);
+  Inc(s.FTop, 22);
+end;
+
+procedure Twnd_options.FullScreenClick(Sender: TObject);
+begin
+  GtaEditor.setfullscreen(FFullScreen.Checked);
+  Application.QueueAsyncCall(ReturnFocus, 0);
 end;
 
 procedure Twnd_options.BuildLoading(s: Twnd_section);
@@ -711,6 +732,8 @@ var
 begin
   Refresh_(nil);
   UpdateChanged(nil);
+  FFullScreen.Checked := FullScreen.Active;
+  FFullKey.Caption    := HotkeyText(hkFullScreen);
   for style := Low(TWorldMapStyle) to High(TWorldMapStyle) do
     FSections[osWorldMap].Mark_(FMaps[style], style = opt_worldmap);
   for mode := Low(THitboxMode) to High(THitboxMode) do

@@ -239,6 +239,7 @@ type
     procedure switchpivot(remove: boolean);
     procedure setaxes(x, y, z: double);
     procedure switchaxes;
+    procedure setfullscreen(on_: boolean);
     procedure btn_axesClick(Sender: TObject);
     procedure btn_countClick(Sender: TObject);
     procedure pivotmarkClick(Sender: TObject);
@@ -886,7 +887,7 @@ function GetOpenGLPos(X, Y: integer): Tvector3f;   // el punto del mapa dibujado
 
 implementation
 
-uses LazFileUtils, u_zones, u_workaxes, u_tutorial, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_path, u_pathpanel, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups, u_updates;
+uses LazFileUtils, u_fullscreen, u_zones, u_workaxes, u_tutorial, u_axespanel, u_showcode, u_placeview, u_brush, u_brushpanel, u_brushobject, u_savedbrushes, u_path, u_pathpanel, u_export, u_mapinfo, u_infopanel, u_materials, u_effects, u_hitbox, u_carcolors, u_texfinder, u_objfinder, u_gllabel, u_mapwindows, u_worldmap, u_idview, u_options, u_camerapanel, u_objectpanel, u_objtools, u_objprops, u_tags, u_skin, u_rawpos, u_session, u_menulogo, u_groups, u_grouppanel, u_prefabs, u_controls, u_gamelight, u_intro, u_pivot, u_ingroups, u_updates;
 
 {$R *.lfm}
 
@@ -4463,6 +4464,18 @@ begin
     exit;
   end;
   hk := HotkeyOf(key, Shift);
+  // vale en todas partes, tambien antes de abrir un mapa
+  if (hk = hkFullScreen) and (worldloading = False) and (Gizmo.Dragging = False) and
+    (not (ActiveControl is TCustomEdit) or (key in [VK_F1..VK_F24])) then
+  begin
+    if gcp then
+      endlook;
+    if turnheld = False then
+      setfullscreen(not FullScreen.Active);
+    turnheld := True;
+    key := 0;
+    exit;
+  end;
   if AxisPicker.Active and (key = VK_ESCAPE) then
   begin
     AxisPicker.Cancel;
@@ -5754,6 +5767,19 @@ begin
 end;
 
 // De los ejes de trabajo a los del mapa, o al reves. Sin haberlos elegido, abre su panel.
+// Desde las opciones o con su tecla; se guarda.
+procedure TGtaEditor.setfullscreen(on_: boolean);
+begin
+  if on_ = FullScreen.Active then
+    exit;
+  FullScreen.Active := on_;
+  if on_ and (HotkeyText(hkFullScreen) <> '') then
+    ShowToast('Full screen. ' + HotkeyText(hkFullScreen) + ' leaves it');
+  if (wnd_options <> nil) and wnd_main.Visible then
+    wnd_options.ShowValues;
+  saveeditorinfo;
+end;
+
 procedure TGtaEditor.switchaxes;
 begin
   if WorkAxes.Active and (Pivot.Active = False) then
@@ -6359,12 +6385,30 @@ end;
 
 // Ventana de inicio. Vuelve a salir si se cancela lo elegido.
 // Muestra el panel de inicio.
+// Lo guardado, con la ventana ya a la vista.
+procedure startfullscreen;
+var
+  reg: TRegistry;
+begin
+  FullScreen.Attach(GtaEditor.Handle);
+  reg := TRegistry.Create;
+  try
+    reg.RootKey := HKEY_CURRENT_USER;
+    if reg.OpenKeyReadOnly(editor_regkey) and reg.ValueExists('full_screen') then
+      FullScreen.Active := reg.ReadBool('full_screen');
+  finally
+    reg.Free;
+  end;
+end;
+
 procedure TGtaEditor.startup(Data: PtrInt);
 var
   proceed: string;
   first: boolean;   // la animacion, solo al abrir el programa
 begin
   first := wnd_start = nil;
+  if first then
+    startfullscreen;
   if wnd_start = nil then
   begin
     wnd_start := Twnd_start.Create(Self);
@@ -8276,7 +8320,7 @@ begin
   for hk := hkTurnLeft to hkBring do
     if key = HotkeyCode(hk) then
       turnheld := False;
-  if key = HotkeyCode(hkPivot) then
+  if (key = HotkeyCode(hkPivot)) or (key = HotkeyCode(hkAxes)) or (key = HotkeyCode(hkFullScreen)) then
     turnheld := False;
 
 
@@ -8770,6 +8814,7 @@ begin
 	Reg.writebool('ruler_magnet', Ruler.Magnet);
 	Reg.writebool('pivot_turn', Pivot.Around);
 	Reg.writebool('axes_slope', WorkAxes.Slope);
+	Reg.writebool('full_screen', FullScreen.Active);
 	off := 0;
 	for part := Low(TRulerPart) to High(TRulerPart) do
 		if (part in Ruler.Parts) = False then

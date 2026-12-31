@@ -25,6 +25,7 @@ type
     // se mantienen pulsadas, con cualquier otra a la vez: ver HOLD_KEYS
     hkForward, hkBack, hkLeft, hkRight, hkLook, hkFast,
     hkMapOptions, hkEditorOptions, hkExport, hkCamera, hkBrush, hkPath, hkObjects, hkTextures, hkWorldMap,
+    hkFullScreen,
     hkRuler, hkPivot, hkAxes,
     hkCopy, hkPaste, hkUndo, hkRedo, hkSave, hkDelete, hkInsert, hkClone, hkCloneMove,
     hkTurnLeft, hkTurnRight, hkTurnXLeft, hkTurnXRight, hkTurnYLeft, hkTurnYRight,   // ver TURN_KEYS
@@ -91,6 +92,7 @@ const
     (id: 'objects'; name: 'Object Finder'; combo: Ord('B')),
     (id: 'textures'; name: 'Texture Finder'; combo: Ord('T')),
     (id: 'world_map'; name: 'World Map'; combo: Ord('M')),
+    (id: 'full_screen'; name: 'Full screen'; combo: VK_F11),
     (id: 'ruler'; name: 'Ruler: moving, always, off'; combo: Ord('R')),
     (id: 'pivot'; name: 'Set or remove the pivot'; combo: Ord('V')),
     (id: 'axes'; name: 'Your axes, or the map''s'; combo: Ord('N')),

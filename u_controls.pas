@@ -113,7 +113,7 @@ begin
   Finish(s);
 
   s := Start('Panels');
-  AddBinds(s, hkMapOptions, hkWorldMap);
+  AddBinds(s, hkMapOptions, hkFullScreen);
   s.AddKey('Esc', 'Close, deselect, or menu');
   Finish(s);
 

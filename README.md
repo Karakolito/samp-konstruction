@@ -91,8 +91,11 @@ donde se dejó y "Load Map" vuelve a lo guardado; si se perderían cambios, ante
 lado de los FPS y vuelve a empezar con Ctrl+S; en "Editor Options", "Autosave" cambia los minutos (2 de fábrica) o lo apaga. Con dos editores
 abiertos a la vez, solo el primero autoguarda; el otro pregunta al cerrar.
 
-"Editor Options", en el menú, reparte sus opciones en secciones: "Loading", "Water", "Light and effects", "Objects", "Axes" y "Autosave".
+"Editor Options", en el menú, reparte sus opciones en secciones: "Screen", "Loading", "Water", "Light and effects", "Objects", "Axes" y "Autosave".
 Todas se guardan al cerrar el menú y valen para la próxima vez que se abra el programa.
+
+"Full screen", en "Screen", o F11 en cualquier momento, quita el título de la ventana y tapa la barra de tareas. Al apagarlo, la ventana
+vuelve a donde estaba. El programa se abre como se dejó; sin título, se cierra con Alt+F4.
 
 Con la cámara quieta, el editor va cargando los modelos de alrededor aunque no se vean, para que al girar ya estén. Se detiene si queda
 poca memoria.
