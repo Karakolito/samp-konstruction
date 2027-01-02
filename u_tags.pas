@@ -22,7 +22,7 @@ function TagShown(ipl, item: integer): boolean;
 implementation
 
 uses
-  Windows, Classes, SysUtils, Math, OpenGL12, VectorTypes, u_edit, u_Objects, u_effects, u_gllabel;
+  u_lang, Windows, Classes, SysUtils, Math, OpenGL12, VectorTypes, u_edit, u_Objects, u_effects, u_gllabel;
 
 const
   WORLD_SIZE = 0.12;   // alto de la letra, en unidades del juego
@@ -41,7 +41,7 @@ const
   MAX_CACHED = 500;    // textos distintos
   GENERATE_MIPMAP = $8191;
 
-  STATIC_TEXT = 'Static Object';
+  STATIC_TEXT = {tr} 'Static Object';
 
 type
   TTagText = class
@@ -260,7 +260,7 @@ begin
     if opt_tagnotes and (note <> '') then
       tag.parts[0] := TagText(note);
     if opt_tagstatic and isstatic then
-      tag.parts[1] := TagText(STATIC_TEXT);
+      tag.parts[1] := TagText(Tr(STATIC_TEXT));
   end;
   tag.w := 0;
   tag.h := 0;

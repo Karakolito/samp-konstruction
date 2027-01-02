@@ -37,7 +37,7 @@ unit u_path;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, OpenGL12, VectorTypes, CameraClass, u_Objects, u_objfinder, u_gizmo, u_brush, u_ruler;
+  u_lang, Classes, SysUtils, Types, Math, OpenGL12, VectorTypes, CameraClass, u_Objects, u_objfinder, u_gizmo, u_brush, u_ruler;
 
 const
   MAX_PIECES = 1000;
@@ -1596,14 +1596,14 @@ var
 begin
   if Ready_ = False then
   begin
-    ShowToast('The graphics driver cannot mark points');
+    ShowToast(Tr('The graphics driver cannot mark points'));
     exit;
   end;
   if FAiming >= 0 then
   begin
     if FindHit(x, y) = False then
     begin
-      ShowToast('There is no ground there');
+      ShowToast(Tr('There is no ground there'));
       exit;
     end;
     with Kinds[FAiming].face do
@@ -1630,7 +1630,7 @@ begin
   if FindHit(x, y) = False then
   begin
     FPart := -1;
-    ShowToast('There is no ground there');
+    ShowToast(Tr('There is no ground there'));
     exit;
   end;
   if FPart >= 0 then
@@ -1672,9 +1672,9 @@ begin
     SetLength(Straights, Length(Points));
     Straights[FDrag] := Straights[FDrag] = False;
     if Straights[FDrag] then
-      ShowToast('Straight line up to this point')
+      ShowToast(Tr('Straight line up to this point'))
     else
-      ShowToast('Curve up to this point');
+      ShowToast(Tr('Curve up to this point'));
     Touch;
   end;
   FDrag      := -1;
@@ -1765,7 +1765,7 @@ begin
   n := 0;
   repeat
     Inc(n);
-    Result := Format('Path %d', [n]);
+    Result := Format(Tr('Path %d'), [n]);
     used   := False;
     for i := 0 to High(Paths) do
       used := used or (PathAlive(Paths[i]) and SameText(PathName(Paths[i]), Result));
@@ -1782,18 +1782,18 @@ var
 begin
   if Length(Kinds) = 0 then
   begin
-    ShowToast('First add a piece to the path');
+    ShowToast(Tr('First add a piece to the path'));
     exit;
   end;
   if Length(Points) < 2 then
   begin
-    ShowToast('Mark at least two points on the map');
+    ShowToast(Tr('Mark at least two points on the map'));
     exit;
   end;
   Finish;
   if Pieces = nil then
   begin
-    ShowToast('No piece fits in that path');
+    ShowToast(Tr('No piece fits in that path'));
     exit;
   end;
 
@@ -1849,9 +1849,9 @@ begin
   SelectItems(path.items);
   CountGroups(GtaEditor.lb_selection.Items);
   if id = 1 then
-    ShowToast('1 piece in ' + PathName(path))
+    ShowToast(Tr('1 piece in ') + PathName(path))
   else
-    ShowToast(Format('%d pieces in %s', [id, PathName(path)]));
+    ShowToast(Format(Tr('%d pieces in %s'), [id, PathName(path)]));
 end;
 
 { Si el camino se ha movido o girado entero despues de crearlo, sus puntos se mueven igual: se
@@ -1958,7 +1958,7 @@ begin
   GtaEditor.makeundogroup;
   RemovePieces(path);
   GtaEditor.makeundogroup;
-  ShowToast('Deleted ' + name);
+  ShowToast(Tr('Deleted ') + name);
 end;
 
 procedure TPathMaker.ShowPath(path: TMadePath);

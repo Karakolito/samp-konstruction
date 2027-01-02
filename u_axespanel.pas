@@ -9,7 +9,7 @@ unit u_axespanel;
 interface
 
 uses
-  Windows, Classes, SysUtils, Controls, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme;
+  u_lang, Windows, Classes, SysUtils, Controls, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme;
 
 type
   Twnd_axes = class(TOverlayPanel)
@@ -64,32 +64,32 @@ var
   button: TLabel;
 begin
   inherited Create(AOwner);
-  Title := 'Axes';
+  Title := Tr('Axes');
   FBody := TPanel.Create(Self);
   FBody.Parent := Self;
   FBody.Align  := alClient;
   FBody.BevelOuter  := bvNone;
   FBody.ParentColor := True;
 
-  FOn := TDarkCheck.Make(FBody, 'Use these axes instead of the map''s', 2, 6, INNER - 4, OnChange_);
+  FOn := TDarkCheck.Make(FBody, Tr('Use these axes instead of the map''s'), 2, 6, INNER - 4, OnChange_);
 
-  Text('Angle', 2, 37);
-  FAngle := AddField(FIELDS_X, 36, 62, 'Degrees around Z, like the rotation of an object');
+  Text(Tr('Angle'), 2, 37);
+  FAngle := AddField(FIELDS_X, 36, 62, Tr('Degrees around Z, like the rotation of an object'));
   for i := 0 to High(STEPS) do
   begin
     button := MakeButton(FBody, STEP_TEXTS[i], StepClick);
     button.Tag := i;
     button.SetBounds(INNER - (4 - i) * (STEP_W + 3) + 3, 35, STEP_W, 21);
   end;
-  Text('Tilt X, Y', 2, 63);
-  FTilt := AddField(FIELDS_X, 62, 100, 'For something built on a slope. 0, 0 is level');
+  Text(Tr('Tilt X, Y'), 2, 63);
+  FTilt := AddField(FIELDS_X, 62, 100, Tr('For something built on a slope. 0, 0 is level'));
 
-  FPick := MakeButton(FBody, 'Pick it in the view', PickClick);
+  FPick := MakeButton(FBody, Tr('Pick it in the view'), PickClick);
   FPick.SetBounds(0, 91, INNER, 23);
-  button := MakeButton(FBody, 'Same angle as the selected object', LikeClick);
+  button := MakeButton(FBody, Tr('Same angle as the selected object'), LikeClick);
   button.SetBounds(0, 118, INNER, 23);
-  FSlope := TDarkCheck.Make(FBody, 'Take the slope too', 2, 147, INNER - 4, SlopeChange);
-  FSlope.Hint     := 'For those two buttons. Without it the axes stay level';
+  FSlope := TDarkCheck.Make(FBody, Tr('Take the slope too'), 2, 147, INNER - 4, SlopeChange);
+  FSlope.Hint     := Tr('For those two buttons. Without it the axes stay level');
   FSlope.ShowHint := True;
 
   FHint := TLabel.Create(Self);
@@ -188,14 +188,14 @@ begin
     MarkButton(FPick, FPicking);
   end;
   if AxisPicker.Active then
-    text_ := 'Click the edge of a wall or a curb, or drag a line along what you are building.'
+    text_ := Tr('Click the edge of a wall or a curb, or drag a line along what you are building.')
   else if Pivot.Active then
-    text_ := 'There is a pivot now: the axes follow it until it is removed.'
+    text_ := Tr('There is a pivot now: the axes follow it until it is removed.')
   else
   begin
-    text_ := 'Saved with the map.';
+    text_ := Tr('Saved with the map.');
     if HotkeyText(hkAxes) <> '' then
-      text_ := text_ + ' ' + HotkeyText(hkAxes) + ' switches between these and the map''s.';
+      text_ := text_ + ' ' + HotkeyText(hkAxes) + Tr(' switches between these and the map''s.');
   end;
   if FHint.Caption <> text_ then
     FHint.Caption := text_;
@@ -216,9 +216,9 @@ begin
   else if (field = FTilt) and (count = 2) then
     GtaEditor.setaxes(v[0], v[1], WorkAxes.Angle(2))
   else if field = FAngle then
-    ShowToast('Write one number, in degrees')
+    ShowToast(Tr('Write one number, in degrees'))
   else
-    ShowToast('Write two numbers: X, Y');
+    ShowToast(Tr('Write two numbers: X, Y'));
   Sync;
 end;
 
@@ -256,13 +256,13 @@ procedure Twnd_axes.LikeClick(Sender: TObject);
 begin
   if GtaEditor.objectexists(selipl, selitem) = False then
   begin
-    ShowToast('Select an object first');
+    ShowToast(Tr('Select an object first'));
     exit;
   end;
   AxisPicker.Cancel;
   Pivot.Clear;
   WorkAxes.Like(UprightAxes(InstAxes(city.IPL[selipl].InstObjects[selitem])));
-  ShowToast('Axes turned to ' + WorkAxes.Name);
+  ShowToast(Tr('Axes turned to ') + WorkAxes.Name);
 end;
 
 end.

@@ -20,7 +20,7 @@ unit u_objprops;
 interface
 
 uses
-  Classes, SysUtils, Math, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, LCLType, LCLIntf, LazUTF8, u_overlay, u_theme, u_Objects;
+  u_lang, Classes, SysUtils, Math, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, LCLType, LCLIntf, LazUTF8, u_overlay, u_theme, u_Objects;
 
 type
   // Lo comun: su sitio encima de "Object options" y saber cuando cambia la seleccion.
@@ -123,7 +123,7 @@ function PropertiesText(inst: TINST): string;
 begin
   Result := '';
   if inst.isstatic then
-    Result := 'Static Object';
+    Result := Tr('Static Object');
 end;
 
 function ActiveObject: TINST;
@@ -244,7 +244,7 @@ begin
   end;
   if ActiveObject.added = False then
   begin
-    ShowToast('Only for created objects, not the original map');
+    ShowToast(Tr('Only for created objects, not the original map'));
     exit;
   end;
   GtaEditor.closepanels(Self);
@@ -440,7 +440,7 @@ var
   dim: TLabel;
 begin
   inherited Create(AOwner);
-  Title := 'Note';
+  Title := Tr('Note');
   FText := TMemo.Create(Self);
   FText.Parent := FBody;
   StyleField(FText);
@@ -451,9 +451,9 @@ begin
   FText.MaxLength := NOTE_LENGTH;
   FText.OnChange  := TextChange;
   FAbout.SetBounds(2, 32, INNER - 4, 16);
-  FRemove := MakeButton(FBody, 'Remove', RemoveClick);
+  FRemove := MakeButton(FBody, Tr('Remove'), RemoveClick);
   FRemove.SetBounds(INNER - 140, 54, 68, 22);
-  FDone := MakeButton(FBody, 'Done', DoneClick);
+  FDone := MakeButton(FBody, Tr('Done'), DoneClick);
   FDone.SetBounds(INNER - 68, 54, 68, 22);
 
   FNumbers := TPanel.Create(Self);
@@ -462,7 +462,7 @@ begin
   FNumbers.ParentColor := True;
   FNumbers.Visible     := False;
   FNumbers.SetBounds(0, 54, INNER, NUMBERS_HEIGHT);
-  FNumber := TDarkCheck.Make(FNumbers, 'Number them in the order selected', 2, 0, INNER - 4, NumberChange);
+  FNumber := TDarkCheck.Make(FNumbers, Tr('Number them in the order selected'), 2, 0, INNER - 4, NumberChange);
   for i := 0 to High(FSamples) do
   begin
     FSamples[i] := MakeButton(FNumbers, 'a' + Numbered(SAMPLES[i], 1), SampleClick);
@@ -472,7 +472,7 @@ begin
   dim := TLabel.Create(Self);
   dim.Parent     := FNumbers;
   dim.Font.Color := OVERLAY_DIM;
-  dim.Caption    := 'Custom';
+  dim.Caption    := Tr('Custom');
   dim.SetBounds(168, 26, 46, 16);
   FFormat := TEdit.Create(Self);
   FFormat.Parent := FNumbers;
@@ -558,15 +558,15 @@ begin
     Fit;
   end;
 
-  about := 'Exported as a comment in the code';
+  about := Tr('Exported as a comment in the code');
   if Several then
   begin
-    about := Format('For the %d selected objects', [GtaEditor.lb_selection.Items.Count]);
+    about := Format(Tr('For the %d selected objects'), [GtaEditor.lb_selection.Items.Count]);
     if FRange <> '' then
       about := FRange;
   end;
   if FMixed then
-    about := 'They have different notes; typing replaces them';
+    about := Tr('They have different notes; typing replaces them');
   if FAbout.Caption <> about then
     FAbout.Caption := about;
 end;
@@ -615,16 +615,16 @@ end;
 constructor Twnd_newprefab.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  Title := 'New prefab';
+  Title := Tr('New prefab');
   FName := TEdit.Create(Self);
   FName.Parent := FBody;
   StyleField(FName);
   FName.MaxLength := PREFAB_NAME_LENGTH;
-  FName.TextHint  := 'Name';
+  FName.TextHint  := Tr('Name');
   FName.SetBounds(2, 6, INNER - 4, 19);
   FAbout.SetBounds(2, 32, INNER - 4, 16);
-  MakeButton(FBody, 'Cancel', CancelClick).SetBounds(INNER - 140, 54, 68, 22);
-  FSave := MakeButton(FBody, 'Save', SaveClick);
+  MakeButton(FBody, Tr('Cancel'), CancelClick).SetBounds(INNER - 140, 54, 68, 22);
+  FSave := MakeButton(FBody, Tr('Save'), SaveClick);
   FSave.SetBounds(INNER - 68, 54, 68, 22);
 end;
 
@@ -652,14 +652,14 @@ begin
     HidePanel;   // ya no es un grupo entero
     exit;
   end;
-  save  := 'Save';
-  about := Format('%d objects, placed from now on as one', [Groups[id - 1].count]);
+  save  := Tr('Save');
+  about := Format(Tr('%d objects, placed from now on as one'), [Groups[id - 1].count]);
   if CleanPrefabName(FName.Text) = '' then
-    about := 'It needs a name'
+    about := Tr('It needs a name')
   else if FindPrefab(CleanPrefabName(FName.Text)) <> nil then
   begin
-    save  := 'Replace';
-    about := 'Already saved. The ones on the map stay as they are';
+    save  := Tr('Replace');
+    about := Tr('Already saved. The ones on the map stay as they are');
   end;
   if FAbout.Caption <> about then
     FAbout.Caption := about;
@@ -676,9 +676,9 @@ begin
     exit;
   HidePanel;
   if CreatePrefab(name, error) then
-    ShowToast(name + ' saved. It is in Object Finder, Prefabs')
+    ShowToast(name + Tr(' saved. It is in Object Finder, Prefabs'))
   else
-    MessageDlg('The prefab could not be saved.' + LineEnding + error, mtError, [mbOK], 0);
+    MessageDlg(Tr('The prefab could not be saved.') + LineEnding + error, mtError, [mbOK], 0);
 end;
 
 procedure Twnd_newprefab.CancelClick(Sender: TObject);
@@ -698,8 +698,8 @@ end;
 constructor Twnd_objprops.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  Title   := 'Properties';
-  FStatic := TDarkCheck.Make(FBody, 'Static Object', 2, 6, INNER - 4, StaticChange);
+  Title   := Tr('Properties');
+  FStatic := TDarkCheck.Make(FBody, Tr('Static Object'), 2, 6, INNER - 4, StaticChange);
   FAbout.SetBounds(2, 32, INNER - 4, 32);
 end;
 
@@ -712,9 +712,9 @@ begin
   if FStatic.Enabled = NotAnObject(ActiveObject) then
     FStatic.Enabled := not FStatic.Enabled;
   if NotAnObject(ActiveObject) then
-    about := 'Only objects can be static'
+    about := Tr('Only objects can be static')
   else
-    about := 'Streamer_ToggleItemStatic in the code.' + LineEnding + 'Needs CreateDynamicObject or Ex.';
+    about := Tr('Streamer_ToggleItemStatic in the code.') + LineEnding + Tr('Needs CreateDynamicObject or Ex.');
   if FAbout.Caption <> about then
     FAbout.Caption := about;
 end;

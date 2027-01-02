@@ -25,7 +25,7 @@ unit u_prefabs;
 interface
 
 uses
-  Classes, SysUtils, u_Objects;
+  u_lang, Classes, SysUtils, u_Objects;
 
 type
   TPrefab = class
@@ -298,7 +298,7 @@ begin
       end;
   if chosen = nil then
   begin
-    error := 'Select a group first';
+    error := Tr('Select a group first');
     exit;
   end;
   for k := 0 to 2 do
@@ -318,7 +318,7 @@ begin
       if FileExistsUTF8(FileOf(name)) then
         DeleteFileUTF8(FileOf(name));
       if RenameFileUTF8(FileOf(name) + '.tmp', FileOf(name)) = False then
-        error := 'The file could not be written';
+        error := Tr('The file could not be written');
     except
       on E: Exception do
         error := E.Message;
@@ -356,11 +356,11 @@ begin
   error  := '';
   other  := FindPrefab(name);
   if name = '' then
-    error := 'It needs a name'
+    error := Tr('It needs a name')
   else if (other <> nil) and (other <> prefab) then
-    error := 'Another prefab has that name'
+    error := Tr('Another prefab has that name')
   else if (name <> prefab.name) and (RenameFileUTF8(FileOf(prefab.name), FileOf(name)) = False) then
-    error := 'The file could not be renamed';
+    error := Tr('The file could not be renamed');
   if error <> '' then
     exit;
   old := prefab.name;
@@ -621,7 +621,7 @@ begin
   finally
     list.Free;
   end;
-  ShowToast('One piece of ' + PlacedName(city.IPL[ipl].InstObjects[item].prefab));
+  ShowToast(Tr('One piece of ') + PlacedName(city.IPL[ipl].InstObjects[item].prefab));
 end;
 
 function PieceSelected: boolean;
@@ -678,7 +678,7 @@ begin
       end;
   GtaEditor.makeundogroup;
   GtaEditor.mapedited;
-  ShowToast('Unpacked: ' + PlacedName(which));
+  ShowToast(Tr('Unpacked: ') + PlacedName(which));
 end;
 
 function OtherPiece(ipl, item: integer): boolean;

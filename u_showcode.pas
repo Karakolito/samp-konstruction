@@ -7,7 +7,7 @@ unit u_showcode;
 interface
 
 uses
-  Classes, SysUtils, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, u_overlay, u_theme;
+  u_lang, Classes, SysUtils, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, u_overlay, u_theme;
 
 type
   TCodeFormat = (cfObject, cfDynamic, cfRaw, cfIpl);
@@ -38,7 +38,7 @@ uses
 
 constructor Twnd_showcode.Create(AOwner: TComponent);
 const
-  NAMES: array[TCodeFormat] of string = ('CreateObject', 'CreateDynamicObject', 'Raw data', 'IPL');
+  NAMES: array[TCodeFormat] of string = {tr} ('CreateObject', 'CreateDynamicObject', 'Raw data', 'IPL');
 var
   top: TPanel;
   split: TDarkSplitter;
@@ -57,12 +57,12 @@ var
 
 begin
   inherited Create(AOwner);
-  Title := 'Pawn Code';
-  AddButton('Export .pwn', ExportClick).Width := 80;
+  Title := Tr('Pawn Code');
+  FitButton(AddButton(Tr('Export .pwn'), ExportClick), 80);
 
   FTabs := TDarkTabs.Make(Self, 28, TabChange);
   for f := Low(f) to High(f) do
-    FTabs.Add(NAMES[f]);
+    FTabs.Add(Tr(NAMES[f]));
 
   top := TPanel.Create(Self);
   top.Parent := Self;
@@ -70,8 +70,8 @@ begin
   top.Align  := alTop;
   top.BevelOuter  := bvNone;
   top.ParentColor := True;
-  MakeButton(top, 'Rebuild', Rebuild).SetBounds(2, 9, 64, 22);
-  FCentered := TDarkCheck.Make(top, 'Centered', 80, 10, 90, Rebuild);
+  MakeButton(top, Tr('Rebuild'), Rebuild).SetBounds(2, 9, 64, 22);
+  FCentered := TDarkCheck.Make(top, Tr('Centered'), 80, 10, 90, Rebuild);
 
   lin_cars := code(alBottom);
   lin_cars.Height := 180;

@@ -14,7 +14,7 @@ procedure PlaceAt(const folder: string; x, y, z: double; out name, region: strin
 implementation
 
 uses
-  Classes, SysUtils, Math, crc;
+  u_lang, Classes, SysUtils, Math, crc;
 
 const
   BIG      = 1.5e6;     // las zonas mayores son las ciudades y los condados
@@ -154,7 +154,7 @@ begin
     exit;
   if z >= INSIDE_Z then
   begin
-    name := 'Interior';
+    name := Tr('Interior');
     exit;
   end;
   for i := 0 to High(zones) do

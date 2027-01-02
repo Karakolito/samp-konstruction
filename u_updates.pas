@@ -24,7 +24,7 @@ unit u_updates;
 interface
 
 uses
-  Windows, Classes, SysUtils, Controls, StdCtrls, ExtCtrls, u_overlay;
+  u_lang, Windows, Classes, SysUtils, Controls, StdCtrls, ExtCtrls, u_overlay;
 
 type
   TVersion = array[0..3] of integer;
@@ -115,6 +115,8 @@ function CurrentVersion: string;
 // Ventana con las novedades de la version nueva, para instalarla.
 procedure OpenUpdateWindow;
 // Al final de todo: si se acaba de actualizar, abre el nuevo.
+// Cierra el editor, con el proyecto guardado, y lo abre otra vez. False si se queda abierto.
+function OpenAgain: boolean;
 procedure Relaunch;
 
 // Para lo de dentro; aqui, para poder probarlo por partes.
@@ -278,7 +280,7 @@ var
 begin
   root := InternetOpenW(AGENT, INTERNET_OPEN_TYPE_PRECONFIG, nil, nil, 0);
   if root = nil then
-    raise Exception.Create('No connection');
+    raise Exception.Create(Tr('No connection'));
   FRoot := root;
   if Terminated then
     exit;
@@ -287,19 +289,19 @@ begin
   InternetSetOption(root, INTERNET_OPTION_RECEIVE_TIMEOUT, @wait, SizeOf(wait));
   page := InternetOpenUrlW(root, PWideChar(UTF8Decode(FUrl)), nil, 0, FLAGS, 0);
   if page = nil then
-    raise Exception.Create('GitHub could not be reached');
+    raise Exception.Create(Tr('GitHub could not be reached'));
   try
     size   := SizeOf(status);
     index  := 0;
     status := 0;
     HttpQueryInfoW(page, HTTP_QUERY_STATUS_CODE or HTTP_QUERY_FLAG_NUMBER, @status, size, index);
     if status <> 200 then
-      raise Exception.CreateFmt('GitHub answered with error %d', [status]);
+      raise Exception.CreateFmt(Tr('GitHub answered with error %d'), [status]);
     repeat
       if InternetReadFile(page, @buffer, SizeOf(buffer), got_) = False then
-        raise Exception.Create('The connection was cut');
+        raise Exception.Create(Tr('The connection was cut'));
       if Data.Size + got_ > FLimit then
-        raise Exception.Create('The answer is too big');
+        raise Exception.Create(Tr('The answer is too big'));
       Data.WriteBuffer(buffer, got_);
       FGot := Data.Size;
     until (got_ = 0) or Terminated;
@@ -421,7 +423,7 @@ begin
     error := GetLastError;
     Sleep(150);
   end;
-  raise Exception.Create(ExtractFileName(to_) + ' could not be replaced: ' + SysErrorMessage(error));
+  raise Exception.Create(ExtractFileName(to_) + Tr(' could not be replaced: ') + SysErrorMessage(error));
 end;
 
 function SameContent(const a, b: string): boolean;
@@ -456,7 +458,7 @@ begin
     begin
       name := zip.Entries[i].ArchiveFileName;
       if (name = '') or (name[1] = '.') or (LastDelimiter('/\:', name) > 0) then
-        raise Exception.Create('The download has files that were not expected');
+        raise Exception.Create(Tr('The download has files that were not expected'));
     end;
     zip.UnZipAllFiles;
   finally
@@ -476,14 +478,14 @@ var
   search: TSearchRec;
 begin
   if (release.digest = '') or (Sha256(data) <> release.digest) then
-    raise Exception.Create('The download is damaged. Try again.');
+    raise Exception.Create(Tr('The download is damaged. Try again.'));
   base  := UpdateFolder;
   fresh := base + 'new' + PathDelim;
   old   := base + 'old' + PathDelim;
   if DirectoryExistsUTF8(base) then
     DeleteDirectory(base, False);
   if (ForceDirectoriesUTF8(fresh) = False) or (ForceDirectoriesUTF8(old) = False) then
-    raise Exception.Create('The editor cannot write in its folder.');
+    raise Exception.Create(Tr('The editor cannot write in its folder.'));
 
   files  := TStringList.Create;
   moved  := TStringList.Create;
@@ -494,7 +496,7 @@ begin
       Unpack(base + 'update.zip', fresh);
       // si no fuera la anunciada, volveria a avisar de ella una y otra vez
       if (FileVersion(fresh + PROGRAM_, found) = False) or (CompareVersions(found, release.version) <> 0) then
-        raise Exception.Create('The download is not version ' + release.name + '.');
+        raise Exception.Create(Tr('The download is not version ') + release.name + '.');
       if FindFirstUTF8(fresh + '*', faAnyFile, search) = 0 then
         repeat
           if search.Attr and faDirectory = 0 then
@@ -594,7 +596,7 @@ begin
   begin
     clean := UpdateFolder;
     if DirectoryExistsUTF8(clean + 'old') then
-      FToast := 'Updated to version ' + CurrentVersion;
+      FToast := Tr('Updated to version ') + CurrentVersion;
   end;
   url := '';
   if FAutomatic then
@@ -647,7 +649,7 @@ begin
     begin
       SetString(text, PChar(job.Data.Memory), job.Data.Size);
       if ParseRelease(text, found) = False then
-        fault := 'GitHub gave an answer that was not expected';
+        fault := Tr('GitHub gave an answer that was not expected');
     end;
     if FQuiet and ((fault <> '') or (FAutomatic = False)) then
       exit;            // sin conexion, por ejemplo: sigue lo que se sabia, y ya preguntara otra vez
@@ -665,7 +667,7 @@ begin
     begin
       SetState(usAvailable);
       if Notice and (FToast = '') and (FRelease.name <> before) then    // de cada una, una vez
-        FToast := Format('Version %s of the editor is available', [FRelease.name]);
+        FToast := Format(Tr('Version %s of the editor is available'), [FRelease.name]);
     end
     else
       SetState(usCurrent);
@@ -727,11 +729,11 @@ end;
 function TUpdater.Status: string;
 begin
   case FState of
-    usChecking:  Result := 'Checking...';
-    usCurrent:   Result := 'Up to date: it is the latest version.';
-    usAvailable: Result := Format('Version %s is available.', [FRelease.name]);
+    usChecking:  Result := Tr('Checking...');
+    usCurrent:   Result := Tr('Up to date: it is the latest version.');
+    usAvailable: Result := Format(Tr('Version %s is available.'), [FRelease.name]);
     usFailed:    Result := FFault + '.';
-    usInstalled: Result := Format('Version %s opens next time.', [FRelease.name]);
+    usInstalled: Result := Format(Tr('Version %s opens next time.'), [FRelease.name]);
     else
       Result := '';
   end;
@@ -831,11 +833,11 @@ var
   y: integer;
 begin
   inherited CreateNew(AOwner, Num);
-  Caption     := 'Update available';
+  Caption     := Tr('Update available');
   ClientWidth := W;
-  with AddText(Format('Version %s is available', [Updater.Release.name]), MARGIN, 14) do
+  with AddText(Format(Tr('Version %s is available'), [Updater.Release.name]), MARGIN, 14) do
     Font.Height := -17;
-  AddText(Format('You have version %s.', [CurrentVersion]), MARGIN, 40, OVERLAY_DIM);
+  AddText(Format(Tr('You have version %s.'), [CurrentVersion]), MARGIN, 40, OVERLAY_DIM);
 
   frame := TPanel.Create(Self);
   frame.Parent      := Self;
@@ -875,10 +877,10 @@ begin
   FDone.SetBounds(0, 0, 0, 4);
   Inc(y, 16);
 
-  FOther  := TDarkButton.Make(Self, 'Skip this version', MARGIN, y, 130, 30, OtherClick);
-  FLater  := TDarkButton.Make(Self, 'Later', W - MARGIN - 92, y, 92, 30, nil);
+  FOther  := TDarkButton.Make(Self, Tr('Skip this version'), MARGIN, y, 130, 30, OtherClick);
+  FLater  := TDarkButton.Make(Self, Tr('Later'), W - MARGIN - 92, y, 92, 30, nil);
   FLater.ModalResult := mrCancel;
-  FUpdate := TDarkButton.Make(Self, 'Update and restart', W - MARGIN - 92 - 8 - 150, y, 150, 30, UpdateClick);
+  FUpdate := TDarkButton.Make(Self, Tr('Update and restart'), W - MARGIN - 92 - 8 - 150, y, 150, 30, UpdateClick);
   FUpdate.Primary := True;
   DefaultButton := FUpdate;
   First         := FUpdate;
@@ -890,11 +892,11 @@ begin
   FTimer.OnTimer  := Tick;
 
   if (Updater.Release.url = '') or (Updater.Release.digest = '') then
-    Failed('This version has to be downloaded from its page.')
+    Failed(Tr('This version has to be downloaded from its page.'))
   else if GtaEditor.hasopenmap then
-    Say('The editor closes and opens again. Your map is kept, also what is not saved: choose "Continue Map".', OVERLAY_DIM)
+    Say(Tr('The editor closes and opens again. Your map is kept, also what is not saved: choose "Continue Map".'), OVERLAY_DIM)
   else
-    Say('The editor closes and opens again.', OVERLAY_DIM);
+    Say(Tr('The editor closes and opens again.'), OVERLAY_DIM);
 end;
 
 destructor TUpdateWindow.Destroy;
@@ -914,10 +916,10 @@ procedure TUpdateWindow.Failed(const text: string);
 begin
   Say(text, OVERLAY_TEXT);
   FBar.Visible    := False;
-  FUpdate.Caption := 'Try again';
+  FUpdate.Caption := Tr('Try again');
   FUpdate.Enabled := (Updater.Release.url <> '') and (Updater.Release.digest <> '');
-  FLater.Caption  := 'Later';
-  FOther.Caption  := 'Open the page';
+  FLater.Caption  := Tr('Later');
+  FOther.Caption  := Tr('Open the page');
   FOther.Visible  := True;
 end;
 
@@ -927,22 +929,22 @@ begin
     exit;
   if Session.Owned = False then
   begin
-    Failed('There is another editor open. Close it and try again.');
+    Failed(Tr('There is another editor open. Close it and try again.'));
     exit;
   end;
   FUpdate.Enabled := False;
   FOther.Visible  := False;
-  FLater.Caption  := 'Cancel';
+  FLater.Caption  := Tr('Cancel');
   FDone.Width     := 0;
   FBar.Visible    := True;
-  Say('Downloading...', OVERLAY_DIM);
+  Say(Tr('Downloading...'), OVERLAY_DIM);
   FJob := TDownload.Create(Updater.Release.url, '', MAX_ZIP);
   FTimer.Enabled := True;
 end;
 
 procedure TUpdateWindow.OtherClick(Sender: TObject);
 begin
-  if FUpdate.Caption = 'Try again' then
+  if FUpdate.Caption = Tr('Try again') then
     OpenURL(Updater.Release.page)
   else
     Updater.Skip;
@@ -960,7 +962,7 @@ begin
   FDone.Width := Round(FBar.Width * Min(1, FJob.Got / size));
   if FJob.Finished = False then
   begin
-    Say(Format('Downloading... %.1f of %.1f MB', [FJob.Got / 1048576, size / 1048576]), OVERLAY_DIM);
+    Say(Format(Tr('Downloading... %.1f of %.1f MB'), [FJob.Got / 1048576, size / 1048576]), OVERLAY_DIM);
     exit;
   end;
   FTimer.Enabled := False;
@@ -972,7 +974,7 @@ begin
       Failed(job.Fault + '.');
       exit;
     end;
-    Say('Installing...', OVERLAY_DIM);
+    Say(Tr('Installing...'), OVERLAY_DIM);
     FLater.Enabled := False;
     Update;
     try
@@ -986,6 +988,16 @@ begin
   finally
     job.Free;
   end;
+end;
+
+function OpenAgain: boolean;
+begin
+  relaunching := True;
+  GtaEditor.Close;
+  // si no se ha podido guardar el proyecto y prefiere no cerrar
+  Result := Application.Terminated;
+  if Result = False then
+    relaunching := False;
 end;
 
 procedure OpenUpdateWindow;
@@ -1012,14 +1024,8 @@ begin
     exit;
   Updater.SetState(usInstalled);
   Updater.KeepNotes;
-  relaunching := True;
-  GtaEditor.Close;
-  // si no se ha podido guardar el proyecto y prefiere no cerrar
-  if Application.Terminated = False then
-  begin
-    relaunching := False;
+  if OpenAgain = False then
     ShowToast(Updater.Status);
-  end;
 end;
 
 { ---- Tarjeta del inicio ---- }
@@ -1045,7 +1051,7 @@ begin
   inherited Create(AOwner);
   Attach;                    // se va con el panel de inicio, no con Esc
   BigTitle;
-  Title   := 'Version ' + CurrentVersion;
+  Title   := Tr('Version ') + CurrentVersion;
   Width   := CARD_W;
   Height  := 386;
   FStatus := text(40);
@@ -1090,7 +1096,7 @@ begin
   notes  := Updater.Changes(version);
   status := Updater.Status;
   if Updater.State = usNone then
-    status := 'It does not look for updates on its own.';
+    status := Tr('It does not look for updates on its own.');
   now_ := IntToStr(Ord(Updater.State)) + status + #0 + version + #0 + notes;
   if now_ = FDrawn then
     exit;
@@ -1103,17 +1109,17 @@ begin
   else if Updater.State in [usAvailable, usInstalled] then
     FStatus.Font.Color := OVERLAY_MARK;
 
-  FHead.Caption := 'Changes in version ' + version;
+  FHead.Caption := Tr('Changes in version ') + version;
   if notes <> '' then
     FNotes.Text := PlainNotes(notes)
   else if Updater.State = usChecking then
     FNotes.Text := ''
   else
-    FNotes.Text := 'Press "Check now" to read the changes.';
+    FNotes.Text := Tr('Press "Check now" to read the changes.');
 
-  FButton.Caption := 'Check now';
+  FButton.Caption := Tr('Check now');
   if Updater.State = usAvailable then
-    FButton.Caption := Format('Update to version %s...', [version]);
+    FButton.Caption := Format(Tr('Update to version %s...'), [version]);
   FButton.Enabled := (Updater.State in [usChecking, usInstalled]) = False;
   MarkButton(FButton, Updater.State = usAvailable);
 end;

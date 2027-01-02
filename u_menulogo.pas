@@ -17,7 +17,7 @@ procedure DrawMenuLogo(vieww, viewh, right, bottom: integer; part: double);
 implementation
 
 uses
-  Windows, Math, OpenGL12, u_overlay, u_gllabel;
+  u_lang, SysUtils, Windows, Math, OpenGL12, u_overlay, u_gllabel;
 
 const
   TEX    = 512;          // lado de la textura
@@ -29,9 +29,9 @@ const
   ABOUT_Y = SUB_Y + 44;
   ABOUT_H = 14;
   ABOUT_LINE = 21;
-  ABOUT: array[0..6] of string = (
+  ABOUT: array[0..6] of string = {tr} (
     'Map editor for SA-MP (San Andreas Multiplayer)',
-    'Lazarus version, ' + {$I %DATE%},
+    'Lazarus version, %s',
     '',
     'Based on the SA-MP Map Editor by Jernej L, Steve-M and',
     'Alastair Burr (KCow), 2007-2014, and the vsergeenko777 fork',
@@ -52,7 +52,7 @@ var
 procedure Paint(dc: HDC; back: COLORREF);
 const
   PARTS: array[0..2] of string = ('SA:MP ', 'K', 'onstruction');
-  SUBTITLE = 'Map Editor';
+  SUBTITLE = {tr} 'Map Editor';
 var
   brush: HBRUSH;
   icon: HICON;
@@ -60,6 +60,16 @@ var
   area: TRect;
   size: TSize;
   i, x: integer;
+  words: string;
+
+  procedure Centered(const text: string; y: integer);
+  var
+    wide: unicodestring;
+  begin
+    wide := UTF8Decode(text);
+    GetTextExtentPoint32W(dc, PWideChar(wide), Length(wide), size);
+    TextOutW(dc, (TEX - size.cx) div 2, y, PWideChar(wide), Length(wide));
+  end;
 
   function MakeFont(height, weight: integer): HFONT;
   begin
@@ -106,8 +116,7 @@ begin
   font := MakeFont(SUB_H, FW_NORMAL);
   old  := SelectObject(dc, font);
   SetTextColor(dc, OVERLAY_DIM);
-  GetTextExtentPoint32(dc, SUBTITLE, Length(SUBTITLE), size);
-  TextOut(dc, (TEX - size.cx) div 2, SUB_Y, SUBTITLE, Length(SUBTITLE));
+  Centered(Tr(SUBTITLE), SUB_Y);
   SelectObject(dc, old);
   DeleteObject(font);
 
@@ -118,8 +127,10 @@ begin
     SetTextColor(dc, OVERLAY_DIM);
     if i < 2 then
       SetTextColor(dc, OVERLAY_TEXT);
-    GetTextExtentPoint32(dc, PChar(ABOUT[i]), Length(ABOUT[i]), size);
-    TextOut(dc, (TEX - size.cx) div 2, ABOUT_Y + i * ABOUT_LINE, PChar(ABOUT[i]), Length(ABOUT[i]));
+    words := Tr(ABOUT[i]);
+    if i = 1 then
+      words := Format(words, [{$I %DATE%}]);
+    Centered(words, ABOUT_Y + i * ABOUT_LINE);
   end;
   SelectObject(dc, old);
   DeleteObject(font);

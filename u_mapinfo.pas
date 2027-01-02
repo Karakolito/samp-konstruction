@@ -12,7 +12,7 @@ unit u_mapinfo;
 interface
 
 uses
-  Classes, SysUtils, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme;
+  u_lang, Classes, SysUtils, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme;
 
 type
   TMapField = (mfName, mfAuthor, mfServer, mfVersion, mfDescription);   // el ultimo admite varias lineas
@@ -32,7 +32,7 @@ type
   end;
 
 const
-  FIELD_NAMES: array[TMapField] of string = ('Name', 'Author', 'Server', 'Version', 'Description');
+  FIELD_NAMES: array[TMapField] of string = {tr} ('Name', 'Author', 'Server', 'Version', 'Description');
 
 var
   wnd_mapinfo: Twnd_mapinfo;
@@ -126,7 +126,7 @@ end;
 constructor Twnd_mapinfo.Create(AOwner: TComponent);
 const
   LEFT_ = 84;
-  HINTS: array[TMapField] of string = ('The file name, if left empty', '', 'Server the map is made for', '', '');
+  HINTS: array[TMapField] of string = {tr} ('The file name, if left empty', '', 'Server the map is made for', '', '');
 var
   body: TPanel;
   f: TMapField;
@@ -145,7 +145,7 @@ var
 
 begin
   inherited Create(AOwner);
-  Title := 'Map Settings';
+  Title := Tr('Map Settings');
   body := TPanel.Create(Self);
   body.Parent := Self;
   body.Align  := alClient;
@@ -155,7 +155,7 @@ begin
   y := 10;
   for f := Low(f) to High(f) do
   begin
-    Text(FIELD_NAMES[f], 2, y + 1);
+    Text(Tr(FIELD_NAMES[f]), 2, y + 1);
     if f = mfDescription then
     begin
       FFields[f] := TMemo.Create(Self);
@@ -164,7 +164,7 @@ begin
     else
     begin
       FFields[f] := TEdit.Create(Self);
-      TEdit(FFields[f]).TextHint  := HINTS[f];
+      TEdit(FFields[f]).TextHint  := Tr(HINTS[f]);
       TEdit(FFields[f]).MaxLength := 100;
     end;
     FFields[f].Parent := body;
@@ -176,9 +176,9 @@ begin
     Inc(y, 28);
   end;
 
-  Text('Written at the top of the exported file.', 2, 262);
-  TDarkButton.Make(body, 'Cancel', PANEL_WIDTH - 16 - 88, 254, 88, 30, CancelClick);
-  FSave := TDarkButton.Make(body, 'Save', PANEL_WIDTH - 16 - 88 - 96, 254, 88, 30, SaveClick);
+  Text(Tr('Written at the top of the exported file.'), 2, 262);
+  TDarkButton.Make(body, Tr('Cancel'), PANEL_WIDTH - 16 - 88, 254, 88, 30, CancelClick);
+  FSave := TDarkButton.Make(body, Tr('Save'), PANEL_WIDTH - 16 - 88 - 96, 254, 88, 30, SaveClick);
   FSave.Primary := True;
 end;
 
@@ -188,9 +188,9 @@ var
   reg: TRegistry;
 begin
   FExporting    := exporting;
-  FSave.Caption := 'Save';
+  FSave.Caption := Tr('Save');
   if exporting then
-    FSave.Caption := 'Next';
+    FSave.Caption := Tr('Next');
   if Visible = False then   // si no, se perderia lo que se esta escribiendo
     for f := Low(f) to High(f) do
       FFields[f].Text := map_info[f];
@@ -235,7 +235,7 @@ begin
     reg.Free;
   end;
   HidePanel;
-  ShowToast('Map settings changed');
+  ShowToast(Tr('Map settings changed'));
   if FExporting then
     GtaEditor.openexport;
 end;

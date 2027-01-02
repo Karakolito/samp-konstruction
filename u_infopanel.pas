@@ -8,7 +8,7 @@ unit u_infopanel;
 interface
 
 uses
-  Classes, SysUtils, Graphics, Controls, Forms, StdCtrls, ExtCtrls, u_overlay, u_theme, u_texviewer;
+  u_lang, Classes, SysUtils, Graphics, Controls, Forms, StdCtrls, ExtCtrls, u_overlay, u_theme, u_texviewer;
 
 type
   Twnd_info = class(TOverlayPanel)
@@ -37,7 +37,7 @@ uses
 
 function FlagText(bit: integer): string;
 const
-  NAMES: array[0..21] of string = (
+  NAMES: array[0..21] of string = {tr} (
     'Wet effect', 'Time object, night', 'Alpha transparency 1', 'Alpha transparency 2',
     'Time object, day', 'Interior object', 'Disable shadow mesh (?)', 'Disable collision mesh (?)',
     'Disable draw distance (?)', 'Breakable glass', 'Breakable glass with crack', 'Garage door',
@@ -47,9 +47,9 @@ const
 begin
   Result := '';
   if bit <= High(NAMES) then
-    Result := NAMES[bit];
+    Result := Tr(NAMES[bit]);
   if Result = '' then
-    Result := Format('Unknown (bit %d)', [bit]);
+    Result := Format(Tr('Unknown (bit %d)'), [bit]);
 end;
 
 constructor Twnd_info.Create(AOwner: TComponent);
@@ -57,11 +57,11 @@ var
   split: TDarkSplitter;
 begin
   inherited Create(AOwner);
-  Title := 'Object information';
+  Title := Tr('Object information');
   with AddDetail do
   begin
     Font.Color := OVERLAY_DIM;
-    Caption    := 'Textures: click, to Recent; right-click, to Saved';
+    Caption    := Tr('Textures: click, to Recent; right-click, to Saved');
   end;
 
   Memo := TMemo.Create(Self);

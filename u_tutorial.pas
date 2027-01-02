@@ -16,7 +16,7 @@ unit u_tutorial;
 interface
 
 uses
-  Windows, Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls, u_overlay, u_tutorialtext;
+  u_lang, Windows, Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls, u_overlay, u_tutorialtext;
 
 type
   Twnd_tutorial = class(TOverlayPanel)
@@ -55,6 +55,7 @@ type
     FDressed: QWord;                // cuando se repasaron los Hint
     FTips: TStringList;             // los de TIPS partidos en lineas y ordenados, para reconocerlos
     FLines: array of string;        // los mismos, en el orden de TIPS
+    FAreas, FNames: array of string;   // area y name de TIPS, en el idioma elegido
     FPause: integer;                // lo que duraban las ayudas
     procedure SetActive(value: boolean);
     procedure Save;
@@ -117,7 +118,7 @@ begin
       exit;
     key := HotkeyText(HotkeyById(Copy(Result, a + 1, b - a - 1)));
     if key = '' then
-      key := '(no key)';
+      key := Tr('(no key)');
     Result := Copy(Result, 1, a - 1) + key + Copy(Result, b + 1, MaxInt);
   until False;
 end;
@@ -132,10 +133,10 @@ begin
   FBox := TPaintBox.Create(Self);
   FBox.Parent  := Self;
   FBox.OnPaint := PaintBox;
-  FOff  := MakeButton(Self, 'Turn off', OffClick);
-  FBack := MakeButton(Self, 'Back', StepClick);
-  FNext := MakeButton(Self, 'Next', StepClick);
-  FDone := MakeButton(Self, 'Got it', DoneClick);
+  FOff  := MakeButton(Self, Tr('Turn off'), OffClick);
+  FBack := MakeButton(Self, Tr('Back'), StepClick);
+  FNext := MakeButton(Self, Tr('Next'), StepClick);
+  FDone := MakeButton(Self, Tr('Got it'), DoneClick);
   FNext.Tag := 1;
   FBack.Tag := -1;
   FCount := TLabel.Create(Self);
@@ -155,14 +156,16 @@ var
   function Put_(const s: string; left_, right_: integer; color: TColor): integer;
   var
     r: TRect;
+    wide: unicodestring;
   begin
+    wide := UTF8Decode(s);
     canvas_.Font.Color := color;
     r := Rect(left_, y, right_, y);
-    DrawText(canvas_.Handle, PChar(s), Length(s), r, DT_CALCRECT or DT_WORDBREAK or DT_NOPREFIX);
+    DrawTextW(canvas_.Handle, PWideChar(wide), Length(wide), r, DT_CALCRECT or DT_WORDBREAK or DT_NOPREFIX);
     Put_ := r.Bottom - r.Top;
     r.Right := right_;
     if paint_ then
-      DrawText(canvas_.Handle, PChar(s), Length(s), r, DT_WORDBREAK or DT_NOPREFIX);
+      DrawTextW(canvas_.Handle, PWideChar(wide), Length(wide), r, DT_WORDBREAK or DT_NOPREFIX);
   end;
 
 begin
@@ -225,7 +228,7 @@ begin
     if PAGES[i].topic = topic then
     begin
       first := i;
-      FBoxH := Max(FBoxH, RowsHeight(WithKeys(PAGES[i].text)));
+      FBoxH := Max(FBoxH, RowsHeight(WithKeys(Tr(PAGES[i].text))));
     end;
   if first < 0 then
     exit;
@@ -253,9 +256,9 @@ begin
       Inc(count);
     end;
   Tutorial.FPages[PAGES[page].topic] := page - first;
-  Title  := PAGES[page].title;
-  FTexts := WithKeys(PAGES[page].text);
-  FCount.Caption := Format('%d of %d', [page - first + 1, count]);
+  Title  := Tr(PAGES[page].title);
+  FTexts := WithKeys(Tr(PAGES[page].text));
+  FCount.Caption := Format(Tr('%d of %d'), [page - first + 1, count]);
   FCount.Visible := count > 1;
   FBack.Visible  := page > first;
   FNext.Visible  := page < first + count - 1;
@@ -280,7 +283,7 @@ end;
 procedure Twnd_tutorial.OffClick(Sender: TObject);
 begin
   Tutorial.Active := False;
-  ShowToast('Tutorial off. It is in "Editor Options"');
+  ShowToast(Tr('Tutorial off. It is in "Editor Options"'));
 end;
 
 // Apunta lo que hay sobre la vista. Si algo ha cambiado, FStill vuelve a contar.
@@ -429,9 +432,13 @@ begin
   FTips.Sorted := True;
   FTips.Duplicates := dupIgnore;
   SetLength(FLines, Length(TIPS));
+  SetLength(FAreas, Length(TIPS));
+  SetLength(FNames, Length(TIPS));
   for i := 0 to High(TIPS) do
   begin
-    FLines[i] := Folded(TIPS[i].text);
+    FLines[i] := Folded(Tr(TIPS[i].text));
+    FAreas[i] := Tr(TIPS[i].area);
+    FNames[i] := Tr(TIPS[i].name);      // los acabados en '*', traducidos con el
     FTips.Add(FLines[i]);
   end;
 end;
@@ -638,12 +645,12 @@ begin
     exit;
   for i := 0 to High(TIPS) do
   begin
-    long := Length(TIPS[i].name);
-    if (TIPS[i].name = name) or ((TIPS[i].name[long] = '*') and (Copy(TIPS[i].name, 1, long - 1) = Copy(name, 1, long - 1))) then
+    long := Length(FNames[i]);
+    if (FNames[i] = name) or ((FNames[i][long] = '*') and (Copy(FNames[i], 1, long - 1) = Copy(name, 1, long - 1))) then
     begin
-      if TIPS[i].area = area then
+      if FAreas[i] = area then
         exit(i);
-      if (TIPS[i].area = '') and (Result < 0) then
+      if (FAreas[i] = '') and (Result < 0) then
         Result := i;
     end;
   end;

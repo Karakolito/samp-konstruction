@@ -14,7 +14,7 @@ unit u_worldmap;
 interface
 
 uses
-  Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
+  u_lang, Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
   LCLIntf, LCLType, VectorTypes, u_overlay;
 
 const
@@ -62,7 +62,7 @@ var
   opt_worldmap: TWorldMapStyle = wmOriginal;
 
 const
-  STYLE_TEXT: array[TWorldMapStyle] of string = ('Original', 'Realistic');
+  STYLE_TEXT: array[TWorldMapStyle] of string = {tr} ('Original', 'Realistic');
 
 // El mapa elegido, a ese tamano. Quien lo pide lo libera. El realista puede tener que dibujarse:
 // el progreso sale sobre view.
@@ -152,7 +152,7 @@ begin
     if source = nil then
     begin
       opt_worldmap := wmOriginal;
-      ShowToast('The graphics driver cannot draw the realistic map');
+      ShowToast(Tr('The graphics driver cannot draw the realistic map'));
     end;
   end;
   if source = nil then
@@ -172,7 +172,7 @@ end;
 constructor Twnd_worldmap.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  Title := 'World Map';
+  Title := Tr('World Map');
   FHover := -1;
   FLast  := -1;
 
@@ -386,9 +386,9 @@ begin
   for i := 0 to High(FPlaces) do
     Inc(n, FPlaces[i].count);
   if n = 0 then
-    FPlace.Caption := 'Click where you want to go. There are no created objects yet.'
+    FPlace.Caption := Tr('Click where you want to go. There are no created objects yet.')
   else
-    FPlace.Caption := Format('Click where you want to go. Created objects: %d', [n]);
+    FPlace.Caption := Format(Tr('Click where you want to go. Created objects: %d'), [n]);
 end;
 
 procedure Twnd_worldmap.MapMouseMove(Sender: TObject; Shift: TShiftState; X, Y: integer);
@@ -398,7 +398,7 @@ begin
   now_ := PlaceAt(X, Y);
   if now_ >= 0 then
     with FPlaces[now_] do
-      FPlace.Caption := Format('X %.0f   Y %.0f   Z %.0f      Created objects: %d', [center[0], center[1], center[2], count])
+      FPlace.Caption := Format(Tr('X %.0f   Y %.0f   Z %.0f      Created objects: %d'), [center[0], center[1], center[2], count])
   else
     FPlace.Caption := Format('X %.0f   Y %.0f', [X * WORLD / FMap.Width - WORLD / 2, WORLD / 2 - Y * WORLD / FMap.Width]);
   if now_ <> FHover then

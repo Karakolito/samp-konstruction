@@ -9,7 +9,7 @@ unit u_camerapanel;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
+  u_lang, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
   LCLType, Clipbrd, Trackbar_32, u_overlay, u_theme, u_rawpos, u_Objects, u_freecamera;
 
 type
@@ -65,8 +65,8 @@ const
   PANEL_WIDTH  = 330;
   MOVE_H       = 130;    // lo que ocupan los ajustes del movimiento
   BAR_STEPS    = 200;
-  SETTING_TEXT: array[TCameraSetting] of string = ('Slow speed', 'Fast speed', 'Acceleration %', 'Sensitivity %');
-  SETTING_HINT: array[TCameraSetting] of string = (
+  SETTING_TEXT: array[TCameraSetting] of string = {tr} ('Slow speed', 'Fast speed', 'Acceleration %', 'Sensitivity %');
+  SETTING_HINT: array[TCameraSetting] of string = {tr} (
     'Moving with the keys, without the right button. Units per second',
     'The highest one, holding the right button. Units per second. Ctrl multiplies it by 4',
     'How soon it reaches the fast speed. 100 takes 3 seconds; 200, half of that',
@@ -101,7 +101,7 @@ var
 
 begin
   inherited Create(AOwner);
-  Title := 'Camera';
+  Title := Tr('Camera');
 
   top := TPanel.Create(Self);
   top.Parent := Self;
@@ -110,28 +110,28 @@ begin
   top.BevelOuter  := bvNone;
   top.ParentColor := True;
 
-  text('Position', 2, 8, OVERLAY_DIM);
+  text(Tr('Position'), 2, 8, OVERLAY_DIM);
   FPosition := text('', 72, 8, OVERLAY_TEXT);
-  text('Looking at', 2, 28, OVERLAY_DIM);
+  text(Tr('Looking at'), 2, 28, OVERLAY_DIM);
   FTarget := text('', 72, 28, OVERLAY_TEXT);
-  button('Copy as SA-MP code', 2, 50, 130, CopyClick);
+  button(Tr('Copy as SA-MP code'), 2, 50, 130, CopyClick);
 
-  text('Go to', 2, 86, OVERLAY_DIM);
+  text(Tr('Go to'), 2, 86, OVERLAY_DIM);
   FGoTo := TEdit.Create(Self);
   FGoTo.Parent := top;
   StyleField(FGoTo);
   FGoTo.SetBounds(72, 85, 186, 19);
   FGoTo.TextHint := 'X, Y, Z';
-  button('Go', 264, 84, 48, GoClick);
+  button(Tr('Go'), 264, 84, 48, GoClick);
 
-  text('Movement', 2, 119, OVERLAY_TEXT).Font.Style := [fsBold];
-  button('Reset', 264, 116, 48, ResetClick);
+  text(Tr('Movement'), 2, 119, OVERLAY_TEXT).Font.Style := [fsBold];
+  button(Tr('Reset'), 256, 116, 56, ResetClick);
   for setting := Low(TCameraSetting) to High(TCameraSetting) do
   begin
     y := 145 + Ord(setting) * 24;
-    with text(SETTING_TEXT[setting], 2, y, OVERLAY_DIM) do
+    with text(Tr(SETTING_TEXT[setting]), 2, y, OVERLAY_DIM) do
     begin
-      Hint     := SETTING_HINT[setting];
+      Hint     := Tr(SETTING_HINT[setting]);
       ShowHint := True;
     end;
     FBars[setting] := TTrackbar_32.Create(Self);
@@ -140,7 +140,7 @@ begin
     begin
       Max       := BAR_STEPS;
       Tag       := Ord(setting);
-      Hint      := SETTING_HINT[setting];
+      Hint      := Tr(SETTING_HINT[setting]);
       ShowHint  := True;
       SetBounds(92, y - 1, 166, 18);
       OnChange  := BarChange;
@@ -159,11 +159,11 @@ begin
     end;
   end;
 
-  FTitle_ := text('Raw positions', 2, 119 + MOVE_H, OVERLAY_TEXT);
+  FTitle_ := text(Tr('Raw positions'), 2, 119 + MOVE_H, OVERLAY_TEXT);
   FTitle_.Font.Style := [fsBold];
-  button('Copy all', 240, 116 + MOVE_H, 72, CopyAllClick);
-  FPlace    := button('Character', 2, 142 + MOVE_H, 76, PlaceClick);
-  FPlaceCar := button('Vehicle', 82, 142 + MOVE_H, 66, PlaceClick);
+  button(Tr('Copy all'), 240, 116 + MOVE_H, 72, CopyAllClick);
+  FPlace    := button(Tr('Character'), 2, 142 + MOVE_H, 76, PlaceClick);
+  FPlaceCar := button(Tr('Vehicle'), 82, 142 + MOVE_H, 66, PlaceClick);
   FCar      := button('', 152, 142 + MOVE_H, 160, CarClick);
   FList := TListBox.Create(Self);
   FList.Parent      := top;
@@ -176,8 +176,8 @@ begin
   FList.OnMouseDown := ListDown;
   FList.OnMouseUp   := ListUp;
   FList.OnDblClick  := ListDouble;
-  FEmpty := text('None yet. Choose above what to place.', 10, 179 + MOVE_H, OVERLAY_DIM);
-  text('Click selects, double-click goes to it.', 2, 343 + MOVE_H, OVERLAY_DIM);
+  FEmpty := text(Tr('None yet. Choose above what to place.'), 10, 179 + MOVE_H, OVERLAY_DIM);
+  text(Tr('Click selects, double-click goes to it.'), 2, 343 + MOVE_H, OVERLAY_DIM);
 
   FListed := #0;   // para que la primera vez se ponga al dia aunque no haya ninguna
 
@@ -385,9 +385,9 @@ begin
       first   := FList.TopIndex;
       FList.Items.Assign(lines);
       FList.TopIndex  := first;
-      FTitle_.Caption := 'Raw positions';
+      FTitle_.Caption := Tr('Raw positions');
       if lines.Count > 0 then
-        FTitle_.Caption := Format('Raw positions (%d)', [lines.Count]);
+        FTitle_.Caption := Format(Tr('Raw positions (%d)'), [lines.Count]);
       FEmpty.Visible := lines.Count = 0;
       FList.Visible  := lines.Count > 0;
     end;
@@ -424,7 +424,7 @@ begin
     if gap > 1 then
       TextRect(ARect, ARect.Left + 8, ARect.Top + 2, Copy(words, 1, gap - 1))
     else
-      TextRect(ARect, ARect.Left + 8, ARect.Top + 2, 'No note');
+      TextRect(ARect, ARect.Left + 8, ARect.Top + 2, Tr('No note'));
     Font.Color := OVERLAY_DIM;
     // de los vehiculos, cual es, a la derecha de la nota
     item := PtrInt(FList.Items.Objects[Index]);
@@ -481,11 +481,11 @@ begin
     for i := 0 to FList.Items.Count - 1 do
       lines.Add(RawPosText(city.IPL[High(city.IPL)].InstObjects[PtrInt(FList.Items.Objects[i])], 4));
     if lines.Count = 0 then
-      ShowToast('There are no raw positions yet')
+      ShowToast(Tr('There are no raw positions yet'))
     else
     begin
       Clipboard.AsText := lines.Text;
-      ShowToast(Format('Copied %d raw positions', [lines.Count]));
+      ShowToast(Format(Tr('Copied %d raw positions'), [lines.Count]));
     end;
   finally
     lines.Free;
@@ -502,7 +502,7 @@ begin
   count := ReadNumbers(FGoTo.Text, v);
   if count < 2 then
   begin
-    ShowToast('Write the coordinates as X, Y, Z');
+    ShowToast(Tr('Write the coordinates as X, Y, Z'));
     exit;
   end;
   if count = 2 then
@@ -515,7 +515,7 @@ end;
 procedure Twnd_camera.CopyClick(Sender: TObject);
 begin
   Clipboard.AsText := GtaEditor.getcameracmds;
-  ShowToast('Copied camera code');
+  ShowToast(Tr('Copied camera code'));
 end;
 
 end.

@@ -12,7 +12,7 @@ unit u_export;
 interface
 
 uses
-  Classes, SysUtils, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme;
+  u_lang, Classes, SysUtils, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme;
 
 type
   // Funcion con la que se crean los objetos.
@@ -376,14 +376,14 @@ var
 
 begin
   inherited Create(AOwner);
-  Title := 'Export Map';
+  Title := Tr('Export Map');
   FBody := TPanel.Create(Self);
   FBody.Parent := Self;
   FBody.Align  := alClient;
   FBody.BevelOuter  := bvNone;
   FBody.ParentColor := True;
 
-  text('File', 2, 12, OVERLAY_DIM);
+  text(Tr('File'), 2, 12, OVERLAY_DIM);
   x := LEFT_;
   for s := True downto False do
   begin
@@ -394,7 +394,7 @@ begin
   end;
   FAbout := text('', x + 8, 12, OVERLAY_DIM);
 
-  text('Code', 2, 44, OVERLAY_DIM);
+  text(Tr('Code'), 2, 44, OVERLAY_DIM);
   x := LEFT_;
   for c := Low(c) to High(c) do
   begin
@@ -404,26 +404,26 @@ begin
     Inc(x, WIDTHS[c] + 1);
   end;
 
-  text('Draw distance', 2, 78, OVERLAY_DIM);
+  text(Tr('Draw distance'), 2, 78, OVERLAY_DIM);
   FDistance := TEdit.Create(Self);
   FDistance.Parent := FBody;
   StyleField(FDistance);
   FDistance.SetBounds(92, 77, 60, 19);
-  text('for objects without their own', 160, 78, OVERLAY_DIM);
+  text(Tr('for objects without their own'), 160, 78, OVERLAY_DIM);
 
-  FTagName := text('Variable tag', 2, 108, OVERLAY_DIM);
+  FTagName := text(Tr('Variable tag'), 2, 108, OVERLAY_DIM);
   FTag := TEdit.Create(Self);
   FTag.Parent := FBody;
   StyleField(FTag);
   FTag.SetBounds(92, 107, 140, 19);
-  FTag.TextHint := 'no tag';
+  FTag.TextHint := Tr('no tag');
   FTag.OnChange := TagChange;
   FTagView := text('', 240, 108, OVERLAY_DIM);
   FTagView.ShowAccelChar := False;
 
   FCount := text('', 2, 142, OVERLAY_TEXT);
   FStatics := text('', 2, 180, OVERLAY_MARK);
-  with TDarkButton.Make(FBody, 'Export...', PANEL_WIDTH - 16 - 110, 174, 110, 30, ExportClick) do
+  with TDarkButton.Make(FBody, Tr('Export...'), PANEL_WIDTH - 16 - 110, 174, 110, 30, ExportClick) do
     Primary := True;
 
   FScript := True;
@@ -436,7 +436,7 @@ end;
 procedure Twnd_export.Open;
 begin
   with CountMap do
-    FCount.Caption := Format('%d objects, %d vehicles, %d removed buildings, %d raw positions', [objects, vehicles, removed, positions]);
+    FCount.Caption := Format(Tr('%d objects, %d vehicles, %d removed buildings, %d raw positions'), [objects, vehicles, removed, positions]);
   ShowChoice;
   if wnd_main.Dock(Self, PANEL_WIDTH, PANEL_HEIGHT) = False then
     ShowCentered(GtaEditor.GlPanel, PANEL_WIDTH, PANEL_HEIGHT);
@@ -444,14 +444,14 @@ end;
 
 procedure Twnd_export.ShowChoice;
 const
-  ABOUT: array[boolean] of string = ('Code only, to paste into a script', 'Filterscript, ready to compile');
+  ABOUT: array[boolean] of string = {tr} ('Code only, to paste into a script', 'Filterscript, ready to compile');
 var
   c: TExportCall;
   statics: integer;
 begin
   MarkButton(FFiles[True], FScript);
   MarkButton(FFiles[False], not FScript);
-  FAbout.Caption := ABOUT[FScript];
+  FAbout.Caption := Tr(ABOUT[FScript]);
   for c := Low(c) to High(c) do
     MarkButton(FCalls[c], c = FCall);
   FTag.Visible     := FCall <> ecObject;
@@ -460,7 +460,7 @@ begin
   TagChange(nil);
   statics := CountMap.statics;
   FStatics.Visible := (FCall = ecObject) and (statics > 0);
-  FStatics.Caption := Format('Static objects (%d) need CreateDynamicObject', [statics]);
+  FStatics.Caption := Format(Tr('Static objects (%d) need CreateDynamicObject'), [statics]);
 end;
 
 // Ensena como quedara la variable.
@@ -471,7 +471,7 @@ begin
   if CleanTag(FTag.Text, tag) then
     FTagView.Caption := 'new ' + tag + DYNAMIC_VARIABLE + ';'
   else
-    FTagView.Caption := 'Only letters, numbers, _ and @';
+    FTagView.Caption := Tr('Only letters, numbers, _ and @');
 end;
 
 procedure Twnd_export.FileClick(Sender: TObject);
@@ -552,7 +552,7 @@ end;
 // Pide el archivo. Si al nombre se le pone la otra extension, manda esa.
 function Twnd_export.AskFile(out filename: string; out script: boolean): boolean;
 const
-  FILTERS: array[boolean] of string = ('Pawn code (*.txt)|*.txt', 'Filterscript (*.pwn)|*.pwn');
+  FILTERS: array[boolean] of string = {tr} ('Pawn code (*.txt)|*.txt', 'Filterscript (*.pwn)|*.pwn');
   EXTS: array[boolean] of string = ('txt', 'pwn');
 var
   dialog: TSaveDialog;
@@ -562,12 +562,12 @@ begin
   script := FScript;
   dialog := TSaveDialog.Create(nil);
   try
-    dialog.Title      := 'Export Map';
+    dialog.Title      := Tr('Export Map');
     dialog.InitialDir := FFolder;
     if (FFolder = '') or (DirectoryExistsUTF8(FFolder) = False) then
       dialog.InitialDir := GtaEditor.mapsfolder;
     dialog.FileName   := ChangeFileExt(ExtractFileName(currentmap), '');
-    dialog.Filter     := FILTERS[FScript];
+    dialog.Filter     := Tr(FILTERS[FScript]);
     dialog.DefaultExt := EXTS[FScript];
     dialog.Options    := dialog.Options + [ofOverwritePrompt, ofNoChangeDir, ofPathMustExist];
     if dialog.Execute = False then
@@ -583,7 +583,7 @@ begin
   begin
     // Windows deja pasar 'mapa.v2'; el nombre nuevo no lo ha preguntado el
     filename := filename + '.' + EXTS[FScript];
-    if FileExistsUTF8(filename) and (MessageDlg(ExtractFileName(filename) + ' already exists. Replace it?', mtConfirmation, [mbYes, mbNo], 0) <> mrYes) then
+    if FileExistsUTF8(filename) and (MessageDlg(ExtractFileName(filename) + Tr(' already exists. Replace it?'), mtConfirmation, [mbYes, mbNo], 0) <> mrYes) then
       exit;
   end;
   Result := True;
@@ -598,12 +598,12 @@ begin
   with CountMap do
     if objects + vehicles + removed + positions = 0 then
     begin
-      MessageDlg('The map is empty: there is nothing to export.', mtInformation, [mbOK], 0);
+      MessageDlg(Tr('The map is empty: there is nothing to export.'), mtInformation, [mbOK], 0);
       exit;
     end;
   if (CleanTag(FTag.Text, tag) = False) and (FCall <> ecObject) then
   begin
-    MessageDlg('That variable tag is not valid: use only letters, numbers, _ and @, and do not start with a number.', mtInformation, [mbOK], 0);
+    MessageDlg(Tr('That variable tag is not valid: use only letters, numbers, _ and @, and do not start with a number.'), mtInformation, [mbOK], 0);
     exit;
   end;
   if AskFile(filename, script) = False then
@@ -617,7 +617,7 @@ begin
     except
       on e: Exception do
       begin
-        MessageDlg('The map could not be exported.' + LineEnding + e.Message, mtError, [mbOK], 0);
+        MessageDlg(Tr('The map could not be exported.') + LineEnding + e.Message, mtError, [mbOK], 0);
         exit;
       end;
     end;
@@ -628,7 +628,7 @@ begin
   FScript := script;
   SaveChoice;
   HidePanel;
-  ShowToast('Exported to ' + ExtractFileName(filename));
+  ShowToast(Tr('Exported to ') + ExtractFileName(filename));
 end;
 
 end.

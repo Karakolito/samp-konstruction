@@ -16,7 +16,7 @@ unit u_colortext;
 interface
 
 uses
-  Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
+  u_lang, Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
   u_Objects, u_overlay, u_theme;
 
 const
@@ -111,7 +111,7 @@ const
   SIDE_X  = ALPHA_X + BAR_W + 10;
   FULL_W  = COLORTEXT_WIDTH - 16;
 
-  ALIGN_NAMES: array[0..2] of string = ('Left', 'Center', 'Right');
+  ALIGN_NAMES: array[0..2] of string = {tr} ('Left', 'Center', 'Right');
   // en el orden de OBJECT_MATERIAL_SIZE_*, que van de 10 en 10
   SIZE_NAMES: array[1..14] of string = ('32 x 32', '64 x 32', '64 x 64', '128 x 32', '128 x 64', '128 x 128', '256 x 32',
     '256 x 64', '256 x 128', '256 x 256', '512 x 64', '512 x 128', '512 x 256', '512 x 512');
@@ -162,15 +162,13 @@ constructor Twnd_colortext.Create(AOwner: TComponent);
 var
   i: integer;
 
-  procedure AddText(const caption_: string; x, y: integer);
+  function AddText(const caption_: string; x, y: integer): TLabel;
   begin
-    with TLabel.Create(Self) do
-    begin
-      Parent     := FBody;
-      Caption    := caption_;
-      Font.Color := OVERLAY_DIM;
-      SetBounds(x, y, 100, 16);
-    end;
+    Result := TLabel.Create(Self);
+    Result.Parent     := FBody;
+    Result.Caption    := caption_;
+    Result.Font.Color := OVERLAY_DIM;
+    Result.SetBounds(x, y, 100, 16);
   end;
 
   function Field(x, y, w: integer; change: TNotifyEvent): TEdit;
@@ -201,7 +199,7 @@ var
 
 begin
   inherited Create(AOwner);
-  Title := 'Color and text';
+  Title := Tr('Color and text');
   Attach;
 
   FStyle           := Default(TObjectMaterial);
@@ -230,12 +228,12 @@ begin
   AddText('Hex', SIDE_X, 34);
   FHex := Field(SIDE_X, 51, FULL_W - SIDE_X, HexChange);
   FHex.MaxLength := 10;
-  AddText('Opacity', SIDE_X, 82);
+  AddText(Tr('Opacity'), SIDE_X, 82);
   FOpacity := TLabel.Create(Self);
   FOpacity.Parent := FBody;
   FOpacity.SetBounds(SIDE_X, 98, 50, 16);
 
-  AddText('Text. Leave it empty to see the texture.', 0, 142);
+  AddText(Tr('Text. Leave it empty to see the texture.'), 0, 142);
   FText := TMemo.Create(Self);
   FText.Parent := FBody;
   StyleField(FText);
@@ -245,22 +243,27 @@ begin
   FText.OnChange := TextChange;
   FText.OnExit   := FieldExit;
 
-  FFont := Field(0, 230, 136, FontChange);
-  FFontButton := Button(#$E2#$96#$BE, 138, 229, 20, ListClick_);
-  AddText('Size', 170, 231);
-  FFontSize := Field(196, 230, 34, FontSizeChange);
+  FFont := Field(0, 230, 110, FontChange);
+  FFontButton := Button(#$E2#$96#$BE, 112, 229, 20, ListClick_);
+  with AddText(Tr('Size'), 0, 0) do
+  begin
+    AutoSize  := False;
+    Alignment := taRightJustify;    // pegado a su campo
+    SetBounds(134, 231, 52, 16);
+  end;
+  FFontSize := Field(190, 230, 34, FontSizeChange);
   FFontSize.MaxLength   := 3;
   FFontSize.NumbersOnly := True;
-  Button('-', 233, 229, 16, StepClick).Tag := -2;
-  Button('+', 251, 229, 16, StepClick).Tag := 2;
-  FBold := TDarkCheck.Make(FBody, 'Bold', 276, 229, 44, BoldChange);
+  Button('-', 227, 229, 16, StepClick).Tag := -2;
+  Button('+', 245, 229, 16, StepClick).Tag := 2;
+  FBold := TDarkCheck.Make(FBody, Tr('Bold'), 268, 229, 52, BoldChange);
 
   for i := 0 to 2 do
   begin
-    FAligns[i]     := Button(ALIGN_NAMES[i], i * 53, 257, 51, AlignClick);
+    FAligns[i]     := Button(Tr(ALIGN_NAMES[i]), i * 53, 257, 51, AlignClick);
     FAligns[i].Tag := i;
   end;
-  AddText('Image', 182, 259);
+  AddText(Tr('Image'), 172, 259);
   FSizeButton := Button('', FULL_W - 98, 257, 98, ListClick_);
 
   FList := TListBox.Create(Self);
@@ -462,11 +465,11 @@ begin
   end;
   FOpacity.Caption := Format('%d%%', [Round(FAlpha / 2.55)]);
   if FIsText = False then
-    FNoColor.Caption := 'No color'
+    FNoColor.Caption := Tr('No color')
   else if FBack then
-    FNoColor.Caption := 'Transparent'
+    FNoColor.Caption := Tr('Transparent')
   else
-    FNoColor.Caption := 'White';
+    FNoColor.Caption := Tr('White');
   FTargets.Invalidate;
   FPicker.Invalidate;
 end;
@@ -501,11 +504,11 @@ begin
   FTargets.Canvas.Font.Assign(Font);
   if FIsText then
   begin
-    Entry(0, 90, 'Letters', ColorValue(FStyle.color), not FBack);
-    Entry(94, 110, 'Background', ColorValue(FStyle.backcolor), FBack);
+    Entry(0, 90, Tr('Letters'), ColorValue(FStyle.color), not FBack);
+    Entry(94, 110, Tr('Background'), ColorValue(FStyle.backcolor), FBack);
   end
   else
-    Entry(0, 116, 'Texture color', FTint, True);
+    Entry(0, 116, Tr('Texture color'), FTint, True);
 end;
 
 procedure Twnd_colortext.TargetsDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
@@ -828,10 +831,10 @@ var
   copy_, paste: TLabel;
 begin
   inherited Create(AOwner);
-  Title := 'Textures and colors';
+  Title := Tr('Textures and colors');
   Attach;
-  copy_ := AddButton('Copy', CopyClick);
-  paste := AddButton('Paste', PasteClick);
+  copy_ := AddButton(Tr('Copy'), CopyClick);
+  paste := AddButton(Tr('Paste'), PasteClick);
   paste.AnchorSideLeft.Control := copy_;
   paste.BorderSpacing.Left := 4;
 end;

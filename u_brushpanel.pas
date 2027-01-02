@@ -19,7 +19,7 @@ unit u_brushpanel;
 interface
 
 uses
-  Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType,
+  u_lang, Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType,
   Trackbar_32, u_overlay, u_theme;
 
 const
@@ -118,9 +118,9 @@ const
   PANEL_H     = BODY_H + 74;
   BAR_STEPS   = 200;
   NEW_AMOUNT  = 5;
-  GROUP_HINT  = 'The group for everything you paint, except the objects below that have their own';
-  SETTING_TEXT: array[TBrushSetting] of string = ('Size', 'Strength %');
-  SETTING_HINT: array[TBrushSetting] of string = (
+  GROUP_HINT  = {tr} 'The group for everything you paint, except the objects below that have their own';
+  SETTING_TEXT: array[TBrushSetting] of string = {tr} ('Size', 'Strength %');
+  SETTING_HINT: array[TBrushSetting] of string = {tr} (
     'Radius of the circle, in units of the game',
     'How much of the amounts below is placed. 100 places them whole in each circle; 50, half');
   SETTING_MIN: array[TBrushSetting] of integer = (MIN_RADIUS, 1);
@@ -162,10 +162,10 @@ var
 
 begin
   inherited Create(AOwner);
-  Title   := 'Brush';
+  Title   := Tr('Brush');
   FTabs := TDarkTabs.Make(Self, 28, TabChange);
-  FTabs.Add('Brush');
-  FTabs.Add('Saved brushes');
+  FTabs.Add(Tr('Brush'));
+  FTabs.Add(Tr('Saved brushes'));
   OnWheel := Scroll;
 
   FBody := TPanel.Create(Self);
@@ -175,13 +175,13 @@ begin
   FBody.BevelOuter  := bvNone;
   FBody.ParentColor := True;
 
-  text(FBody, 'Click or drag on the map to paint.', 2, 6, OVERLAY_DIM);
+  text(FBody, Tr('Click or drag on the map to paint.'), 2, 6, OVERLAY_DIM);
   for setting := Low(TBrushSetting) to High(TBrushSetting) do
   begin
     y := 34 + Ord(setting) * 24;
-    with text(FBody, SETTING_TEXT[setting], 2, y, OVERLAY_DIM) do
+    with text(FBody, Tr(SETTING_TEXT[setting]), 2, y, OVERLAY_DIM) do
     begin
-      Hint     := SETTING_HINT[setting];
+      Hint     := Tr(SETTING_HINT[setting]);
       ShowHint := True;
     end;
     FBars[setting] := TTrackbar_32.Create(Self);
@@ -190,7 +190,7 @@ begin
     begin
       Max       := BAR_STEPS;
       Tag       := Ord(setting);
-      Hint      := SETTING_HINT[setting];
+      Hint      := Tr(SETTING_HINT[setting]);
       ShowHint  := True;
       SetBounds(92, y - 1, 166, 18);
       OnChange  := BarChange;
@@ -200,26 +200,26 @@ begin
     FValues[setting].Tag := Ord(setting);
   end;
 
-  FTurn := TDarkCheck.Make(FBody, 'Random turn', 2, 86, 120, CheckChange);
-  FTurn.Hint      := 'Each object faces a different way';
+  FTurn := TDarkCheck.Make(FBody, Tr('Random turn'), 2, 86, 120, CheckChange);
+  FTurn.Hint      := Tr('Each object faces a different way');
   FTurn.ShowHint  := True;
-  FSlope := TDarkCheck.Make(FBody, 'Follow the slope', 150, 86, 140, CheckChange);
-  FSlope.Hint     := 'Objects lean with the ground, for rubbish or rocks. Without it they stand straight, for trees';
+  FSlope := TDarkCheck.Make(FBody, Tr('Follow the slope'), 150, 86, 140, CheckChange);
+  FSlope.Hint     := Tr('Objects lean with the ground, for rubbish or rocks. Without it they stand straight, for trees');
   FSlope.ShowHint := True;
 
-  FKeep := TDarkCheck.Make(FBody, 'Keep adding while held', 2, 110, 170, CheckChange);
-  FKeep.Hint     := 'While the mouse button is down, more objects keep appearing inside the circle';
+  FKeep := TDarkCheck.Make(FBody, Tr('Keep adding while held'), 2, 110, 170, CheckChange);
+  FKeep.Hint     := Tr('While the mouse button is down, more objects keep appearing inside the circle');
   FKeep.ShowHint := True;
   FRate := field(FBody, 190, 110, RateDone);
   FRate.MaxLength := 2;
   FRate.Width     := 38;
-  FRate.Hint      := Format('How many objects are added each second, up to %d', [MAX_RATE]);
+  FRate.Hint      := Format(Tr('How many objects are added each second, up to %d'), [MAX_RATE]);
   FRate.ShowHint  := True;
-  text(FBody, 'per second', 236, 112, OVERLAY_DIM);
+  text(FBody, Tr('per second'), 236, 112, OVERLAY_DIM);
 
-  with text(FBody, 'Group', 2, GROUP_TOP + 3, OVERLAY_DIM) do
+  with text(FBody, Tr('Group'), 2, GROUP_TOP + 3, OVERLAY_DIM) do
   begin
-    Hint     := GROUP_HINT;
+    Hint     := Tr(GROUP_HINT);
     ShowHint := True;
   end;
   FGroup := TPaintBox.Create(Self);
@@ -227,7 +227,7 @@ begin
   FGroup.SetBounds(GROUP_LEFT, GROUP_TOP, GROUP_W, GROUP_H);
   FGroup.Cursor      := crHandPoint;
   FGroup.Tag         := BRUSH_ITSELF;
-  FGroup.Hint        := GROUP_HINT;
+  FGroup.Hint        := Tr(GROUP_HINT);
   FGroup.ShowHint    := True;
   FGroup.OnPaint     := GroupPaint;
   FGroup.OnMouseDown := GroupDown;
@@ -243,15 +243,15 @@ begin
   FChoices.OnMouseMove  := ChoicesMove;
   FChoices.OnMouseLeave := ChoicesLeave;
 
-  FHead := text(FBody, 'Objects', 2, 175, OVERLAY_TEXT);
+  FHead := text(FBody, Tr('Objects'), 2, 175, OVERLAY_TEXT);
   FHead.Font.Style := [fsBold];
-  button(FBody, 'Add object'#$E2#$80#$A6, 2, 198, 152, AddClick);
-  with button(FBody, 'Add the selected ones', 160, 198, 152, AddSelectedClick) do
+  button(FBody, Tr('Add object'#$E2#$80#$A6), 2, 198, 152, AddClick);
+  with button(FBody, Tr('Add the selected ones'), 160, 198, 152, AddSelectedClick) do
   begin
-    Hint     := 'What is selected in the map, with its textures, colors, texts, note and properties';
+    Hint     := Tr('What is selected in the map, with its textures, colors, texts, note and properties');
     ShowHint := True;
   end;
-  with text(FBody, 'Amount per circle', 200, 175, OVERLAY_DIM) do
+  with text(FBody, Tr('Amount per circle'), 200, 175, OVERLAY_DIM) do
   begin
     AutoSize  := False;
     Alignment := taRightJustify;
@@ -279,7 +279,7 @@ begin
       group.Parent      := back;
       group.Tag         := i;
       group.Cursor      := crHandPoint;
-      group.Hint        := 'The group for this object. "Same as brush" uses the one chosen above';
+      group.Hint        := Tr('The group for this object. "Same as brush" uses the one chosen above');
       group.ShowHint    := True;
       group.OnPaint     := GroupPaint;
       group.OnMouseDown := GroupDown;
@@ -290,11 +290,11 @@ begin
       amount.Width := 38;
       more   := button(back, '+', 252, 1, 20, StepClick);
       remove := button(back, #$C3#$97, 282, 12, 22, RemoveClick);
-      remove.Hint     := 'Take it out of the brush';
+      remove.Hint     := Tr('Take it out of the brush');
       remove.ShowHint := True;
-      edit := button(back, 'Edit', 188, 23, 84, EditClick);
+      edit := button(back, Tr('Edit'), 188, 23, 84, EditClick);
       edit.Height   := 20;
-      edit.Hint     := 'Its textures, colors, texts, note and properties, which the brush copies';
+      edit.Hint     := Tr('Its textures, colors, texts, note and properties, which the brush copies');
       edit.ShowHint := True;
       edit.Tag      := i;
       less.Color   := OVERLAY_BACK;
@@ -305,7 +305,7 @@ begin
       more.Tag     := i;
       remove.Tag   := i;
     end;
-  FEmpty := text(FBody, 'None yet. Add what you want to paint with.', 10, LIST_TOP + 10, OVERLAY_DIM);
+  FEmpty := text(FBody, Tr('None yet. Add what you want to paint with.'), 10, LIST_TOP + 10, OVERLAY_DIM);
   FMore  := text(FBody, '', 2, LIST_TOP + ROWS * ROW_H + 3, OVERLAY_DIM);
 end;
 
@@ -563,7 +563,7 @@ var
   words, about: string;
   i, left_, right_: integer;
 begin
-  words := 'No group';
+  words := Tr('No group');
   about := '';
   left_ := 8;
   with box.Canvas do
@@ -576,10 +576,10 @@ begin
     if box <> FChoices then
       Dec(right_, 16);      // la flecha
     if group = NEW_GROUP then
-      words := 'New group'
+      words := Tr('New group')
     else if group = SAME_GROUP then
     begin
-      words := 'Same as brush';
+      words := Tr('Same as brush');
       Font.Color := OVERLAY_DIM;
     end
     else if group > 0 then
@@ -738,12 +738,12 @@ begin
       if Painter.Customized(FFirst + i) = False then
         edit.Color := OVERLAY_BACK;
     end;
-  FHead.Caption := 'Objects';
+  FHead.Caption := Tr('Objects');
   if count > 0 then
-    FHead.Caption := Format('Objects (%d)', [count]);
+    FHead.Caption := Format(Tr('Objects (%d)'), [count]);
   FEmpty.Visible := count = 0;
   FMore.Visible  := count > ROWS;
-  FMore.Caption  := Format('%d to %d of %d. The mouse wheel shows the rest.', [FFirst + 1, FFirst + ROWS, count]);
+  FMore.Caption  := Format(Tr('%d to %d of %d. The mouse wheel shows the rest.'), [FFirst + 1, FFirst + ROWS, count]);
 end;
 
 procedure Twnd_brush.Reload;
@@ -797,16 +797,16 @@ var
 begin
   if Length(Painter.Kinds) >= MAX_KINDS then
   begin
-    ShowToast(Format('The brush holds up to %d objects', [MAX_KINDS]));
+    ShowToast(Format(Tr('The brush holds up to %d objects'), [MAX_KINDS]));
     exit;
   end;
-  id := ChooseObject('Add an object to the brush');
+  id := ChooseObject(Tr('Add an object to the brush'));
   BackToView;
   if id < 0 then
     exit;
   if Painter.Add(id, NEW_AMOUNT) = False then
   begin
-    ShowToast('That object is already in the brush');
+    ShowToast(Tr('That object is already in the brush'));
     exit;
   end;
   FFirst := MAX_KINDS;     // el ultimo, a la vista
@@ -829,11 +829,11 @@ begin
   end;
   BackToView;
   if GtaEditor.lb_selection.Items.Count = 0 then
-    ShowToast('Nothing is selected in the map')
+    ShowToast(Tr('Nothing is selected in the map'))
   else if (added = 0) and (Length(Painter.Kinds) >= MAX_KINDS) then
-    ShowToast(Format('The brush holds up to %d objects', [MAX_KINDS]))
+    ShowToast(Format(Tr('The brush holds up to %d objects'), [MAX_KINDS]))
   else if added = 0 then
-    ShowToast('There is nothing new to add to the brush')
+    ShowToast(Tr('There is nothing new to add to the brush'))
   else
   begin
     FFirst := MAX_KINDS;

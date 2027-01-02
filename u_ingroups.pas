@@ -9,7 +9,7 @@ unit u_ingroups;
 interface
 
 uses
-  Classes, SysUtils, Math, Graphics, Controls, StdCtrls, ExtCtrls, u_overlay, u_objprops;
+  u_lang, Classes, SysUtils, Math, Graphics, Controls, StdCtrls, ExtCtrls, u_overlay, u_objprops;
 
 type
   Twnd_ingroups = class(TObjectBox)
@@ -51,7 +51,7 @@ const
 constructor Twnd_ingroups.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  Title := 'Groups of the selection';
+  Title := Tr('Groups of the selection');
   FList := TPaintBox.Create(Self);
   FList.Parent := FBody;
   FList.Cursor := crHandPoint;
@@ -61,7 +61,7 @@ begin
   FList.OnMouseLeave := ListLeave;
   OnWheel := ListWheel;
   FHover  := -1;
-  FNew := MakeButton(FBody, 'New group with the selection', NewClick);
+  FNew := MakeButton(FBody, Tr('New group with the selection'), NewClick);
 end;
 
 procedure Twnd_ingroups.HidePanel;
@@ -103,7 +103,7 @@ begin
   if FHover >= 0 then
     grouplisthover := GroupTree[FHover].id;
 
-  about := 'Adding to a subgroup also adds to the group around it';
+  about := Tr('Adding to a subgroup also adds to the group around it');
   if n = 0 then
     about := '';
   if FAbout.Caption <> about then
@@ -156,7 +156,7 @@ begin
     if Length(GroupTree) = 0 then
     begin
       Font.Color := OVERLAY_DIM;
-      TextRect(Classes.Rect(2, 0, FList.Width, ROW), 2, 0, 'There are no groups in this map yet', style);
+      TextRect(Classes.Rect(2, 0, FList.Width, ROW), 2, 0, Tr('There are no groups in this map yet'), style);
       exit;
     end;
     right_ := FList.Width;
@@ -223,12 +223,12 @@ begin
   if AllIn(id) then
   begin
     count := PutInGroup(id, False);
-    ShowToast(Format('%d removed from %s', [count, Groups[id - 1].name]));
+    ShowToast(Format(Tr('%d removed from %s'), [count, Groups[id - 1].name]));
   end
   else
   begin
     count := PutInGroup(id, True);
-    ShowToast(Format('%d added to %s', [count, Groups[id - 1].name]));
+    ShowToast(Format(Tr('%d added to %s'), [count, Groups[id - 1].name]));
   end;
 end;
 

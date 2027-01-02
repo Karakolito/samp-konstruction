@@ -19,7 +19,7 @@ unit u_theme;
 interface
 
 uses
-  Windows, Classes, SysUtils, Math, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, LCLType, u_overlay, u_motion;
+  u_lang, Windows, Classes, SysUtils, Math, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, LCLType, u_overlay, u_motion;
 
 type
   TDarkButton = class(TCustomControl)
@@ -887,7 +887,7 @@ const
 function MessageDlg(const text: string; kind: TMsgDlgType; buttons: TMsgDlgButtons; help: longint; default_: TMsgDlgBtn): integer;
 const
   ORDER: array[0..6] of TMsgDlgBtn = (mbYes, mbNo, mbOK, mbRetry, mbIgnore, mbAbort, mbCancel);
-  NAMES: array[0..6] of string = ('Yes', 'No', 'OK', 'Retry', 'Ignore', 'Abort', 'Cancel');
+  NAMES: array[0..6] of string = {tr} ('Yes', 'No', 'OK', 'Retry', 'Ignore', 'Abort', 'Cancel');
   RESULTS: array[0..6] of integer = (mrYes, mrNo, mrOk, mrRetry, mrIgnore, mrAbort, mrCancel);
 var
   wnd: TDarkForm;
@@ -920,7 +920,7 @@ begin
     for i := 0 to High(ORDER) do
       if ORDER[i] in buttons then
       begin
-        button := TDarkButton.Make(wnd, NAMES[i], x, wnd.ClientHeight - MARGIN - 30, BUTTON_W, 30, nil);
+        button := TDarkButton.Make(wnd, Tr(NAMES[i]), x, wnd.ClientHeight - MARGIN - 30, BUTTON_W, 30, nil);
         button.ModalResult := RESULTS[i];
         if (wnd.DefaultButton = nil) or (ORDER[i] = default_) then
         begin
@@ -969,10 +969,10 @@ begin
     field.Text := value;
     field.SelectAll;
     wnd.First := field;
-    wnd.DefaultButton := TDarkButton.Make(wnd, 'OK', W - MARGIN - 2 * BUTTON_W - 8, 84, BUTTON_W, 30, nil);
+    wnd.DefaultButton := TDarkButton.Make(wnd, Tr('OK'), W - MARGIN - 2 * BUTTON_W - 8, 84, BUTTON_W, 30, nil);
     wnd.DefaultButton.Primary     := True;
     wnd.DefaultButton.ModalResult := mrOk;
-    TDarkButton.Make(wnd, 'Cancel', W - MARGIN - BUTTON_W, 84, BUTTON_W, 30, nil).ModalResult := mrCancel;
+    TDarkButton.Make(wnd, Tr('Cancel'), W - MARGIN - BUTTON_W, 84, BUTTON_W, 30, nil).ModalResult := mrCancel;
     Result := wnd.ShowModal = mrOk;
     if Result then
       value := field.Text;

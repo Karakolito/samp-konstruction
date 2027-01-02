@@ -15,7 +15,7 @@ unit u_placeview;
 interface
 
 uses
-  Windows, Messages, Classes, SysUtils, Math, Types, Graphics, Controls, ExtCtrls, CameraClass,
+  u_lang, Windows, Messages, Classes, SysUtils, Math, Types, Graphics, Controls, ExtCtrls, CameraClass,
   u_freecamera, u_objfinder, u_Objects;
 
 type
@@ -219,9 +219,9 @@ begin
       @FPixels[0], info, DIB_RGB_COLORS, SRCCOPY);
     exit;
   end;
-  words := 'Click the map to stand there';
+  words := Tr('Click the map to stand there');
   if FFailed then
-    words := 'The graphics driver cannot draw this place';
+    words := Tr('The graphics driver cannot draw this place');
   Canvas.Font        := Font;
   Canvas.Font.Color  := OVERLAY_DIM;
   Canvas.Brush.Color := OVERLAY_FIELD;

@@ -10,7 +10,7 @@ unit u_grouppanel;
 interface
 
 uses
-  Classes, SysUtils, Math, Graphics, Controls, StdCtrls, ExtCtrls, LCLType, u_overlay;
+  u_lang, Classes, SysUtils, Math, Graphics, Controls, StdCtrls, ExtCtrls, LCLType, u_overlay;
 
 type
   Twnd_group = class(TOverlayPanel)
@@ -111,8 +111,8 @@ constructor Twnd_group.Create(AOwner: TComponent);
 
 begin
   inherited Create(AOwner);
-  Title := 'Group';
-  FColorsOn := AddButton('Show colors', ColorsOnClick);
+  Title := Tr('Group');
+  FColorsOn := AddButton(Tr('Show colors'), ColorsOnClick);
   FColorsOn.Width := 84;
 
   FList := TPaintBox.Create(Self);
@@ -135,7 +135,7 @@ begin
   FBody.BevelOuter  := bvNone;
   FBody.ParentColor := True;
 
-  AddText('Name', 2, 9);
+  AddText(Tr('Name'), 2, 9);
   FName := Field(52, 8, INNER - 54, GROUP_NAME_LENGTH, NameChange);
   FAbout := TLabel.Create(Self);
   FAbout.Parent := FBody;
@@ -150,9 +150,9 @@ begin
   AddText('Hex', 2, 109);
   FHex := Field(52, 108, 70, 7, HexChange);
 
-  MakeButton(FBody, 'Go to', GoClick).SetBounds(2, 138, 80, 22);
-  MakeButton(FBody, 'Ungroup', UngroupClick).SetBounds(86, 138, 80, 22);
-  MakeButton(FBody, 'Done', DoneClick).SetBounds(170, 138, INNER - 172, 22);
+  MakeButton(FBody, Tr('Go to'), GoClick).SetBounds(2, 138, 80, 22);
+  MakeButton(FBody, Tr('Ungroup'), UngroupClick).SetBounds(86, 138, 80, 22);
+  MakeButton(FBody, Tr('Done'), DoneClick).SetBounds(170, 138, INNER - 172, 22);
 end;
 
 // Pasa a editar ese grupo.
@@ -188,7 +188,7 @@ begin
   end;
   GtaEditor.closepanels(Self);
   FAll  := False;
-  Title := 'Group';
+  Title := Tr('Group');
   FList.Visible     := False;
   FColorsOn.Visible := False;
   FBody.Visible     := True;
@@ -319,7 +319,7 @@ begin
   if (FHover >= 0) and (FHover < n) then
     grouplisthover := FRows[FHover];
 
-  drawn := Format('Groups (%d)', [n]);
+  drawn := Format(Tr('Groups (%d)'), [n]);
   if Title <> drawn then
     Title := drawn;
   drawn := Format('%d %d %d', [FId, FFirst, FHover]);
@@ -398,7 +398,7 @@ begin
     if Length(FRows) = 0 then
     begin
       Font.Color := OVERLAY_DIM;
-      Text('There are no groups in this map', 2, 0, FList.Width, 0);
+      Text(Tr('There are no groups in this map'), 2, 0, FList.Width, 0);
       exit;
     end;
     right := FList.Width;
@@ -514,15 +514,15 @@ begin
       HidePanel;
     exit;
   end;
-  about := Format('%d objects', [Groups[FId - 1].count]);
+  about := Format(Tr('%d objects'), [Groups[FId - 1].count]);
   if Groups[FId - 1].count = 1 then
-    about := '1 object';
+    about := Tr('1 object');
   color := OVERLAY_DIM;
   if FTaken then
   begin
-    about := 'Another group has that name';
+    about := Tr('Another group has that name');
     if Trim(FName.Text) = '' then
-      about := 'It needs a name';
+      about := Tr('It needs a name');
     color := OVERLAY_MARK;
   end;
   if FAbout.Caption <> about then

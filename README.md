@@ -1,90 +1,96 @@
 <div align="center">
 
-<img src="docs/logo.png" width="96" alt="Logo de SA:MP Konstruction">
+<img src="docs/logo.png" width="96" alt="SA:MP Konstruction logo">
 
 # SA:MP Konstruction
 
-**Editor de mapas para SA-MP. Una mejora directa del [Map Construction](https://github.com/JernejL/samp-map-editor) original.**
+**A map editor for SA-MP. A direct improvement on the original [Map Construction](https://github.com/JernejL/samp-map-editor).**
 
-[![Versión](https://img.shields.io/github/v/release/Karakolito/samp-konstruction?label=versi%C3%B3n&color=FFD91A)](https://github.com/Karakolito/samp-konstruction/releases/latest)
-[![Descargas](https://img.shields.io/github/downloads/Karakolito/samp-konstruction/total?label=descargas&color=464A50)](https://github.com/Karakolito/samp-konstruction/releases)
+[![Version](https://img.shields.io/github/v/release/Karakolito/samp-konstruction?label=version&color=FFD91A)](https://github.com/Karakolito/samp-konstruction/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Karakolito/samp-konstruction/total?label=downloads&color=464A50)](https://github.com/Karakolito/samp-konstruction/releases)
 
-### [⬇ Descargar la última versión](https://github.com/Karakolito/samp-konstruction/releases/latest)
+### [⬇ Download the latest version](https://github.com/Karakolito/samp-konstruction/releases/latest)
 
-[Instalar](#instalar) · [Teclas](#teclas-principales) · [Manual completo](docs/MANUAL.md) · [Compilar](#compilar)
+[Install](#install) · [Main keys](#main-keys) · [Full manual](docs/MANUAL.md) · [Translate](#languages) · [Build](#build)
 
 </div>
 
-## Lo más importante
+## Highlights
 
-- **Mover y girar con el ratón:** ejes sobre el objeto, regla con medidas e imán para alinear.
-- **Path:** vallas, farolas o cualquier objeto a lo largo de un camino, recto o curvo, en pisos o en subida.
-- **Brush:** pinta muchos objetos a la vez sobre el terreno.
-- **Texturas, colores y textos:** `SetObjectMaterial` y `SetObjectMaterialText`, a la vista mientras editas.
-- **Grupos y prefabs:** une objetos, guárdalos y reutilízalos en otros mapas.
-- **Buscadores:** todos los objetos y texturas del juego, con vista previa y favoritos.
-- **Luz del juego:** clima, hora, farolas y semáforos.
-- **Exportar:** un `.pwn` listo para compilar o solo el código, con `CreateObject` o el streamer.
+- **Move and rotate with the mouse:** axes on the object, a ruler with measurements and a magnet to line things up.
+- **Path:** fences, lamps or any object along a straight or curved path, stacked or rising.
+- **Brush:** paints many objects at once over the terrain.
+- **Textures, colors and texts:** `SetObjectMaterial` and `SetObjectMaterialText`, visible while you edit.
+- **Groups and prefabs:** join objects, save them and reuse them in other maps.
+- **Finders:** every object and texture in the game, with previews and favorites.
+- **Light of the game:** weather, hour, street lamps and traffic lights.
+- **Export:** a `.pwn` ready to compile or just the code, with `CreateObject` or the streamer.
 
-<img src="docs/ejes-y-regla.jpg" alt="Mover un objeto con los ejes y la regla">
+<img src="docs/axes-and-ruler.jpg" alt="Moving an object with the axes and the ruler">
 
 <table>
 <tr>
-<td width="33%"><img src="docs/path.jpg" alt="Una valla a lo largo de un camino curvo"></td>
-<td width="33%"><img src="docs/object-finder.jpg" alt="El buscador de objetos"></td>
-<td width="33%"><img src="docs/luces.jpg" alt="Farolas encendidas de noche"></td>
+<td width="33%"><img src="docs/path.jpg" alt="A fence along a curved path"></td>
+<td width="33%"><img src="docs/object-finder.jpg" alt="The object finder"></td>
+<td width="33%"><img src="docs/lights.jpg" alt="Street lamps at night"></td>
 </tr>
 <tr>
 <td align="center"><b>Path</b></td>
 <td align="center"><b>Object Finder</b></td>
-<td align="center"><b>Luces de noche</b></td>
+<td align="center"><b>Lights at night</b></td>
 </tr>
 </table>
 
-## Qué mejora del original
+## What it improves over the original
 
 | | Map Construction | SA:MP Konstruction |
 |---|---|---|
-| **Mover y girar** | Ratón y flechas, sin ejes en la vista | Ejes, regla, imán, pivote y ejes con ángulo propio |
-| **Colocar objetos** | Uno a uno o duplicando | También con Path, Brush y prefabs |
-| **Texturas** | Solo consultarlas | Cambiar textura, color y texto |
-| **Organizar** | Selección múltiple | Además, grupos, subgrupos, notas y objetos ocultos |
-| **Deshacer** | Deshacer | Deshacer y rehacer |
-| **Tu trabajo** | Exportar a `.pwn` o `.ipl` | Además, proyectos `.map` que siguen donde los dejaste y autoguardado |
-| **Luz** | Luz ambiental y colores de noche | Clima y hora del juego, farolas y semáforos |
-| **Interfaz** | Ventanas clásicas | Interfaz nueva, teclas configurables, tutorial y pantalla completa |
-| **Versiones** | A mano | Avisa de las nuevas y las instala |
+| **Move and rotate** | Mouse and arrow keys, no axes in the view | Axes, ruler, magnet, pivot and axes at any angle |
+| **Place objects** | One by one, or duplicating | Also with Path, Brush and prefabs |
+| **Textures** | Only look them up | Change texture, color and text |
+| **Organize** | Multiple selection | Also groups, subgroups, notes and hidden objects |
+| **Undo** | Undo | Undo and redo |
+| **Your work** | Export to `.pwn` or `.ipl` | Also `.map` projects that continue where you left them, and autosave |
+| **Light** | Ambient light and night colors | Weather and hour of the game, street lamps and traffic lights |
+| **Interface** | Classic windows | New interface, configurable keys, tutorial, full screen and several languages |
+| **Versions** | By hand | Tells you about new ones and installs them |
 
-## Instalar
+## Install
 
-1. Descarga el `.zip` de la [última versión](https://github.com/Karakolito/samp-konstruction/releases/latest).
-2. Descomprime sus cuatro archivos en la carpeta de GTA San Andreas.
-3. Abre `editor_mod.exe`. La primera vez, un tutorial te va explicando cada cosa.
+1. Download the `.zip` of the [latest version](https://github.com/Karakolito/samp-konstruction/releases/latest).
+2. Extract its four files into your GTA San Andreas folder.
+3. Open `editor_mod.exe`. The first time, a tutorial explains everything as you go.
 
-Es para Windows. Si prefieres tenerlo en otra carpeta, pásale la del juego: `editor_mod.exe "D:\Juegos\GTA San Andreas"`.
+It is for Windows. To keep it in another folder, pass it the one of the game: `editor_mod.exe "D:\Games\GTA San Andreas"`.
 
-## Teclas principales
+## Main keys
 
-| Tecla | Acción | Tecla | Acción |
+| Key | Action | Key | Action |
 |---|---|---|---|
-| `W` `A` `S` `D` | Mover la cámara | `Ctrl`+`S` | Guardar |
-| Botón derecho | Mirar y volar más rápido | `Ctrl`+`Z` / `Ctrl`+`Y` | Deshacer / rehacer |
-| `B` | Buscar objetos | `Q` / `E` | Girar 90° |
-| `T` | Buscar texturas | `H` | Ocultar lo seleccionado |
-| `X` | Brush | `R` | Regla |
-| `Z` | Path | `M` | Mapa del juego |
-| `K` | Exportar | `Esc` | Menú |
+| `W` `A` `S` `D` | Move the camera | `Ctrl`+`S` | Save |
+| Right button | Look around and fly faster | `Ctrl`+`Z` / `Ctrl`+`Y` | Undo / redo |
+| `B` | Find objects | `Q` / `E` | Turn 90° |
+| `T` | Find textures | `H` | Hide the selection |
+| `X` | Brush | `R` | Ruler |
+| `Z` | Path | `M` | Map of the game |
+| `K` | Export | `Esc` | Menu |
 
-Se pueden cambiar en "Menu" > "Controls". El resto está en el [manual](docs/MANUAL.md).
+You can change them in "Menu" > "Controls". The rest are in the [manual](docs/MANUAL.md).
 
-## Compilar
+## Languages
 
-Con Lazarus 4.8 de 32 bits:
+English and Brazilian Portuguese. Choose yours in "Editor Options" > "Language".
+
+Want to add another one, or fix a text? Each language is a single `.po` file: see [how to translate](docs/MANUAL.md#translating-the-editor).
+
+## Build
+
+With 32-bit Lazarus 4.8:
 
 ```
 C:\lazarus\lazbuild.exe editor_mod.lpi
 ```
 
-## Créditos
+## Credits
 
-Basado en [SA-MP Map Construction, de JernejL](https://github.com/JernejL/samp-map-editor), y en el [fork de vsergeenko777](https://github.com/vsergeenko777/samp-map-editor).
+Based on [SA-MP Map Construction, by JernejL](https://github.com/JernejL/samp-map-editor), and on the [fork by vsergeenko777](https://github.com/vsergeenko777/samp-map-editor).

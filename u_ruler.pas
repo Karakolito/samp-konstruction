@@ -37,7 +37,7 @@ unit u_ruler;
 interface
 
 uses
-  VectorTypes, u_gizmo, u_snap;
+  u_lang, VectorTypes, u_gizmo, u_snap;
 
 type
   TRulerMode = (rmOff, rmMoving, rmAlways);
@@ -1282,9 +1282,9 @@ var
         last_ := q;
       end;
     end;
-    text := 'the map';
+    text := Tr('the map');
     if Gizmo.Framed then
-      text := 'the axes';
+      text := Tr('the axes');
     if pick >= 0 then
     begin
       // la direccion del otro, sobre el
@@ -1301,9 +1301,9 @@ var
     end;
     q := Plus(Plus(c, x, 1.15 * reach * cos(angle / 2)), y, 1.15 * reach * sin(angle / 2));
     if ok then
-      Note(q, 'Aligned with ' + text, YELLOW)
+      Note(q, Tr('Aligned with ') + text, YELLOW)
     else
-      Note(q, Format('%.1f', [abs(RadToDeg(angle))]) + #$C2#$B0 + ' to ' + text, BLUE);
+      Note(q, Format('%.1f', [abs(RadToDeg(angle))]) + #$C2#$B0 + Tr(' to ') + text, BLUE);
   end;
 
 begin

@@ -42,7 +42,7 @@ unit u_objfinder;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls,
+  u_lang, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls,
   OpenGL12, vectortypes, CameraClass, RenderWareDFF, rwtxd, u_Objects, u_texviewer, u_overlay, u_theme, u_prefabs;
 
 type
@@ -237,7 +237,7 @@ const
   LIST_MS      = 500;     // cada cuanto se mira si han cambiado los objetos del mapa
   HOVER_MS     = 60;      // con el raton de paso no se carga cada objeto
   VIEW_FOV     = 35;
-  SEARCH_HINT  = 'Object name or part of it, or its ID';
+  SEARCH_HINT  = {tr} 'Object name or part of it, or its ID';
   DEFAULT_YAW  = 35;
   DEFAULT_PITCH = 25;
   FULL_LIGHT: array[0..3] of GLfloat = (1, 1, 1, 1);
@@ -922,13 +922,13 @@ begin
   FPrefabView   := TPrefabPreview.Create;
   FPrefabGhost  := TPrefabPreview.Create;
 
-  Title := 'Object Finder';
+  Title := Tr('Object Finder');
   FTabs := TDarkTabs.Make(Self, 28, TabChange);
-  FTabs.Add('All objects');
-  FTabs.Add('Recent', 'The last ones you placed or selected');
-  FTabs.Add('Saved', 'Right-click an object to save it, or to remove it');
-  FTabs.Add('Placed', 'The ones on your map');
-  FTabs.Add('Prefabs');
+  FTabs.Add(Tr('All objects'));
+  FTabs.Add(Tr('Recent'), Tr('The last ones you placed or selected'));
+  FTabs.Add(Tr('Saved'), Tr('Right-click an object to save it, or to remove it'));
+  FTabs.Add(Tr('Placed'), Tr('The ones on your map'));
+  FTabs.Add(Tr('Prefabs'));
 
   top := TPanel.Create(Self);
   top.Parent := Self;
@@ -942,7 +942,7 @@ begin
   StyleField(FSearch);
   FSearch.SetBounds(2, 9, top.ClientWidth - 4, 19);
   FSearch.Anchors  := [akLeft, akTop, akRight];
-  FSearch.TextHint := SEARCH_HINT;
+  FSearch.TextHint := Tr(SEARCH_HINT);
   FSearch.OnChange := SearchChange;
 
   FStatus := TLabel.Create(Self);
@@ -981,8 +981,8 @@ begin
   FTools.BevelOuter  := bvNone;
   FTools.ParentColor := True;
   FTools.Visible := False;
-  MakeButton(FTools, 'Rename', RenameClick).SetBounds(8, 6, 80, 22);
-  MakeButton(FTools, 'Delete', DeleteClick).SetBounds(92, 6, 80, 22);
+  MakeButton(FTools, Tr('Rename'), RenameClick).SetBounds(8, 6, 80, 22);
+  MakeButton(FTools, Tr('Delete'), DeleteClick).SetBounds(92, 6, 80, 22);
 
   FInfo := TMemo.Create(Self);
   FInfo.Parent   := side;
@@ -1041,11 +1041,11 @@ begin
   FSwap     := swap;
   FVehicles := vehicles;
   if vehicles and not swap then
-    Title := 'Choose a vehicle'
+    Title := Tr('Choose a vehicle')
   else if swap then
-    Title := 'Swap for...'
+    Title := Tr('Swap for...')
   else
-    Title := 'Object Finder';
+    Title := Tr('Object Finder');
   ShowTabs(not vehicles, not (swap or vehicles));   // se cambia por un tipo de objeto, no por uno del mapa
   if (swap and (FSection in [fsPlaced, fsPrefabs])) or (vehicles and (FSection <> fsAll)) then
     SetSection(fsAll);
@@ -1072,15 +1072,15 @@ end;
 function Twnd_objfinder.ActionHint: string;
 begin
   if FSection = fsPlaced then
-    Result := 'Click selects, double-click goes to it, Shift shows it.'
+    Result := Tr('Click selects, double-click goes to it, Shift shows it.')
   else if (FSection = fsSaved) and not (FChoosing or FSwap) then
-    Result := 'Shift previews, double-click creates.'
+    Result := Tr('Shift previews, double-click creates.')
   else if FChoosing or (FVehicles and not FSwap) then
-    Result := 'Double-click chooses it.'
+    Result := Tr('Double-click chooses it.')
   else if FSwap then
-    Result := 'Shift previews, double-click swaps (Ctrl keeps this open).'
+    Result := Tr('Shift previews, double-click swaps (Ctrl keeps this open).')
   else
-    Result := 'Shift previews, double-click creates (Ctrl keeps this open).';
+    Result := Tr('Shift previews, double-click creates (Ctrl keeps this open).');
 end;
 
 procedure Twnd_objfinder.SearchChange(Sender: TObject);
@@ -1153,15 +1153,15 @@ begin
       end;
     end;
     if FSection = fsSaved then
-      FStatus.Caption := Format('%d saved. Right-click removes. ', [FResults.Count]) + ActionHint
+      FStatus.Caption := Format(Tr('%d saved. Right-click removes. '), [FResults.Count]) + ActionHint
     else
-      FStatus.Caption := Format('%d placed or selected lately. ', [FResults.Count]) + ActionHint;
+      FStatus.Caption := Format(Tr('%d placed or selected lately. '), [FResults.Count]) + ActionHint;
     if query <> '' then
-      FGallery.EndLoad('No object here matches that name.')
+      FGallery.EndLoad(Tr('No object here matches that name.'))
     else if FSection = fsSaved then
-      FGallery.EndLoad('Right-click an object to save it here.')
+      FGallery.EndLoad(Tr('Right-click an object to save it here.'))
     else
-      FGallery.EndLoad('You have not placed or selected any object yet.');
+      FGallery.EndLoad(Tr('You have not placed or selected any object yet.'));
     exit;
   end;
 
@@ -1182,11 +1182,11 @@ begin
         end;
       end;
 
-  FStatus.Caption := Format('%d found. ', [FResults.Count]) + ActionHint;
+  FStatus.Caption := Format(Tr('%d found. '), [FResults.Count]) + ActionHint;
   if FVehicles then
-    FGallery.EndLoad('No vehicle matches that name.')
+    FGallery.EndLoad(Tr('No vehicle matches that name.'))
   else
-    FGallery.EndLoad('No object matches that name.');
+    FGallery.EndLoad(Tr('No object matches that name.'));
 end;
 
 { ---- Guardados ---- }
@@ -1235,16 +1235,16 @@ begin
   if count = 0 then
     exit;
   if count > 1 then
-    text := Format('%d objects', [count]);
+    text := Format(Tr('%d objects'), [count]);
   try
     SavedObjects.SaveToFile(ChangeFileExt(Application.ExeName, '_saved'));
     if keep then
-      ShowToast('Saved: ' + text)
+      ShowToast(Tr('Saved: ') + text)
     else
-      ShowToast('Removed from Saved: ' + text);
+      ShowToast(Tr('Removed from Saved: ') + text);
   except
     on EStreamError do
-      ShowToast('The saved objects could not be written to disk');
+      ShowToast(Tr('The saved objects could not be written to disk'));
   end;
 end;
 
@@ -1295,13 +1295,13 @@ begin
     if (query = '') or (UTF8Pos(UTF8LowerCase(query), UTF8LowerCase(Prefabs[i].name)) > 0) then
     begin
       FResults.Add(Pointer(PtrInt(i)));
-      FGallery.AddPending(Prefabs[i].name, '', 0, 0, Format('%d objects', [Length(Prefabs[i].pieces)]));
+      FGallery.AddPending(Prefabs[i].name, '', 0, 0, Format(Tr('%d objects'), [Length(Prefabs[i].pieces)]));
     end;
-  FStatus.Caption := Format('%d saved. ', [FResults.Count]) + ActionHint;
+  FStatus.Caption := Format(Tr('%d saved. '), [FResults.Count]) + ActionHint;
   if Length(Prefabs) = 0 then
-    FGallery.EndLoad('Select a group and press "Create prefab" in Object options.')
+    FGallery.EndLoad(Tr('Select a group and press "Create prefab" in Object options.'))
   else
-    FGallery.EndLoad('No prefab matches that name.');
+    FGallery.EndLoad(Tr('No prefab matches that name.'));
 end;
 
 // El prefab de un resultado, o nil. Los de una lista anterior a algun cambio no valen.
@@ -1347,10 +1347,10 @@ begin
       names[i] := Format('%d x %s', [PtrInt(names.Objects[i]), names[i]]);
     names.Insert(0, prefab.name);
     names.Insert(1, '');
-    names.Insert(2, Format('Objects: %d', [Length(prefab.pieces)]));
-    names.Insert(3, Format('Size: %.2f x %.2f x %.2f', [FPrefabView.BoxMax[0] - FPrefabView.BoxMin[0],
+    names.Insert(2, Format(Tr('Objects: %d'), [Length(prefab.pieces)]));
+    names.Insert(3, Format(Tr('Size: %.2f x %.2f x %.2f'), [FPrefabView.BoxMax[0] - FPrefabView.BoxMin[0],
       FPrefabView.BoxMax[1] - FPrefabView.BoxMin[1], FPrefabView.BoxMax[2] - FPrefabView.BoxMin[2]]));
-    names.Insert(4, Format('Placed on the map: %d', [CountPlaced(prefab.name)]));
+    names.Insert(4, Format(Tr('Placed on the map: %d'), [CountPlaced(prefab.name)]));
     names.Insert(5, '');
     FInfo.Lines.Assign(names);
     FInfo.SelStart := 0;
@@ -1423,7 +1423,7 @@ begin
     exit;
   PrefabPlace(FPrefabView, place);
   PlacePrefab(prefab, place);
-  FStatus.Caption := Format('Created %s.', [prefab.name]);
+  FStatus.Caption := Format(Tr('Created %s.'), [prefab.name]);
   if GetKeyState(VK_CONTROL) >= 0 then
     HidePanel;
   GtaEditor.ActiveControl := GtaEditor.GlPanel;
@@ -1437,11 +1437,11 @@ begin
   prefab := PrefabAt(FGallery.Selected);
   if prefab = nil then
   begin
-    ShowToast('Click a prefab first');
+    ShowToast(Tr('Click a prefab first'));
     exit;
   end;
   name := prefab.name;
-  if InputQuery('Rename prefab', 'New name', name) = False then
+  if InputQuery(Tr('Rename prefab'), Tr('New name'), name) = False then
     exit;
   if RenamePrefab(prefab, CleanPrefabName(name), error) = False then
     MessageDlg(error + '.', mtInformation, [mbOK], 0);
@@ -1457,14 +1457,14 @@ begin
   prefab := PrefabAt(FGallery.Selected);
   if prefab = nil then
   begin
-    ShowToast('Click a prefab first');
+    ShowToast(Tr('Click a prefab first'));
     exit;
   end;
-  if MessageDlg('Delete the prefab ' + prefab.name + '? This cannot be undone.' + LineEnding +
-    'The ones already on the map are kept.', mtConfirmation, [mbYes, mbNo], 0, mbNo) <> mrYes then
+  if MessageDlg(Tr('Delete the prefab ') + prefab.name + Tr('? This cannot be undone.') + LineEnding +
+    Tr('The ones already on the map are kept.'), mtConfirmation, [mbYes, mbNo], 0, mbNo) <> mrYes then
     exit;
   if DeletePrefab(prefab) = False then
-    MessageDlg('The file could not be deleted.', mtError, [mbOK], 0);
+    MessageDlg(Tr('The file could not be deleted.'), mtError, [mbOK], 0);
   FInfo.Clear;
   RunSearch;
   UpdateView;
@@ -1542,11 +1542,11 @@ begin
   finally
     list.Free;
   end;
-  FStatus.Caption := Format('%d on the map. ', [FResults.Count]) + ActionHint;
+  FStatus.Caption := Format(Tr('%d on the map. '), [FResults.Count]) + ActionHint;
   if query = '' then
-    FGallery.EndLoad('There are no objects on the map yet.')
+    FGallery.EndLoad(Tr('There are no objects on the map yet.'))
   else
-    FGallery.EndLoad('No object on the map matches that name.');
+    FGallery.EndLoad(Tr('No object on the map matches that name.'));
 end;
 
 procedure Twnd_objfinder.SelectPlaced(index: integer);
@@ -1751,7 +1751,7 @@ var
   function ImgName(img: integer): string;
   begin
     if img = -1 then
-      Result := 'not found'
+      Result := Tr('not found')
     else
       Result := ExtractFileName(city.imgfile[img]);
   end;
@@ -1785,20 +1785,20 @@ begin
     names.Add(obj.ModelName);
     names.Add('');
     names.Add(Format('ID: %d', [id]));
-    names.Add(Format('Model: %s.dff (%s)', [obj.ModelName, ImgName(obj.modelinimg)]));
-    names.Add(Format('Textures: %s.txd (%s)', [obj.TextureName, ImgName(obj.txdinimg)]));
+    names.Add(Format(Tr('Model: %s.dff (%s)'), [obj.ModelName, ImgName(obj.modelinimg)]));
+    names.Add(Format(Tr('Textures: %s.txd (%s)'), [obj.TextureName, ImgName(obj.txdinimg)]));
     if loaded then
     begin
-      names.Add(Format('Size: %.2f x %.2f x %.2f', [FView.Size(0), FView.Size(1), FView.Size(2)]));
-      names.Add(Format('Triangles: %d', [FView.Triangles]));
+      names.Add(Format(Tr('Size: %.2f x %.2f x %.2f'), [FView.Size(0), FView.Size(1), FView.Size(2)]));
+      names.Add(Format(Tr('Triangles: %d'), [FView.Triangles]));
     end
     else
-      names.Add('The model could not be loaded.');
-    names.Add(Format('Draw distance: %.0f', [obj.DrawDist]));
-    names.Add(Format('Flags: %d', [obj.Flags]));
-    names.Add(Format('Placed on the map: %d', [count]));
+      names.Add(Tr('The model could not be loaded.'));
+    names.Add(Format(Tr('Draw distance: %.0f'), [obj.DrawDist]));
+    names.Add(Format(Tr('Flags: %d'), [obj.Flags]));
+    names.Add(Format(Tr('Placed on the map: %d'), [count]));
     names.Add('');
-    names.Add('Texture names:');
+    names.Add(Tr('Texture names:'));
     FView.ListTextures(names);
     FInfo.Lines.Assign(names);
     FInfo.SelStart := 0;
@@ -2090,7 +2090,7 @@ begin
     glPopMatrix;
     DrawBox(matrix, FPrefabGhost.BoxMin, FPrefabGhost.BoxMax);
     DrawLabel((view.Width - Width) div 2, view.Height - 95, view.Width, view.Height,
-      Format('Preview: %s (prefab)', [FPrefabGhost.FPrefab.name]));
+      Format(Tr('Preview: %s (prefab)'), [FPrefabGhost.FPrefab.name]));
     exit;
   end;
 
@@ -2117,7 +2117,7 @@ begin
   end;
 
   DrawLabel((view.Width - Width) div 2, view.Height - 60, view.Width, view.Height,
-    Format('Preview: %s (%d)', [mainidelist[FGhost.ID].ModelName, FGhost.ID]));
+    Format(Tr('Preview: %s (%d)'), [mainidelist[FGhost.ID].ModelName, FGhost.ID]));
 end;
 
 procedure Twnd_objfinder.CreateObject(index: integer);
@@ -2168,7 +2168,7 @@ begin
 
   NewPlace(FView, id, place);
   GtaEditor.insertobject(id, place[0], place[1], place[2], True);
-  FStatus.Caption := Format('Created %s (ID %d).', [mainidelist[id].ModelName, id]);
+  FStatus.Caption := Format(Tr('Created %s (ID %d).'), [mainidelist[id].ModelName, id]);
 
   if GetKeyState(VK_CONTROL) >= 0 then
     HidePanel;
@@ -2183,7 +2183,7 @@ begin
   else if FGallery.Selected >= 0 then
     GetParentForm(Self).ModalResult := mrOk
   else
-    FStatus.Caption := 'Click an object first.';
+    FStatus.Caption := Tr('Click an object first.');
 end;
 
 function ChooseObject(const title: string): integer;
@@ -2207,9 +2207,9 @@ begin
     finder.Slides := False;
     finder.ShowTabs(True, False);
     finder.ShowAt(wnd, 0, 0, W, wnd.ClientHeight - FOOT);
-    wnd.DefaultButton := TDarkButton.Make(wnd, 'Choose', W - 204, wnd.ClientHeight - 41, 92, 30, finder.ChooseClick);
+    wnd.DefaultButton := TDarkButton.Make(wnd, Tr('Choose'), W - 204, wnd.ClientHeight - 41, 92, 30, finder.ChooseClick);
     wnd.DefaultButton.Primary := True;
-    TDarkButton.Make(wnd, 'Cancel', W - 104, wnd.ClientHeight - 41, 92, 30, nil).ModalResult := mrCancel;
+    TDarkButton.Make(wnd, Tr('Cancel'), W - 104, wnd.ClientHeight - 41, 92, 30, nil).ModalResult := mrCancel;
     wnd.First := finder.FSearch;
     finder.RunSearch;
     if (wnd.ShowModal = mrOk) and (finder.FGallery.Selected >= 0) then
@@ -2226,9 +2226,9 @@ begin
     exit;
   FTools.Visible := FSection = fsPrefabs;
   if FTools.Visible then
-    FSearch.TextHint := 'Prefab name or part of it'
+    FSearch.TextHint := Tr('Prefab name or part of it')
   else
-    FSearch.TextHint := SEARCH_HINT;
+    FSearch.TextHint := Tr(SEARCH_HINT);
   FInfo.Clear;      // la vista previa pasa de los objetos a los prefabs, o al reves
   FView.Unload;
   FPrefabView.Unload;
@@ -2319,9 +2319,9 @@ begin
     FBox.Canvas.Draw((FBox.Width - FImage.Width) div 2, (FBox.Height - FImage.Height) div 2, FImage)
   else if Inspecting = False then
     if FSection = fsPrefabs then
-      FBox.Canvas.TextOut(8, 8, 'Click a prefab to inspect it.')
+      FBox.Canvas.TextOut(8, 8, Tr('Click a prefab to inspect it.'))
     else
-      FBox.Canvas.TextOut(8, 8, 'Click an object to inspect it.');
+      FBox.Canvas.TextOut(8, 8, Tr('Click an object to inspect it.'));
 end;
 
 procedure Twnd_objfinder.ViewMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);

@@ -21,7 +21,7 @@ unit u_texfinder;
 interface
 
 uses
-  Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
+  u_lang, Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
   Clipbrd, crc, u_texviewer, u_overlay, u_theme;
 
 type
@@ -144,12 +144,12 @@ begin
   FRecent.CaseSensitive := True;
   LoadLists;
 
-  Title := 'Texture Finder';
+  Title := Tr('Texture Finder');
   FTabs := TDarkTabs.Make(Self, 28, TabChange);
-  FTabs.Add('All textures');
-  FTabs.Add('Recent', 'The last ones you used');
-  FTabs.Add('Saved', 'Right-click a texture to save it, or to remove it');
-  AddButton('Enlarge', EnlargeClick);
+  FTabs.Add(Tr('All textures'));
+  FTabs.Add(Tr('Recent'), Tr('The last ones you used'));
+  FTabs.Add(Tr('Saved'), Tr('Right-click a texture to save it, or to remove it'));
+  AddButton(Tr('Enlarge'), EnlargeClick);
 
   top := TPanel.Create(Self);
   top.Parent := Self;
@@ -163,7 +163,7 @@ begin
   StyleField(FSearch);
   FSearch.SetBounds(2, 9, top.ClientWidth - 4, 19);
   FSearch.Anchors  := [akLeft, akTop, akRight];
-  FSearch.TextHint := 'Texture name, or part of it';
+  FSearch.TextHint := Tr('Texture name, or part of it');
   FSearch.OnChange := SearchChange;
 
   FStatus := TLabel.Create(Self);
@@ -215,7 +215,7 @@ end;
 procedure Twnd_texfinder.Open;
 begin
   ShowOver(GtaEditor.GlPanel);
-  FStatus.Caption := 'Reading the texture list...';
+  FStatus.Caption := Tr('Reading the texture list...');
   Update;
   EnsureIndex;
   if FResults.Count = 0 then
@@ -286,7 +286,7 @@ begin
       lines.SaveToFile(ChangeFileExt(Application.ExeName, '_textures'));
     except
       on e: EStreamError do
-        ShowToast('The saved textures could not be written to disk');
+        ShowToast(Tr('The saved textures could not be written to disk'));
     end;
   finally
     lines.Free;
@@ -357,12 +357,12 @@ begin
   if Result then
   begin
     FSaved.Add(entry.Key);
-    ShowToast('Saved: ' + entry.Name);
+    ShowToast(Tr('Saved: ') + entry.Name);
   end
   else
   begin
     FSaved.Delete(i);
-    ShowToast('Removed from Saved: ' + entry.Name);
+    ShowToast(Tr('Removed from Saved: ') + entry.Name);
   end;
   SaveLists;
 end;
@@ -388,7 +388,7 @@ var
 begin
   entry := FindTexture(name, source);
   if entry = nil then
-    ShowToast('That texture is not in the IMG files: it cannot be saved')
+    ShowToast(Tr('That texture is not in the IMG files: it cannot be saved'))
   else
     ToggleSaved(entry);
 end;
@@ -399,11 +399,11 @@ var
 begin
   entry := FindTexture(name, source);
   if entry = nil then
-    ShowToast('That texture is not in the IMG files: it cannot be used')
+    ShowToast(Tr('That texture is not in the IMG files: it cannot be used'))
   else
   begin
     AddRecent(entry);
-    ShowToast('Added to Recent: ' + entry.Name);
+    ShowToast(Tr('Added to Recent: ') + entry.Name);
   end;
 end;
 
@@ -431,11 +431,11 @@ begin
   end;
   FFound := FResults.Count;
   if query <> '' then
-    FGallery.EndLoad('No texture here matches that name.')
+    FGallery.EndLoad(Tr('No texture here matches that name.'))
   else if FSection = tsSaved then
-    FGallery.EndLoad('Right-click a texture to save it here.')
+    FGallery.EndLoad(Tr('Right-click a texture to save it here.'))
   else
-    FGallery.EndLoad('The textures you use will appear here.');
+    FGallery.EndLoad(Tr('The textures you use will appear here.'));
 end;
 
 procedure Twnd_texfinder.MarkResults;
@@ -483,7 +483,7 @@ end;
 procedure Twnd_texfinder.EnlargeClick(Sender: TObject);
 begin
   if FGallery.Selected = -1 then
-    ShowToast('Click a texture first')
+    ShowToast(Tr('Click a texture first'))
   else
     FGallery.EnlargeSelected;
 end;
@@ -661,9 +661,9 @@ begin
     end;
 
   if query = '' then
-    FGallery.EndLoad('Type a name to search.')
+    FGallery.EndLoad(Tr('Type a name to search.'))
   else
-    FGallery.EndLoad('No texture matches that name.');
+    FGallery.EndLoad(Tr('No texture matches that name.'));
   FFound := found;
   MarkResults;
   ShowStatus;
@@ -673,19 +673,19 @@ procedure Twnd_texfinder.ShowStatus;
 var
   what: string;
 begin
-  what := 'copies the name';
+  what := Tr('copies the name');
   if (wnd_materials <> nil) and wnd_materials.Visible then
-    what := 'puts it on the object';
+    what := Tr('puts it on the object');
   if FSection = tsSaved then
-    FStatus.Caption := Format('%d saved. Double-click %s, right-click removes it.', [FFound, what])
+    FStatus.Caption := Format(Tr('%d saved. Double-click %s, right-click removes it.'), [FFound, what])
   else if FSection = tsRecent then
-    FStatus.Caption := Format('%d recent. Double-click %s, right-click saves.', [FFound, what])
+    FStatus.Caption := Format(Tr('%d recent. Double-click %s, right-click saves.'), [FFound, what])
   else if Trim(FSearch.Text) = '' then
-    FStatus.Caption := Format('%d textures in the game files.', [FEntries.Count])
+    FStatus.Caption := Format(Tr('%d textures in the game files.'), [FEntries.Count])
   else if FFound > MAX_RESULTS then
-    FStatus.Caption := Format('First %d of %d. Double-click %s, right-click saves.', [MAX_RESULTS, FFound, what])
+    FStatus.Caption := Format(Tr('First %d of %d. Double-click %s, right-click saves.'), [MAX_RESULTS, FFound, what])
   else
-    FStatus.Caption := Format('%d found. Double-click %s, right-click saves.', [FFound, what]);
+    FStatus.Caption := Format(Tr('%d found. Double-click %s, right-click saves.'), [FFound, what]);
 end;
 
 // Monta un TXD con esa unica textura y lo pasa por el cargador del editor.
@@ -733,7 +733,7 @@ begin
   entry := TTextureEntry(FResults[index]);
   lines := TStringList.Create;
   try
-    lines.Add(Format('%s (%d x %d) is in:', [entry.Name, entry.Width, entry.Height]));
+    lines.Add(Format(Tr('%s (%d x %d) is in:'), [entry.Name, entry.Width, entry.Height]));
     for i := FEntries.IndexOf(entry) to FEntries.Count - 1 do
     begin
       copy := TTextureEntry(FEntries[i]);
@@ -751,7 +751,7 @@ begin
               models := True;
             end;
       if not models then
-        lines.Add('    (no model uses this TXD)');
+        lines.Add(Tr('    (no model uses this TXD)'));
     end;
     FUsedBy.Lines.Assign(lines);
     FUsedBy.SelStart := 0;
@@ -800,7 +800,7 @@ begin
   end;
   model := FindModel(index, txd);
   if model = -1 then
-    ShowToast('No model uses that texture: SA-MP could not load it')
+    ShowToast(Tr('No model uses that texture: SA-MP could not load it'))
   else if wnd_materials.Apply(model, txd, TTextureEntry(FResults[index]).Name) then
     AddRecent(TTextureEntry(FResults[index]));
 end;
@@ -808,7 +808,7 @@ end;
 procedure Twnd_texfinder.CopyName(index: integer);
 begin
   Clipboard.AsText := TTextureEntry(FResults[index]).Name;
-  FStatus.Caption  := 'Copied: ' + TTextureEntry(FResults[index]).Name;
+  FStatus.Caption  := Tr('Copied: ') + TTextureEntry(FResults[index]).Name;
 end;
 
 function Twnd_texfinder.KeyPress_(key: word): boolean;

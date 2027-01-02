@@ -12,7 +12,7 @@ unit u_mainpanels;
 interface
 
 uses
-  Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme, u_motion, u_hotkeys;
+  u_lang, Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme, u_motion, u_hotkeys;
 
 type
   TMenuCondition = function: boolean of object;
@@ -153,7 +153,7 @@ const
 constructor Twnd_menu.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  Title   := 'Map Options';
+  Title   := Tr('Map Options');
   FWidth  := MENU_WIDTH;
   FHeight := 46;       // debajo del titulo
   FMarked := -1;
@@ -306,13 +306,13 @@ const
 constructor Twnd_main.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  Title   := 'Menu';
+  Title   := Tr('Menu');
   FWidth  := MAIN_WIDTH;
   FSub    := -1;
   FLast   := -1;
   OnWheel := Scroll;
   NoCloseButton;       // solo Esc o el boton Menu
-  FBack := TDarkButton.Make(Self, 'Back', EDGE + 8, FHeight, MAIN_WIDTH - 2 * EDGE - 16, ITEM_H, BackClick);
+  FBack := TDarkButton.Make(Self, Tr('Back'), EDGE + 8, FHeight, MAIN_WIDTH - 2 * EDGE - 16, ITEM_H, BackClick);
   FBack.TabStop := False;
   FBack.Font.Height := ITEM_FONT;
   FBack.Visible := False;
@@ -375,7 +375,7 @@ var
   i: integer;
 begin
   FAtStart := True;
-  Title    := 'Editor Options';
+  Title    := Tr('Editor Options');
   for i := 0 to High(FItems) do
     FItems[i].button.Visible := False;
   FBack.Visible := True;
@@ -525,7 +525,7 @@ begin
     exit;
   FAtStart := False;
   FLast    := -1;
-  Title    := 'Menu';
+  Title    := Tr('Menu');
   FBack.Visible := False;
   for i := 0 to High(FItems) do
     FItems[i].button.Visible := True;
@@ -701,7 +701,7 @@ end;
 constructor Twnd_log.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  Title  := 'Streamed';
+  Title  := Tr('Streamed');
   Memo := TMemo.Create(Self);
   Memo.Parent     := Self;
   Memo.Align      := alClient;
@@ -728,7 +728,7 @@ begin
   inherited Create(AOwner);
   Visible        := False;
   DoubleBuffered := True;
-  FHead          := 'Loading San Andreas';
+  FHead          := Tr('Loading San Andreas');
 end;
 
 procedure TLoadingCard.ShowOver(view: TWinControl);

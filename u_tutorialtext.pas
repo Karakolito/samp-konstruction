@@ -29,7 +29,7 @@ type
   end;
 
 const
-  PAGES: array[0..36] of TPage = (
+  PAGES: array[0..36] of TPage = {tr} (
     (topic: tpStart; title: 'Welcome'; text:
       'This card explains what you have open, and changes as you open other things. Leave the mouse on a button to read what it does.'#10 +
       'Continue Map~Goes on where you left it, with what was not saved.'#10 +
@@ -102,6 +102,7 @@ const
     (topic: tpOptions; title: 'Editor Options'; text:
       'They only change how you see and work, never the map. They are kept for the next time.'#10 +
       'Screen~Full screen, to see more of the map. %full_screen% also changes it.'#10 +
+      'Language~The one of the menus and of these cards.'#10 +
       'Loading~If it runs slowly, lower "Draw Distance".'#10 +
       'Light and effects~If it is too dark to work, turn off "Light of the game".'#10 +
       'Axes and ruler~The arrows to move objects, and the distances that appear while you move them.'#10 +
@@ -241,7 +242,7 @@ const
       'Click~On a texture: keeps it in "Recent", in the Texture Finder.'#10 +
       'Right-click~Keeps it in "Saved".'));
 
-  TIPS: array[0..160] of TTip = (
+  TIPS: array[0..160] of TTip = {tr} (
     (area: 'view'; name: #$E2#$89#$A1'  Menu'; text:
       'Opens the menu: save, load or export the map, the options and the keys. Esc does the same'),
     (area: 'Menu'; name: 'Map Options'; text: 'Save, load, import or export the map'),

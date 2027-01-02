@@ -15,11 +15,11 @@ unit u_options;
 interface
 
 uses
-  Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, Trackbar_32, u_overlay, u_theme, u_hitbox, u_groups,
+  u_lang, Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, Trackbar_32, u_overlay, u_theme, u_hitbox, u_groups,
   u_mainpanels, u_ruler, u_worldmap;
 
 type
-  TSection = (osScreen, osLoading, osWater, osLight, osObjects, osAxes, osWorldMap, osAutosave, osUpdates, osTutorial);
+  TSection = (osScreen, osLanguage, osLoading, osWater, osLight, osObjects, osAxes, osWorldMap, osAutosave, osUpdates, osTutorial);
 
   Twnd_section = class(TOverlayPanel)
   private
@@ -59,8 +59,11 @@ type
     FUpdate, FUpdateText: TLabel;
     FAutomatic, FTutorial, FFullScreen: TDarkCheck;
     FAgain, FFullKey: TLabel;
+    FLanguages: array of TLabel;   // un boton por idioma, en el orden de Languages
+    FOpenAgain, FAboutLanguage: TLabel;
     FMinutes: TEdit;             // para otros minutos
     procedure BuildScreen(s: Twnd_section);
+    procedure BuildLanguage(s: Twnd_section);
     procedure BuildLoading(s: Twnd_section);
     procedure BuildWater(s: Twnd_section);
     procedure BuildLight(s: Twnd_section);
@@ -71,6 +74,9 @@ type
     procedure BuildUpdates(s: Twnd_section);
     procedure BuildTutorial(s: Twnd_section);
     procedure FullScreenClick(Sender: TObject);
+    procedure LanguageClick(Sender: TObject);
+    procedure AgainClick(Sender: TObject);
+    procedure ShowLanguage;
     procedure TutorialClick(Sender: TObject);
     procedure TutorialAgain(Sender: TObject);
     procedure TutorialChanged(Sender: TObject);
@@ -250,7 +256,7 @@ end;
 
 constructor Twnd_options.Create(AOwner: TComponent);
 const
-  SECTIONS: array[TSection] of string = ('Screen', 'Loading', 'Water', 'Light and effects', 'Objects', 'Axes and ruler', 'World Map', 'Autosave', 'Updates', 'Tutorial');
+  SECTIONS: array[TSection] of string = {tr} ('Screen', 'Language', 'Loading', 'Water', 'Light and effects', 'Objects', 'Axes and ruler', 'World Map', 'Autosave', 'Updates', 'Tutorial');
 var
   s: TSection;
 begin
@@ -259,9 +265,10 @@ begin
   for s := Low(TSection) to High(TSection) do
   begin
     FSections[s] := Twnd_section.Create(Self);
-    FSections[s].Title := SECTIONS[s];
+    FSections[s].Title := Tr(SECTIONS[s]);
     case s of
       osScreen:   BuildScreen(FSections[s]);
+      osLanguage: BuildLanguage(FSections[s]);
       osLoading:  BuildLoading(FSections[s]);
       osWater:    BuildWater(FSections[s]);
       osLight:    BuildLight(FSections[s]);
@@ -286,13 +293,13 @@ end;
 
 procedure Twnd_options.BuildScreen(s: Twnd_section);
 begin
-  FFullScreen := TDarkCheck.Make(s.FBody, 'Full screen', 2, s.FTop, COLUMN - 6, nil);
+  FFullScreen := TDarkCheck.Make(s.FBody, Tr('Full screen'), 2, s.FTop, COLUMN - 6, nil);
   FFullScreen.TabStop  := False;
   FFullScreen.OnChange := FullScreenClick;
   FFullKey := s.AddText('', PANEL_WIDTH - 120, s.FTop + 1, 100, OVERLAY_DIM);
   FFullKey.Alignment := taRightJustify;
   Inc(s.FTop, 24);
-  s.AddText('Without the title bar: Alt+F4 closes the editor.', 2, s.FTop, PANEL_WIDTH - 24, OVERLAY_DIM);
+  s.AddText(Tr('Without the title bar: Alt+F4 closes the editor.'), 2, s.FTop, PANEL_WIDTH - 24, OVERLAY_DIM);
   Inc(s.FTop, 22);
 end;
 
@@ -302,16 +309,70 @@ begin
   Application.QueueAsyncCall(ReturnFocus, 0);
 end;
 
+// Los que traiga el programa y los de su carpeta Languages (u_lang).
+procedure Twnd_options.BuildLanguage(s: Twnd_section);
+const
+  IN_ROW = 3;
+  W      = 101;
+var
+  found: TArray<TLanguage>;
+  i: integer;
+begin
+  found := Languages;
+  SetLength(FLanguages, Length(found));
+  for i := 0 to High(found) do
+  begin
+    FLanguages[i] := s.AddChoice(found[i].name, 2 + (i mod IN_ROW) * (W + 4), W, LanguageClick);
+    FLanguages[i].Tag := i;
+    if (i mod IN_ROW = IN_ROW - 1) or (i = High(found)) then
+      Inc(s.FTop, 27);
+  end;
+  FAboutLanguage := s.AddText('', 2, s.FTop + 3, 190, OVERLAY_DIM);
+  FOpenAgain := s.AddChoice(Tr('Open again now'), PANEL_WIDTH - 138, 120, AgainClick);
+  FOpenAgain.Hint     := Tr('Closes the editor and opens it again. Your map is kept, also what is not saved: choose "Continue Map".');
+  FOpenAgain.ShowHint := True;
+  Inc(s.FTop, 27);
+  ShowLanguage;
+end;
+
+procedure Twnd_options.ShowLanguage;
+var
+  found: TArray<TLanguage>;
+  i: integer;
+  chosen: string;
+begin
+  found  := Languages;
+  chosen := LanguageChosen;
+  for i := 0 to High(found) do
+    FSections[osLanguage].Mark_(FLanguages[i], SameText(found[i].code, chosen));
+  FOpenAgain.Visible := SameText(chosen, LanguageNow) = False;
+  if FOpenAgain.Visible then
+    FAboutLanguage.Caption := Tr('Changes when you open it again.')
+  else
+    FAboutLanguage.Caption := Tr('The language of the editor.');
+end;
+
+procedure Twnd_options.LanguageClick(Sender: TObject);
+begin
+  ChooseLanguage(Languages[TLabel(Sender).Tag].code);
+  ShowLanguage;
+end;
+
+procedure Twnd_options.AgainClick(Sender: TObject);
+begin
+  OpenAgain;
+end;
+
 procedure Twnd_options.BuildLoading(s: Twnd_section);
 begin
-  s.AddTitleButton('Streamed', GtaEditor.SpeedButton2Click);
-  s.AddSlider('LOD Distance Factor (more = less LODs)', GtaEditor.lodaggresivity, True);
-  s.AddSlider('Draw Distance (more = slower)', GtaEditor.drawdistance, True);
-  s.AddSlider('Stream (objects/frame)', GtaEditor.streamlimit, True);
-  s.AddBox(GtaEditor.box_tex, 'Load Textures', 0);
-  s.AddBox(GtaEditor.cb_showlod, 'Show All Lods', COLUMN);
+  s.AddTitleButton(Tr('Streamed'), GtaEditor.SpeedButton2Click);
+  s.AddSlider(Tr('LOD Distance Factor (more = less LODs)'), GtaEditor.lodaggresivity, True);
+  s.AddSlider(Tr('Draw Distance (more = slower)'), GtaEditor.drawdistance, True);
+  s.AddSlider(Tr('Stream (objects/frame)'), GtaEditor.streamlimit, True);
+  s.AddBox(GtaEditor.box_tex, Tr('Load Textures'), 0);
+  s.AddBox(GtaEditor.cb_showlod, Tr('Show All Lods'), COLUMN);
   Inc(s.FTop, 24);
-  s.AddBox(GtaEditor.cb_cullzones, 'CULL zones', 0);
+  s.AddBox(GtaEditor.cb_cullzones, Tr('CULL zones'), 0);
   Inc(s.FTop, 28);
 end;
 
@@ -325,7 +386,7 @@ procedure Twnd_options.BuildWater(s: Twnd_section);
   end;
 
 begin
-  s.AddText('Water Color', 2, s.FTop, 200, OVERLAY_TEXT);
+  s.AddText(Tr('Water Color'), 2, s.FTop, 200, OVERLAY_TEXT);
   FSwatch := TPanel.Create(Self);
   FSwatch.Parent     := s.FBody;
   FSwatch.BevelOuter := bvNone;
@@ -335,10 +396,10 @@ begin
   Channel('G', GtaEditor.waterg);
   Channel('B', GtaEditor.waterb);
   Inc(s.FTop, 6);
-  s.AddSlider('Water Transparency', GtaEditor.watera, True);
-  s.AddSlider('Water Speed', GtaEditor.Trackbar_321, False);
-  s.AddBox(GtaEditor.btn_animatewater, 'Animated water', 0);
-  s.AddBox(GtaEditor.CheckBox2, 'Solid water', COLUMN);
+  s.AddSlider(Tr('Water Transparency'), GtaEditor.watera, True);
+  s.AddSlider(Tr('Water Speed'), GtaEditor.Trackbar_321, False);
+  s.AddBox(GtaEditor.btn_animatewater, Tr('Animated water'), 0);
+  s.AddBox(GtaEditor.CheckBox2, Tr('Solid water'), COLUMN);
   Inc(s.FTop, 28);
 end;
 
@@ -359,83 +420,83 @@ const
   end;
 
 begin
-  FGameLight := s.AddChoice('Light of the game', 2, 124, GameLightClick);
-  FPrelight  := s.AddChoice('Walls with Prelight Fix', 130, 160, GameLightClick);
+  FGameLight := s.AddChoice(Tr('Light of the game'), 2, 124, GameLightClick);
+  FPrelight  := s.AddChoice(Tr('Walls with Prelight Fix'), 130, 160, GameLightClick);
   FPrelight.Tag := 1;
   Inc(s.FTop, 27);
-  FInside := s.AddChoice('Faint parts, as in interiors', 2, 180, GameLightClick);
+  FInside := s.AddChoice(Tr('Faint parts, as in interiors'), 2, 180, GameLightClick);
   FInside.Tag := 4;
   Inc(s.FTop, 27);
-  FWeather := Stepper('Weather', 2);
-  FHour    := Stepper('Hour', 3);
+  FWeather := Stepper(Tr('Weather'), 2);
+  FHour    := Stepper(Tr('Hour'), 3);
   Inc(s.FTop, 5);
-  s.AddBox(GtaEditor.cb_effects, 'Particles animation', 0);
-  s.AddBox(GtaEditor.cb_objanim, 'Object animation', COLUMN);
+  s.AddBox(GtaEditor.cb_effects, Tr('Particles animation'), 0);
+  s.AddBox(GtaEditor.cb_objanim, Tr('Object animation'), COLUMN);
   Inc(s.FTop, 24);
-  s.AddBox(GtaEditor.cb_lights, 'Lamps: glow and light around them', 0);
+  s.AddBox(GtaEditor.cb_lights, Tr('Lamps: glow and light around them'), 0);
   Inc(s.FTop, 24);
-  s.AddBox(GtaEditor.cb_realrendering, 'Correct Alpha mode (slower, prettier)', 0);
+  s.AddBox(GtaEditor.cb_realrendering, Tr('Correct Alpha mode (slower, prettier)'), 0);
   Inc(s.FTop, 30);
-  s.AddText('Without the light of the game:', 2, s.FTop, 300, OVERLAY_DIM);
+  s.AddText(Tr('Without the light of the game:'), 2, s.FTop, 300, OVERLAY_DIM);
   Inc(s.FTop, 20);
-  s.AddBox(GtaEditor.cb_ambient, 'Ambient Lighting', 0);
+  s.AddBox(GtaEditor.cb_ambient, Tr('Ambient Lighting'), 0);
   s.PlaceBar(GtaEditor.Trackbar_322, COLUMN, s.FTop, 0);
   Inc(s.FTop, 24);
-  s.AddBox(GtaEditor.cb_mode_nolighting, 'No vertex lighting', 0);
-  s.AddBox(GtaEditor.cb_nvc, 'Night Colors Mode', COLUMN);
+  s.AddBox(GtaEditor.cb_mode_nolighting, Tr('No vertex lighting'), 0);
+  s.AddBox(GtaEditor.cb_nvc, Tr('Night Colors Mode'), COLUMN);
   Inc(s.FTop, 28);
 end;
 
 procedure Twnd_options.BuildObjects(s: Twnd_section);
 const
   // texto y ancho de cada boton
-  HITBOX_TEXT: array[THitboxMode] of string = ('Off', 'Selected', 'Selected + hover', 'Always');
+  HITBOX_TEXT: array[THitboxMode] of string = {tr} ('Off', 'Selected', 'Selected + hover', 'Always');
   HITBOX_WIDTH: array[THitboxMode] of integer = (44, 72, 116, 66);
-  NAMES_TEXT: array[TGroupNames] of string = ('Near the mouse', 'Always', 'Off');
+  NAMES_TEXT: array[TGroupNames] of string = {tr} ('Near the mouse', 'Always', 'Off');
   NAMES_WIDTH: array[TGroupNames] of integer = (102, 60, 44);
 var
   mode: THitboxMode;
   names: TGroupNames;
   x: integer;
 begin
-  s.AddHead('Show on objects');
-  FNotes  := s.AddChoice('Notes', 2, 100, ShowClick);
-  FStatic := s.AddChoice('Static objects', 106, 102, ShowClick);
+  s.AddHead(Tr('Show on objects'));
+  FNotes  := s.AddChoice(Tr('Notes'), 2, 100, ShowClick);
+  FStatic := s.AddChoice(Tr('Static objects'), 106, 102, ShowClick);
   FStatic.Tag := 1;
-  FGroups := s.AddChoice('Group colors', 212, 100, ShowClick);
+  FGroups := s.AddChoice(Tr('Group colors'), 212, 100, ShowClick);
   FGroups.Tag := 2;
   Inc(s.FTop, 32);
-  s.AddHead('Group names');
+  s.AddHead(Tr('Group names'));
   x := 2;
   for names := Low(TGroupNames) to High(TGroupNames) do
   begin
-    FNames[names] := s.AddChoice(NAMES_TEXT[names], x, NAMES_WIDTH[names], NamesClick);
+    FNames[names] := s.AddChoice(Tr(NAMES_TEXT[names]), x, NAMES_WIDTH[names], NamesClick);
     FNames[names].Tag := Ord(names);
     x := x + NAMES_WIDTH[names] + 4;
   end;
   Inc(s.FTop, 32);
-  s.AddHead('Hitbox');
+  s.AddHead(Tr('Hitbox'));
   x := 2;
   for mode := Low(THitboxMode) to High(THitboxMode) do
   begin
-    FHitbox[mode] := s.AddChoice(HITBOX_TEXT[mode], x, HITBOX_WIDTH[mode], HitboxClick);
+    FHitbox[mode] := s.AddChoice(Tr(HITBOX_TEXT[mode]), x, HITBOX_WIDTH[mode], HitboxClick);
     FHitbox[mode].Tag := Ord(mode);
     x := x + HITBOX_WIDTH[mode] + 4;
   end;
   Inc(s.FTop, 32);
-  s.AddHead('Collisions of the game map');
-  s.AddBox(GtaEditor.cb_showcoll, 'Show colls', 0);
-  s.AddBox(GtaEditor.cb_wire, 'Wireframe colls', COLUMN);
+  s.AddHead(Tr('Collisions of the game map'));
+  s.AddBox(GtaEditor.cb_showcoll, Tr('Show colls'), 0);
+  s.AddBox(GtaEditor.cb_wire, Tr('Wireframe colls'), COLUMN);
   Inc(s.FTop, 28);
 end;
 
 procedure Twnd_options.BuildAxes(s: Twnd_section);
 const
-  RULER_TEXT: array[TRulerMode] of string = ('Off', 'While moving', 'Always');
+  RULER_TEXT: array[TRulerMode] of string = {tr} ('Off', 'While moving', 'Always');
   RULER_WIDTH: array[TRulerMode] of integer = (44, 88, 60);
-  PART_TEXT: array[TRulerPart] of string = ('Distance', 'Height', 'Lines', 'Spacing', 'Angle', 'Moving', 'Turning');
+  PART_TEXT: array[TRulerPart] of string = {tr} ('Distance', 'Height', 'Lines', 'Spacing', 'Angle', 'Moving', 'Turning');
   PART_WIDTH: array[TRulerPart] of integer = (68, 56, 50, 64, 54, 62, 62);
-  PART_HINT: array[TRulerPart] of string = (
+  PART_HINT: array[TRulerPart] of string = {tr} (
     'The free space on each side',
     'The free space down to the ground',
     'When its center or an edge lines up with another object, or almost',
@@ -452,10 +513,10 @@ const
     x := 2;
     for part := first to last do
     begin
-      FRulerParts[part] := s.AddChoice(PART_TEXT[part], x, PART_WIDTH[part], PartClick);
+      FRulerParts[part] := s.AddChoice(Tr(PART_TEXT[part]), x, PART_WIDTH[part], PartClick);
       FRulerParts[part].Tag         := Ord(part);
       FRulerParts[part].OnMouseDown := PartDown;
-      FRulerParts[part].Hint        := PART_HINT[part];
+      FRulerParts[part].Hint        := Tr(PART_HINT[part]);
       FRulerParts[part].ShowHint    := True;
       x := x + PART_WIDTH[part] + 4;
     end;
@@ -465,22 +526,22 @@ var
   mode: TRulerMode;
   x: integer;
 begin
-  s.AddBox(GtaEditor.cb_axisfollow, 'Axis follows view', 0);
+  s.AddBox(GtaEditor.cb_axisfollow, Tr('Axis follows view'), 0);
   Inc(s.FTop, 30);
-  s.AddHead('Ruler');
+  s.AddHead(Tr('Ruler'));
   x := 2;
   for mode := Low(TRulerMode) to High(TRulerMode) do
   begin
-    FRuler[mode] := s.AddChoice(RULER_TEXT[mode], x, RULER_WIDTH[mode], RulerClick);
+    FRuler[mode] := s.AddChoice(Tr(RULER_TEXT[mode]), x, RULER_WIDTH[mode], RulerClick);
     FRuler[mode].Tag := Ord(mode);
     x := x + RULER_WIDTH[mode] + 4;
   end;
   Inc(s.FTop, 29);
-  s.AddText('Right-click: only that one', 150, s.FTop, 160, OVERLAY_DIM);
-  s.AddHead('Show on the ruler');
+  s.AddText(Tr('Right-click: only that one'), 150, s.FTop, 160, OVERLAY_DIM);
+  s.AddHead(Tr('Show on the ruler'));
   Parts(rpSides, rpAngle);
   Inc(s.FTop, 29);
-  s.AddHead('Magnet of the ruler');
+  s.AddHead(Tr('Magnet of the ruler'));
   Parts(rpPullMove, rpPullTurn);
   Inc(s.FTop, 32);
 end;
@@ -488,7 +549,7 @@ end;
 // El que se ve con la tecla M y al crear un mapa.
 procedure Twnd_options.BuildWorldMap(s: Twnd_section);
 const
-  HINT_TEXT: array[TWorldMapStyle] of string = (
+  HINT_TEXT: array[TWorldMapStyle] of string = {tr} (
     'The map of the game',
     'The world of the game seen from above. It takes a while the first time');
 var
@@ -496,9 +557,9 @@ var
 begin
   for style := Low(TWorldMapStyle) to High(TWorldMapStyle) do
   begin
-    FMaps[style] := s.AddChoice(STYLE_TEXT[style], 2 + Ord(style) * 80, 76, MapClick);
+    FMaps[style] := s.AddChoice(Tr(STYLE_TEXT[style]), 2 + Ord(style) * 80, 76, MapClick);
     FMaps[style].Tag      := Ord(style);
-    FMaps[style].Hint     := HINT_TEXT[style];
+    FMaps[style].Hint     := Tr(HINT_TEXT[style]);
     FMaps[style].ShowHint := True;
   end;
   Inc(s.FTop, 29);
@@ -517,19 +578,19 @@ const
 var
   i: integer;
 begin
-  s.AddText('Minutes. It does not change the saved map.', 2, s.FTop, 300, OVERLAY_DIM);
+  s.AddText(Tr('Minutes. It does not change the saved map.'), 2, s.FTop, 300, OVERLAY_DIM);
   Inc(s.FTop, 22);
   for i := 0 to High(FAutosave) do
   begin
     FAutosave[i] := s.AddChoice(IntToStr(MINUTES[i]), 2 + i * 42, 38, AutosaveClick);
     FAutosave[i].Tag := MINUTES[i];
   end;
-  FAutosave[0].Caption := 'Off';
+  FAutosave[0].Caption := Tr('Off');
   FMinutes := TEdit.Create(Self);
   FMinutes.Parent      := s.FBody;
   FMinutes.NumbersOnly := True;
   FMinutes.MaxLength   := 3;
-  FMinutes.TextHint    := 'Other';
+  FMinutes.TextHint    := Tr('Other');
   s.StyleField(FMinutes);
   FMinutes.SetBounds(256, s.FTop + 1, 56, 19);
   FMinutes.OnExit := MinutesDone;
@@ -592,13 +653,13 @@ end;
 
 procedure Twnd_options.BuildUpdates(s: Twnd_section);
 begin
-  s.AddText('You have version ' + CurrentVersion, 2, s.FTop, 180, OVERLAY_TEXT);
+  s.AddText(Tr('You have version ') + CurrentVersion, 2, s.FTop, 180, OVERLAY_TEXT);
   Dec(s.FTop, 3);
-  FUpdate := s.AddChoice('Check now', PANEL_WIDTH - 118, 100, UpdateClick);
+  FUpdate := s.AddChoice(Tr('Check now'), PANEL_WIDTH - 118, 100, UpdateClick);
   Inc(s.FTop, 27);
   FUpdateText := s.AddText('', 2, s.FTop, PANEL_WIDTH - 24, OVERLAY_DIM);
   Inc(s.FTop, 22);
-  FAutomatic := TDarkCheck.Make(s.FBody, 'Look for updates every 5 minutes', 2, s.FTop, PANEL_WIDTH - 24, nil);
+  FAutomatic := TDarkCheck.Make(s.FBody, Tr('Look for updates every 5 minutes'), 2, s.FTop, PANEL_WIDTH - 24, nil);
   FAutomatic.TabStop  := False;
   FAutomatic.Checked  := Updater.Automatic;
   FAutomatic.OnChange := UpdateAutomatic;
@@ -608,14 +669,14 @@ end;
 
 procedure Twnd_options.BuildTutorial(s: Twnd_section);
 begin
-  FTutorial := TDarkCheck.Make(s.FBody, 'Tutorial mode', 2, s.FTop, 154, nil);
+  FTutorial := TDarkCheck.Make(s.FBody, Tr('Tutorial mode'), 2, s.FTop, 154, nil);
   FTutorial.TabStop  := False;
   FTutorial.Checked  := Tutorial.Active;
   FTutorial.OnChange := TutorialClick;
   Dec(s.FTop, 2);
-  FAgain := s.AddChoice('Show all again', PANEL_WIDTH - 118, 100, TutorialAgain);
+  FAgain := s.AddChoice(Tr('Show all again'), PANEL_WIDTH - 118, 100, TutorialAgain);
   Inc(s.FTop, 26);
-  s.AddText('Explains each panel, and each button under the mouse.', 2, s.FTop, PANEL_WIDTH - 24, OVERLAY_DIM);
+  s.AddText(Tr('Explains each panel, and each button under the mouse.'), 2, s.FTop, PANEL_WIDTH - 24, OVERLAY_DIM);
   Inc(s.FTop, 22);
   Tutorial.OnChange := TutorialChanged;
   TutorialChanged(nil);
@@ -653,9 +714,9 @@ end;
 procedure Twnd_options.UpdateChanged(Sender: TObject);
 begin
   FUpdateText.Caption := Updater.Status;
-  FUpdate.Caption     := 'Check now';
+  FUpdate.Caption     := Tr('Check now');
   if Updater.State = usAvailable then
-    FUpdate.Caption := 'See it...';
+    FUpdate.Caption := Tr('See it...');
 end;
 
 procedure Twnd_options.AutosaveClick(Sender: TObject);

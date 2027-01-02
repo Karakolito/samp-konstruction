@@ -13,7 +13,7 @@ unit u_savedbrushes;
 interface
 
 uses
-  Classes, SysUtils, Math, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, LCLType,
+  u_lang, Classes, SysUtils, Math, Graphics, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, LCLType,
   u_overlay, u_brush;
 
 const
@@ -145,11 +145,11 @@ begin
   FName.Parent := FBody;
   StyleField(FName);
   FName.MaxLength := PREFAB_NAME_LENGTH;
-  FName.TextHint  := 'Name for the current brush';
+  FName.TextHint  := Tr('Name for the current brush');
   FName.OnChange  := NameChange;
   FName.SetBounds(2, 8, INNER - 80, 19);
-  FSave := MakeButton(FBody, 'Save', SaveClick);
-  FSave.Hint     := 'Saves the settings and the objects of the brush, with all they have';
+  FSave := MakeButton(FBody, Tr('Save'), SaveClick);
+  FSave.Hint     := Tr('Saves the settings and the objects of the brush, with all they have');
   FSave.ShowHint := True;
   FSave.SetBounds(INNER - 72, 7, 72, 21);
 
@@ -166,13 +166,13 @@ begin
       card.Align    := alClient;
       card.Tag      := i;
       card.OnPaint  := CardPaint;
-      load   := button(i, 'Load', INNER - 138, 48, LoadClick);
-      rename := button(i, 'Rename', INNER - 86, 56, RenameClick);
+      load   := button(i, Tr('Load'), INNER - 138, 48, LoadClick);
+      rename := button(i, Tr('Rename'), INNER - 86, 56, RenameClick);
       remove := button(i, #$C3#$97, INNER - 26, 22, DeleteClick);
-      remove.Hint     := 'Delete it';
+      remove.Hint     := Tr('Delete it');
       remove.ShowHint := True;
     end;
-  FEmpty := text('None yet. Write a name above and press Save.', 8, LIST_TOP + 8);
+  FEmpty := text(Tr('None yet. Write a name above and press Save.'), 8, LIST_TOP + 8);
   FMore  := text('', 2, LIST_TOP + SAVED_ROWS * ROW_H + 2);
 end;
 
@@ -284,9 +284,9 @@ begin
   if (name = '') or (Length(Painter.Kinds) = 0) then
   begin
     if name = '' then
-      ShowToast('Write a name for the brush')
+      ShowToast(Tr('Write a name for the brush'))
     else
-      ShowToast('First add an object to the brush');
+      ShowToast(Tr('First add an object to the brush'));
     exit;
   end;
   error := '';
@@ -299,7 +299,7 @@ begin
       if FileExistsUTF8(FileOf(name)) then
         DeleteFileUTF8(FileOf(name));
       if RenameFileUTF8(FileOf(name) + '.tmp', FileOf(name)) = False then
-        error := 'The file could not be written';
+        error := Tr('The file could not be written');
     except
       on E: Exception do
         error := E.Message;
@@ -309,7 +309,7 @@ begin
   end;
   if error <> '' then
   begin
-    MessageDlg('The brush could not be saved.' + LineEnding + error, mtError, [mbOK], 0);
+    MessageDlg(Tr('The brush could not be saved.') + LineEnding + error, mtError, [mbOK], 0);
     exit;
   end;
   ReadFolder;
@@ -319,7 +319,7 @@ begin
   NameChange(nil);
   ShowRows;
   GtaEditor.ActiveControl := GtaEditor.GlPanel;
-  ShowToast(name + ' saved');
+  ShowToast(name + Tr(' saved'));
 end;
 
 procedure Twnd_savedbrushes.LoadClick(Sender: TObject);
@@ -329,8 +329,8 @@ var
   count: integer;
 begin
   saved := RowBrush(Sender);
-  if (CurrentIsSaved = False) and (MessageDlg('Load ' + saved.name + '?' + LineEnding +
-    'The brush you have now is not saved and will be replaced.', mtConfirmation, [mbYes, mbNo], 0, mbNo) <> mrYes) then
+  if (CurrentIsSaved = False) and (MessageDlg(Tr('Load ') + saved.name + '?' + LineEnding +
+    Tr('The brush you have now is not saved and will be replaced.'), mtConfirmation, [mbYes, mbNo], 0, mbNo) <> mrYes) then
     exit;
   lines := TStringList.Create;
   try
@@ -345,9 +345,9 @@ begin
   wnd_brush.Reload;
   GtaEditor.saveeditorinfo;
   if count = Length(Painter.Kinds) then
-    ShowToast(saved.name + ' loaded')
+    ShowToast(saved.name + Tr(' loaded'))
   else
-    ShowToast(Format('%s loaded, without %d objects that this game does not have', [saved.name, count - Length(Painter.Kinds)]));
+    ShowToast(Format(Tr('%s loaded, without %d objects that this game does not have'), [saved.name, count - Length(Painter.Kinds)]));
 end;
 
 procedure Twnd_savedbrushes.RenameClick(Sender: TObject);
@@ -357,16 +357,16 @@ var
 begin
   saved := RowBrush(Sender);
   name  := saved.name;
-  if InputQuery('Rename brush', 'New name', name) = False then
+  if InputQuery(Tr('Rename brush'), Tr('New name'), name) = False then
     exit;
   name  := CleanPrefabName(name);
   other := Find(name);
   if name = '' then
-    MessageDlg('It needs a name.', mtInformation, [mbOK], 0)
+    MessageDlg(Tr('It needs a name.'), mtInformation, [mbOK], 0)
   else if (other <> nil) and (other <> saved) then
-    MessageDlg('Another brush has that name.', mtInformation, [mbOK], 0)
+    MessageDlg(Tr('Another brush has that name.'), mtInformation, [mbOK], 0)
   else if (name <> saved.name) and (RenameFileUTF8(FileOf(saved.name), FileOf(name)) = False) then
-    MessageDlg('The file could not be renamed.', mtError, [mbOK], 0);
+    MessageDlg(Tr('The file could not be renamed.'), mtError, [mbOK], 0);
   ReadFolder;
   NameChange(nil);
   ShowRows;
@@ -377,10 +377,10 @@ var
   saved: TSavedBrush;
 begin
   saved := RowBrush(Sender);
-  if MessageDlg('Delete the brush ' + saved.name + '? This cannot be undone.', mtConfirmation, [mbYes, mbNo], 0, mbNo) <> mrYes then
+  if MessageDlg(Tr('Delete the brush ') + saved.name + Tr('? This cannot be undone.'), mtConfirmation, [mbYes, mbNo], 0, mbNo) <> mrYes then
     exit;
   if DeleteFileUTF8(FileOf(saved.name)) = False then
-    MessageDlg('The file could not be deleted.', mtError, [mbOK], 0);
+    MessageDlg(Tr('The file could not be deleted.'), mtError, [mbOK], 0);
   ReadFolder;
   NameChange(nil);
   ShowRows;
@@ -390,9 +390,9 @@ end;
 
 procedure Twnd_savedbrushes.NameChange(Sender: TObject);
 begin
-  FSave.Caption := 'Save';
+  FSave.Caption := Tr('Save');
   if Find(CleanPrefabName(FName.Text)) <> nil then
-    FSave.Caption := 'Replace';
+    FSave.Caption := Tr('Replace');
 end;
 
 procedure Twnd_savedbrushes.ShowRows;
@@ -407,7 +407,7 @@ begin
   end;
   FEmpty.Visible := FList.Count = 0;
   FMore.Visible  := FList.Count > SAVED_ROWS;
-  FMore.Caption  := Format('%d to %d of %d. The mouse wheel shows the rest.', [FFirst + 1, FFirst + SAVED_ROWS, FList.Count]);
+  FMore.Caption  := Format(Tr('%d to %d of %d. The mouse wheel shows the rest.'), [FFirst + 1, FFirst + SAVED_ROWS, FList.Count]);
 end;
 
 procedure Twnd_savedbrushes.Sync;
@@ -441,12 +441,12 @@ begin
     exit;
   saved := RowBrush(Sender);
   count := Length(saved.brush.Kinds);
-  about := Format('%d objects', [count]);
+  about := Format(Tr('%d objects'), [count]);
   if count = 1 then
-    about := '1 object';
-  about := about + Format(', size %d, strength %d%%', [saved.brush.Radius, saved.brush.Strength]);
+    about := Tr('1 object');
+  about := about + Format(Tr(', size %d, strength %d%%'), [saved.brush.Radius, saved.brush.Strength]);
   if count > IMAGES then
-    about := about + Format('. The first %d:', [IMAGES]);
+    about := about + Format(Tr('. The first %d:'), [IMAGES]);
   with box.Canvas do
   begin
     Font        := FBody.Font;

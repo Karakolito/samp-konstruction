@@ -34,7 +34,7 @@ unit u_brush;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Graphics, Controls, OpenGL12, VectorTypes, CameraClass, u_objfinder, u_Objects;
+  u_lang, Classes, SysUtils, Types, Math, Graphics, Controls, OpenGL12, VectorTypes, CameraClass, u_objfinder, u_Objects;
 
 const
   MIN_RADIUS = 1;
@@ -1107,12 +1107,12 @@ var
 begin
   if Length(Kinds) = 0 then
   begin
-    ShowToast('First add an object to the brush');
+    ShowToast(Tr('First add an object to the brush'));
     exit;
   end;
   if Ready_ = False then
   begin
-    ShowToast('The graphics driver cannot use the brush');
+    ShowToast(Tr('The graphics driver cannot use the brush'));
     exit;
   end;
   for i := 0 to High(Kinds) do
@@ -1185,7 +1185,7 @@ begin
   GtaEditor.makeundogroup;
   if FCount = 0 then
   begin
-    ShowToast('There is no ground to paint on there');
+    ShowToast(Tr('There is no ground to paint on there'));
     exit;
   end;
   for i := High(Kinds) downto 0 do
@@ -1194,11 +1194,11 @@ begin
   where := '';
   CountGroups(GtaEditor.lb_selection.Items);
   if (Length(FInto) = 1) and (FInto[0] > 0) then
-    where := ' in ' + Groups[FInto[0] - 1].name;
+    where := Tr(' in ') + Groups[FInto[0] - 1].name;
   if FCount = 1 then
-    ShowToast('Painted 1 object' + where)
+    ShowToast(Tr('Painted 1 object') + where)
   else
-    ShowToast(Format('Painted %d objects', [FCount]) + where);
+    ShowToast(Format(Tr('Painted %d objects'), [FCount]) + where);
 end;
 
 procedure TObjectBrush.SetActive(value: boolean);

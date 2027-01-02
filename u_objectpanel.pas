@@ -10,7 +10,7 @@ unit u_objectpanel;
 interface
 
 uses
-  Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, LCLIntf, u_overlay;
+  u_lang, Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, LCLIntf, u_overlay;
 
 type
   Twnd_object = class(TOverlayPanel)
@@ -69,7 +69,7 @@ var
   k, x: integer;
 begin
   inherited Create(AOwner);
-  Title := 'Object';
+  Title := Tr('Object');
 
   FBody := TPanel.Create(Self);
   FBody.Parent := Self;
@@ -83,18 +83,18 @@ begin
   AddAction('<', FIELDS_X, 29, 24, IdClick, -1);
   FId := AddField(FIELDS_X + 28, 30, 48);
   AddAction('>', FIELDS_X + 80, 29, 24, IdClick, 1);
-  AddText('Draw distance', 184, 31, OVERLAY_DIM);
+  AddText(Tr('Draw distance'), 184, 31, OVERLAY_DIM);
   FDistance := AddField(264, 30, RIGHT_EDGE - 264);
 
-  AddText('Position', 2, 58, OVERLAY_DIM);
+  AddText(Tr('Position'), 2, 58, OVERLAY_DIM);
   FPosition := AddField(FIELDS_X, 57, RIGHT_EDGE - FIELDS_X);
-  AddText('Rotation', 2, 83, OVERLAY_DIM);
+  AddText(Tr('Rotation'), 2, 83, OVERLAY_DIM);
   FRotation := AddField(FIELDS_X, 82, 184);
-  AddAction('Reset', 262, 81, RIGHT_EDGE - 262, ResetClick);
+  AddAction(Tr('Reset'), 262, 81, RIGHT_EDGE - 262, ResetClick);
 
-  AddText('Nudge', 2, 116, OVERLAY_TEXT).Font.Style := [fsBold];
-  AddText('Move', 2, 140, OVERLAY_DIM);
-  AddText('Rotate', 2, 166, OVERLAY_DIM);
+  AddText(Tr('Nudge'), 2, 116, OVERLAY_TEXT).Font.Style := [fsBold];
+  AddText(Tr('Move'), 2, 140, OVERLAY_DIM);
+  AddText(Tr('Rotate'), 2, 166, OVERLAY_DIM);
   for k := 0 to 2 do
   begin
     x := FIELDS_X + k * 82;
@@ -115,22 +115,22 @@ begin
   end;
 
   // hacia donde mira la camara: 0 adelante, 1 izquierda, 2 atras, 3 derecha
-  AddText('By camera', 2, 192, OVERLAY_DIM);
+  AddText(Tr('By camera'), 2, 192, OVERLAY_DIM);
   AddAction(LESS, FIELDS_X + 14, 190, 28, CameraClick, 1);
   AddAction(UPPER, FIELDS_X + 45, 190, 28, CameraClick, 0);
   AddAction(LOWER, FIELDS_X + 76, 190, 28, CameraClick, 2);
   AddAction(MORE, FIELDS_X + 107, 190, 28, CameraClick, 3);
 
-  AddText('Step', 2, 219, OVERLAY_DIM);
+  AddText(Tr('Step'), 2, 219, OVERLAY_DIM);
   FMoveStep := AddField(FIELDS_X, 218, 60);
-  AddText('units', FIELDS_X + 66, 219, OVERLAY_DIM);
+  AddText(Tr('units'), FIELDS_X + 66, 219, OVERLAY_DIM);
   FTurnStep := AddField(FIELDS_X + 114, 218, 60);
-  AddText('degrees', FIELDS_X + 180, 219, OVERLAY_DIM);
+  AddText(Tr('degrees'), FIELDS_X + 180, 219, OVERLAY_DIM);
 
-  AddText('Move by', 2, 252, OVERLAY_DIM);
+  AddText(Tr('Move by'), 2, 252, OVERLAY_DIM);
   FOffset := AddField(FIELDS_X, 251, 184);
   FOffset.TextHint := 'X, Y, Z';
-  AddAction('Apply', 262, 250, RIGHT_EDGE - 262, OffsetClick);
+  AddAction(Tr('Apply'), 262, 250, RIGHT_EDGE - 262, OffsetClick);
 end;
 
 function Twnd_object.AddText(const text: string; x, y: integer; color: TColor): TLabel;
@@ -228,11 +228,11 @@ begin
     count := 1;
   end;
   if PieceSelected then
-    FName.Caption := FName.Caption + '  -  piece of ' + PlacedName(obj.prefab);
+    FName.Caption := FName.Caption + Tr('  -  piece of ') + PlacedName(obj.prefab);
   if obj.added = False then
-    FName.Caption := FName.Caption + '  -  original map object, cannot be edited'
+    FName.Caption := FName.Caption + Tr('  -  original map object, cannot be edited')
   else if count > 1 then
-    FName.Caption := FName.Caption + Format('  -  %d selected', [count]);
+    FName.Caption := FName.Caption + Format(Tr('  -  %d selected'), [count]);
 
   Show_(FId, IntToStr(obj.id));
   Show_(FDistance, FormatFloat('0.####', obj.draw_distance));
@@ -288,7 +288,7 @@ begin
     if (count = 1) and (v[0] = Int(v[0])) and (v[0] >= 0) and (v[0] < 20000) and (findIDE(Round(v[0]), False) <> nil) then
       GtaEditor.changeobjectid(FIpl, FItem, Round(v[0]))
     else
-      ShowToast('There is no object with that ID');
+      ShowToast(Tr('There is no object with that ID'));
   end
   else if field = FDistance then
   begin
@@ -308,7 +308,7 @@ begin
     end;
   end
   else if count < 3 then
-    ShowToast('Write three numbers: X, Y, Z')
+    ShowToast(Tr('Write three numbers: X, Y, Z'))
   else if which > 0 then
   begin
     pose := GetPose(which);
@@ -347,7 +347,7 @@ begin
     exit;
   if PrefabSelected > 0 then
   begin
-    ShowToast('Unpack the prefab to change its objects');
+    ShowToast(Tr('Unpack the prefab to change its objects'));
     exit;
   end;
   step := TLabel(Sender).Tag;
@@ -411,7 +411,7 @@ begin
     GtaEditor.nudgeselection(v[0], v[1], v[2], 0, 0, 0);
   end
   else
-    ShowToast('Write three numbers: X, Y, Z');
+    ShowToast(Tr('Write three numbers: X, Y, Z'));
 end;
 
 end.

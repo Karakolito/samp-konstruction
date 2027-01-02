@@ -17,7 +17,7 @@ unit u_rawpos;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Controls, OpenGL12, VectorTypes, u_Objects, u_objfinder;
+  u_lang, Classes, SysUtils, Types, Math, Controls, OpenGL12, VectorTypes, u_Objects, u_objfinder;
 
 const
   RAW_PREFIX  = '// raw position: ';
@@ -282,7 +282,7 @@ begin
   city.IPL[selipl].InstObjects[selitem].SetGTARotation(0, 0, angle);
   GtaEditor.makeundogroup;
   GtaEditor.refreshselectedobjectineditors;
-  ShowToast('Raw position placed');
+  ShowToast(Tr('Raw position placed'));
   if another then
     exit;
   FActive := False;

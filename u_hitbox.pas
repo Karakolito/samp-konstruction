@@ -15,7 +15,7 @@ unit u_hitbox;
 interface
 
 uses
-  VectorTypes;
+  u_lang, VectorTypes;
 
 type
   THitboxMode = (hbOff, hbSelected, hbHover, hbAlways);   // hbHover: y el seleccionado
@@ -604,7 +604,7 @@ begin
   glGetDoublev(GL_MODELVIEW_MATRIX, @modl);
   glGetIntegerv(GL_VIEWPORT, @viewport);
   if (gluProject(bare.Location[0], bare.Location[1], bare.Location[2], modl, proj, viewport, @x, @y, @z) <> 0) and (z < 1) then
-    DrawLabel(Round(x) - viewport[0], viewh - (Round(y) - viewport[1]), vieww, viewh, 'No hitbox');
+    DrawLabel(Round(x) - viewport[0], viewh - (Round(y) - viewport[1]), vieww, viewh, Tr('No hitbox'));
 end;
 
 finalization

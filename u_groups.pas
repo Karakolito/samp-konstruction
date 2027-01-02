@@ -26,7 +26,7 @@ unit u_groups;
 interface
 
 uses
-  Classes, SysUtils, u_Objects;
+  u_lang, Classes, SysUtils, u_Objects;
 
 type
   TGroup = record
@@ -608,9 +608,9 @@ begin
       ChangeSelection(list[i], True, True);
       if High(list) = 0 then
         exit;
-      text := Format('Selected %s (%d)', [Groups[list[i] - 1].name, Groups[list[i] - 1].count]);
+      text := Format(Tr('Selected %s (%d)'), [Groups[list[i] - 1].name, Groups[list[i] - 1].count]);
       if i < High(list) then
-        text := text + '. Ctrl+click again: ' + Groups[list[i + 1] - 1].name;
+        text := text + Tr('. Ctrl+click again: ') + Groups[list[i + 1] - 1].name;
       ShowToast(text);
       exit;
     end;
@@ -673,7 +673,7 @@ function PieceBlocked: boolean;
 begin
   Result := PieceSelected;
   if Result then
-    ShowToast('A prefab goes in a group as a whole');
+    ShowToast(Tr('A prefab goes in a group as a whole'));
 end;
 
 function PutInGroup(which: integer; inside: boolean): integer;
@@ -711,7 +711,7 @@ var
   name: string;
 begin
   CountGroups(GtaEditor.lb_selection.Items);
-  name := FreeName('Group', 1, True);
+  name := FreeName(Tr('Group'), 1, True);
   FreeUp(name);
   Result := AddGroup(name, NextColor);
 end;
@@ -725,11 +725,11 @@ begin
   outer := Innermost(GroupsAround);
   id    := NewGroup;
   count := PutInGroup(id, True);
-  text  := Format('%s: %d objects', [Groups[id - 1].name, count]);
+  text  := Format(Tr('%s: %d objects'), [Groups[id - 1].name, count]);
   if count = 1 then
-    text := Groups[id - 1].name + ': 1 object';
+    text := Groups[id - 1].name + Tr(': 1 object');
   if outer > 0 then
-    text := text + ', inside ' + Groups[outer - 1].name;
+    text := text + Tr(', inside ') + Groups[outer - 1].name;
   ShowToast(text);
 end;
 
@@ -749,25 +749,25 @@ begin
   case action of
     gaNone:
       if (pickedfree = 0) and (GtaEditor.lb_selection.Items.Count > 0) then
-        ShowToast('Only for created objects, not the original map')
+        ShowToast(Tr('Only for created objects, not the original map'))
       else
-        ShowToast('Select several objects to group them');
+        ShowToast(Tr('Select several objects to group them'));
     gaGroup:
       GroupInNew;
     gaAdd:
     begin
       count := PutInGroup(id, True);
-      ShowToast(Format('%d added to %s', [count, name]));
+      ShowToast(Format(Tr('%d added to %s'), [count, name]));
     end;
     gaRemove:
     begin
       count := PutInGroup(id, False);
-      ShowToast(Format('%d removed from %s', [count, name]));
+      ShowToast(Format(Tr('%d removed from %s'), [count, name]));
     end;
     gaUngroup:
     begin
       PutInGroup(id, False);
-      ShowToast('Ungrouped: ' + name);
+      ShowToast(Tr('Ungrouped: ') + name);
     end;
   end;
 end;
@@ -788,7 +788,7 @@ begin
   GtaEditor.makeundogroup;
   GtaEditor.mapedited;
   CountGroups(GtaEditor.lb_selection.Items);
-  ShowToast('Ungrouped: ' + Groups[which - 1].name);
+  ShowToast(Tr('Ungrouped: ') + Groups[which - 1].name);
 end;
 
 { ---- Codigo ---- }
@@ -1079,9 +1079,9 @@ begin
     Result := name;
     if ring.id = hovered then
     begin
-      Result := Format('%d objects  '#$C2#$B7'  %s', [count, name]);
+      Result := Format(Tr('%d objects  '#$C2#$B7'  %s'), [count, name]);
       if count = 1 then
-        Result := '1 object  '#$C2#$B7'  ' + name;
+        Result := Tr('1 object  '#$C2#$B7'  ') + name;
     end
     else if UTF8Length(name) > SHOWN_NAME then
       Result := TrimRight(UTF8Copy(name, 1, SHOWN_NAME - 1)) + #$E2#$80#$A6;
@@ -1185,7 +1185,7 @@ begin
       DrawSide(i, x - RADIUS - 10, rings[i].y, vieww, viewh, ShownName(rings[i]), alpha);
   end;
   if onbutton and (grouplistopen = False) then
-    DrawSide(MAX_SIDES - 1, x - RADIUS - 10, buttony, vieww, viewh, 'All groups', 1);
+    DrawSide(MAX_SIDES - 1, x - RADIUS - 10, buttony, vieww, viewh, Tr('All groups'), 1);
 end;
 
 function GroupAt(x, y: integer): integer;

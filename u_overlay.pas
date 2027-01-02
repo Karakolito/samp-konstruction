@@ -17,7 +17,7 @@ unit u_overlay;
 interface
 
 uses
-  Windows, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, LCLIntf, u_motion;
+  u_lang, Windows, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, LCLIntf, u_motion;
 
 const
   OVERLAY_BACK  = $001E1B19;   // BGR
@@ -81,6 +81,7 @@ type
     function MakeButton(where: TWinControl; const text: string; click: TNotifyEvent): TLabel;
     // Boton a la derecha del titulo; MarkButton lo resalta mientras esta activo.
     function AddButton(const text: string; click: TNotifyEvent): TLabel;
+    procedure FitButton(button: TLabel; least: integer);   // su ancho: least o, si no cabe, mas
     procedure MarkButton(button: TLabel; active: boolean);
     procedure BigTitle;
     procedure NoCloseButton;
@@ -261,7 +262,7 @@ begin
   Canvas.Font.Style  := [];
   Canvas.Font.Height := -14;
   Canvas.Font.Color  := OVERLAY_DIM;
-  Canvas.TextOut(LOGO_SIZE + 14, 35, 'Map Editor');
+  Canvas.TextOut(LOGO_SIZE + 14, 35, Tr('Map Editor'));
 end;
 
 { ---- TOverlayPanel ---- }
@@ -480,6 +481,20 @@ begin
   Result.AnchorSideLeft.Control := FTitle;
   Result.AnchorSideLeft.Side    := asrRight;
   Result.BorderSpacing.Left     := 12;
+  FitButton(Result, 64);
+end;
+
+procedure TOverlayPanel.FitButton(button: TLabel; least: integer);
+var
+  page: TBitmap;
+begin
+  page := TBitmap.Create;    // el panel puede no tener ventana todavia
+  try
+    page.Canvas.Font := button.Font;
+    button.Width := Max(least, page.Canvas.TextWidth(button.Caption) + 10);
+  finally
+    page.Free;
+  end;
 end;
 
 function TOverlayPanel.AddDetail: TLabel;

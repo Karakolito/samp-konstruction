@@ -18,7 +18,7 @@ unit u_hotkeys;
 interface
 
 uses
-  Windows, Classes, SysUtils, LCLType;
+  u_lang, Windows, Classes, SysUtils, LCLType;
 
 type
   THotkey = (hkNone,
@@ -74,7 +74,7 @@ type
 const
   PREFIX = 'key_';
 
-  HOTKEYS: array[THotkey] of THotkeyInfo = (
+  HOTKEYS: array[THotkey] of THotkeyInfo = {tr} (
     (id: ''; name: ''; combo: 0),
     (id: 'forward'; name: 'Fly forward'; combo: Ord('W')),
     (id: 'back'; name: 'Fly back'; combo: Ord('S')),
@@ -145,7 +145,7 @@ end;
 
 function HotkeyName(hk: THotkey): string;
 begin
-  Result := HOTKEYS[hk].name;
+  Result := Tr(HOTKEYS[hk].name);
 end;
 
 function HotkeyCode(hk: THotkey): word;
@@ -234,10 +234,10 @@ end;
 
 function KeyText(key: word): string;
 const
-  NAMES: array[0..28] of record key: word; name: string; end = (
+  NAMES: array[0..28] of record key: word; name: string; end = {tr} (
     (key: VK_MENU; name: 'Alt'), (key: VK_CONTROL; name: 'Ctrl'), (key: VK_SHIFT; name: 'Shift'),
     (key: VK_SPACE; name: 'Space'), (key: VK_BACK; name: 'Backspace'), (key: VK_TAB; name: 'Tab'),
-    (key: VK_DELETE; name: 'Supr'), (key: VK_INSERT; name: 'Insert'), (key: VK_HOME; name: 'Home'),
+    (key: VK_DELETE; name: 'Del'), (key: VK_INSERT; name: 'Insert'), (key: VK_HOME; name: 'Home'),
     (key: VK_END; name: 'End'), (key: VK_PRIOR; name: 'Page Up'), (key: VK_NEXT; name: 'Page Down'),
     (key: VK_LEFT; name: #$E2#$97#$80), (key: VK_RIGHT; name: #$E2#$96#$B6),
     (key: VK_UP; name: #$E2#$96#$B2), (key: VK_DOWN; name: #$E2#$96#$BC),
@@ -252,7 +252,7 @@ var
 begin
   for i := 0 to High(NAMES) do
     if NAMES[i].key = key then
-      exit(NAMES[i].name);
+      exit(Tr(NAMES[i].name));
   case key of
     Ord('0')..Ord('9'), Ord('A')..Ord('Z'): Result := Chr(key);
     VK_NUMPAD0..VK_NUMPAD9: Result := 'Num ' + IntToStr(key - VK_NUMPAD0);
@@ -264,7 +264,7 @@ begin
       if letter > 32 then
         Result := UTF8Encode(WideString(WideChar(letter)))
       else
-        Result := 'Key ' + IntToStr(key);
+        Result := Tr('Key ') + IntToStr(key);
     end;
   end;
 end;
@@ -291,17 +291,17 @@ begin
   key    := combo and $FF;
   case key of
     0..7, VK_RETURN, VK_ESCAPE, VK_TAB, VK_LWIN, VK_RWIN, VK_CAPITAL, VK_NUMLOCK, VK_SCROLL, $E5, $FF:
-      Result := 'That key cannot be used';   // el raton, las de los paneles y las del sistema
+      Result := Tr('That key cannot be used');   // el raton, las de los paneles y las del sistema
     VK_SHIFT, VK_CONTROL, VK_MENU:
       if not (hk in HOLD_KEYS) then
-        Result := 'It needs another key too'
+        Result := Tr('It needs another key too')
       else if (hk = hkLook) and (key <> VK_MENU) then
-        Result := 'Shift and Ctrl already change what the mouse does'
+        Result := Tr('Shift and Ctrl already change what the mouse does')
       else if not (hk in [hkLook, hkFast]) then
-        Result := 'That key cannot be used to move';
+        Result := Tr('That key cannot be used to move');
   end;
   if (combo and KEY_ALT <> 0) and (key in [VK_F4, VK_SPACE]) then
-    Result := 'Windows uses that one';
+    Result := Tr('Windows uses that one');
 end;
 
 procedure Store(hk: THotkey);

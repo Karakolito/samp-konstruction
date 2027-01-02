@@ -1,377 +1,397 @@
-# Manual de SA:MP Konstruction
+# SA:MP Konstruction manual
 
-[← Volver al README](../README.md)
+[← Back to the README](../README.md)
 
-Las teclas que se nombran son las de fábrica; se cambian en "Menu" > "Controls".
+The keys named here are the default ones; you can change them in "Menu" > "Controls".
 
-[Inicio](#inicio) · [Menú y teclas](#menú-y-teclas) · [Actualizaciones](#actualizaciones) · [Tutorial](#tutorial) · [Mapas: guardar, importar y exportar](#mapas-guardar-importar-y-exportar) · [Opciones del editor](#opciones-del-editor) · [Posiciones guardadas](#posiciones-guardadas) · [Hitbox, partículas y luces de los modelos](#hitbox-partículas-y-luces-de-los-modelos) · [Seleccionar y editar objetos](#seleccionar-y-editar-objetos) · [Grupos](#grupos) · [Prefabs](#prefabs) · [Object Finder y Texture Finder](#object-finder-y-texture-finder) · [Brush](#brush) · [Path](#path) · [Colores, textos y texturas](#colores-textos-y-texturas) · [Luz del juego](#luz-del-juego) · [Mover y girar](#mover-y-girar) · [Regla](#regla) · [Selección múltiple y teclado](#selección-múltiple-y-teclado) · [Ejes propios y pivote](#ejes-propios-y-pivote) · [Cámara y mapa del juego](#cámara-y-mapa-del-juego) · [Para desarrollar](#para-desarrollar)
+[Start](#start) · [Menu and keys](#menu-and-keys) · [Updates](#updates) · [Tutorial](#tutorial) · [Maps: save, import and export](#maps-save-import-and-export) · [Editor options](#editor-options) · [Saved positions](#saved-positions) · [Hitbox, particles and lights of the models](#hitbox-particles-and-lights-of-the-models) · [Select and edit objects](#select-and-edit-objects) · [Groups](#groups) · [Prefabs](#prefabs) · [Object Finder and Texture Finder](#object-finder-and-texture-finder) · [Brush](#brush) · [Path](#path) · [Colors, texts and textures](#colors-texts-and-textures) · [Light of the game](#light-of-the-game) · [Move and rotate](#move-and-rotate) · [Ruler](#ruler) · [Multiple selection and keyboard](#multiple-selection-and-keyboard) · [Your own axes and pivot](#your-own-axes-and-pivot) · [Camera and map of the game](#camera-and-map-of-the-game) · [Translating the editor](#translating-the-editor) · [For developers](#for-developers)
 
-## Inicio
+## Start
 
-Al abrirse pregunta qué hacer: seguir con el proyecto que se dejó, abrir otro mapa, crear uno o importarlo. "New Map" pide
-el nombre y el lugar sobre el mapa del juego, que se ve al lado desde arriba al elegirlo y, debajo, como si se estuviera allí: arrastrar
-mira alrededor (el ratón queda oculto y fijo hasta soltarlo), las teclas de volar mueven, más deprisa con el botón derecho, y la rueda avanza. El botón "3D view" quita o pone esa vista. Con "Interior Map" se construye en el cielo, a altura 1000, y sale una lista
-para elegir el piso: de fábrica, el 19531 (hormigón, 125 x 125). "Object Finder…" deja usar cualquier otro objeto y
-"No floor", ninguno. El piso queda centrado en ese lugar, con la superficie a altura 1000; una pared plana se tumba sola.
-"Editor Options" cambia ahí mismo las opciones del editor, por si
-alguna da problemas al cargar; se guardan al volver. Hasta que se abre un mapa no salen el botón "Menu" ni el icono de la cámara.
+When it opens, it asks what to do: continue the project you left, open another map, create one or import one. "New Map" asks for
+the name and the place on the map of the game. The place is shown beside it from above and, below that, as if you were standing there: drag to
+look around (the mouse stays hidden and still until you release it), fly with the movement keys, faster with the right button, and move forward with the wheel. The "3D view" button turns that view on or off. With "Interior Map" you build in the sky, at height 1000, and a list
+lets you choose the floor: by default, 19531 (concrete, 125 x 125). "Object Finder…" lets you use any other object and
+"No floor", none. The floor is centered on that place, with its surface at height 1000; a flat wall is laid down for you.
+"Editor Options" changes the options of the editor right there, in case
+one of them causes trouble while loading; they are saved when you go back. The "Menu" button and the camera icon do not appear until a map is open.
 
-Debajo de los FPS se lee en qué zona está la cámara, con los nombres del juego: "Ganton" y, más apagado, "Los Santos"; a la altura de los interiores, "Interior".
+Below the FPS you can read which zone the camera is in, with the names of the game: "Ganton" and, dimmer, "Los Santos"; at the height of the interiors, "Interior".
 
-## Menú y teclas
+## Menu and keys
 
-El botón "Menu", encima de los FPS, o Esc sin nada seleccionado, abre el menú de pausa: "Map Options" (P), "Editor Options" (O) y
-"Controls". Cada opción abre a su derecha todas sus ventanas, una por sección; las que no caben en la fila pasan debajo de las
-primeras, y si la pantalla es muy pequeña, la rueda del ratón las desplaza. Mientras, la vista queda oscurecida, con el logo y los
-créditos atenuados, que se apartan si hace falta sitio. Solo se sale con Esc o con el mismo botón, y al volver a abrirlo sigue todo
-como estaba. Cancelar algo empezado en el menú vuelve a él; crear, abrir o importar un mapa lo cierra.
+The "Menu" button, above the FPS, or Esc with nothing selected, opens the pause menu: "Map Options" (P), "Editor Options" (O) and
+"Controls". Each option opens all its windows to the right, one per section; the ones that do not fit in the row go below the
+first ones, and on a very small screen the mouse wheel scrolls them. Meanwhile the view is darkened, with the logo and the
+credits dimmed, which move aside if room is needed. You only leave with Esc or the same button, and everything is as you left it
+when you open it again. Canceling something started in the menu goes back to it; creating, opening or importing a map closes it.
 
-"Controls" muestra todas las teclas y permite cambiarlas: un clic en una y se pulsa la nueva, sola o con Ctrl, Alt y Shift. Si otra
-acción la usaba, esa se queda sin tecla y se avisa. El clic derecho devuelve la de fábrica y "Reset all", todas. Las que se nombran
-aquí son las de fábrica.
+"Controls" shows all the keys and lets you change them: click one and press the new one, alone or with Ctrl, Alt and Shift. If another
+action was using it, that one is left without a key and you are told. Right-click puts back the default one and "Reset all", all of them.
 
-Al abrir el programa, el panel de inicio entra con una animación de unos dos segundos y medio (`u_intro.pas`; las piezas del logo las hace `logo.py`); cualquier tecla o un clic en
-la vista la salta. No sale si en Windows están apagados los efectos de animación.
+When the program opens, the start panel comes in with an animation of about two and a half seconds (`u_intro.pas`; the pieces of the logo are made by `logo.py`); any key or a click on
+the view skips it. It is not shown if animation effects are turned off in Windows.
 
-## Actualizaciones
+## Updates
 
-Al abrirse, y después cada 5 minutos en segundo plano, mira en GitHub si hay una versión nueva; no envía nada de tus mapas. Al lado del panel de inicio se lee la versión que tienes,
-si está al día y sus cambios, que también se ven sin conexión después de la primera vez. Si hay una nueva, salen los suyos y un botón,
-también junto a "Menu" al abrir el menú: enseña las novedades y "Update and restart" la instala y vuelve a abrir el editor, con el proyecto
-guardado. Si algo falla, se queda la que había. Si
-sale una mientras construyes, avisa y deja ese botón arriba hasta que lo abras. "Skip this version" no avisa más de esa. En "Editor Options" > "Updates" se puede buscar
-a mano o quitar la búsqueda automática.
+When it opens, and then every 5 minutes in the background, it checks GitHub for a new version; it sends nothing about your maps. Beside the start panel you can read which version you have,
+whether it is up to date and what changed in it, also without a connection after the first time. If there is a new one, you see its changes and a button,
+which is also next to "Menu" when the menu is open: it shows what is new, and "Update and restart" installs it and opens the editor again, with your project
+saved. If something fails, you keep the version you had. If
+one comes out while you are building, you are told and that button stays at the top until you open it. "Skip this version" stops telling you about that one. In "Editor Options" > "Updates" you can check
+by hand or turn off the automatic check.
 
 ## Tutorial
 
-**Modo tutorial** ("Editor Options" > "Tutorial"): una tarjeta explica lo que tienes abierto o seleccionado, con las teclas que uses, y al dejar el ratón en un botón se
-lee para qué sirve. "Got it" quita la tarjeta de ese tema, "Turn off" apaga el modo y "Show all again" las vuelve a mostrar todas. Viene encendido la primera vez que se usa el
-editor. Los textos están en `u_tutorialtext.pas`: al añadir un panel o un botón, hay que darle los suyos.
+**Tutorial mode** ("Editor Options" > "Tutorial"): a card explains what you have open or selected, with the keys you use, and leaving the mouse on a button
+tells you what it is for. "Got it" closes the card of that topic, "Turn off" turns the mode off and "Show all again" brings them all back. It is on the first time you use the
+editor. The texts are in `u_tutorialtext.pas`: a new panel or button needs its own.
 
-## Mapas: guardar, importar y exportar
+## Maps: save, import and export
 
-"Map Options" hace lo mismo que el panel de inicio y además guarda (Ctrl+S), importa desde el portapapeles
-("Import Paste"), borra el mapa y muestra su código. Importar añade los objetos de un `.pwn` o `.txt` al mapa
-abierto y lleva la cámara a la zona donde hay más. "Delete Map" no borra el archivo guardado.
+"Map Options" does the same as the start panel and also saves (Ctrl+S), imports from the clipboard
+("Import Paste"), deletes the map and shows its code. Importing adds the objects of a `.pwn` or `.txt` to the open
+map and takes the camera to where most of them are. "Delete Map" does not delete the saved file.
 
-"Export Map" (tecla K, que lo abre y lo cierra) escribe el mapa para el servidor, con el formato de Texture Studio: un `.pwn` es un filterscript listo para
-compilar y un `.txt`, solo las líneas de código. Se elige entre `CreateObject`, `CreateDynamicObject` y
-`CreateDynamicObjectEx`, la distancia de dibujado de los objetos que no tienen una propia y, con el streamer, el tag de la
-variable (`DynamicObject:` de fábrica; vacío, sin tag).
+"Export Map" (K, which opens and closes it) writes the map for the server, in the format of Texture Studio: a `.pwn` is a filterscript ready to
+compile and a `.txt`, only the lines of code. You choose between `CreateObject`, `CreateDynamicObject` and
+`CreateDynamicObjectEx`, the draw distance of the objects without their own and, with the streamer, the tag of the
+variable (`DynamicObject:` by default; empty, no tag).
 
-"Map Settings" guarda con el mapa su nombre, creador, servidor, versión y descripción, que salen en la cabecera del archivo
-exportado. El creador y el servidor se proponen en el siguiente mapa. Si están en blanco, "Export Map" los pide antes.
+"Map Settings" saves with the map its name, author, server, version and description, which go at the top of the exported
+file. The author and the server are proposed again in the next map. If they are empty, "Export Map" asks for them first.
 
-Los mapas se guardan en la carpeta `Maps` del juego, con extensión `.map`: líneas de código de SA-MP y, en la
-primera, la posición de la cámara; debajo, como comentarios, los datos de "Map Settings".
+Maps are saved in the `Maps` folder of the game, with the `.map` extension: lines of SA-MP code and, in the
+first one, the position of the camera; below it, as comments, the data of "Map Settings".
 
-El proyecto en marcha va aparte del mapa guardado, como en la partida de un juego. El `.map` solo cambia con Ctrl+S; lo que se está
-haciendo se autoguarda en `editor_mod_project`, junto al programa, y también al cerrar, que no pregunta nada. "Continue Map" sigue justo
-donde se dejó y "Load Map" vuelve a lo guardado; si se perderían cambios, antes ofrece guardarlos. La cuenta para el autoguardado sale al
-lado de los FPS y vuelve a empezar con Ctrl+S; en "Editor Options", "Autosave" cambia los minutos (2 de fábrica) o lo apaga. Con dos editores
-abiertos a la vez, solo el primero autoguarda; el otro pregunta al cerrar.
+The project in progress is kept apart from the saved map, like a game in progress. The `.map` only changes with Ctrl+S; what you are
+doing is autosaved in `editor_mod_project`, next to the program, and also when you close it, without asking anything. "Continue Map" goes on exactly
+where you left it and "Load Map" goes back to what was saved; if changes would be lost, it offers to save them first. The countdown to the autosave is
+next to the FPS and starts again with Ctrl+S; in "Editor Options", "Autosave" changes the minutes (2 by default) or turns it off. With two editors
+open at once, only the first one autosaves; the other asks when you close it.
 
-## Opciones del editor
+## Editor options
 
-"Editor Options", en el menú, reparte sus opciones en secciones: "Screen", "Loading", "Water", "Light and effects", "Objects", "Axes and ruler", "World Map", "Autosave", "Updates" y "Tutorial".
-Todas se guardan al cerrar el menú y valen para la próxima vez que se abra el programa.
+"Editor Options", in the menu, has these sections: "Screen", "Language", "Loading", "Water", "Light and effects", "Objects", "Axes and ruler", "World Map", "Autosave", "Updates" and "Tutorial".
+They are all saved when you close the menu and kept for the next time you open the program.
 
-"Full screen", en "Screen", o F11 en cualquier momento, quita el título de la ventana y tapa la barra de tareas. Al apagarlo, la ventana
-vuelve a donde estaba. El programa se abre como se dejó; sin título, se cierra con Alt+F4.
+"Full screen", in "Screen", or F11 at any time, removes the title bar and covers the taskbar. When you turn it off, the window
+goes back to where it was. The program opens as you left it; without a title bar, Alt+F4 closes it.
 
-Con la cámara quieta, el editor va cargando los modelos de alrededor aunque no se vean, para que al girar ya estén. Se detiene si queda
-poca memoria.
+"Language" changes the language of the editor. It is seen the next time you open it: "Open again now" closes it and opens it
+at once, with your project saved. The code it writes is the same in all languages.
 
-En "Objects", "Show on objects" pone sobre cada objeto un texto flotante con su nota ("Notes") y si es estático ("Static objects").
-De lejos no se lee y no sale, igual que si algo tapa el objeto; entonces la nota se ve, como siempre, al pasar el ratón.
+With the camera still, the editor keeps loading the models around you even if they are not in view, so that they are ready when you turn. It stops when
+memory runs low.
 
-## Posiciones guardadas
+In "Objects", "Show on objects" puts a floating text over each object with its note ("Notes") and whether it is static ("Static objects").
+From far away it cannot be read and is not shown, nor when something covers the object; then you see the note, as always, under the mouse.
 
-El icono de la cámara, en la esquina superior derecha, o la tecla C, muestra sus coordenadas y permite ir a otras (`X, Y, Z`; sin Z usa la altura del suelo).
+## Saved positions
 
-En el mismo panel, "Raw positions" guarda posiciones como `/rs` en SA-MP. "Character" pone el personaje 0 bajo el ratón y
-"Vehicle", el vehículo del botón de al lado, que se cambia con un clic: Q y E lo giran, un clic lo coloca y pide la nota, Ctrl+clic coloca varios seguidos y Esc cancela. Después se mueve, copia y borra como un objeto, aunque
-solo gira sobre sí mismo. En la lista, un clic lo selecciona y doble clic lleva la cámara; "Copy all" copia las líneas `x,y,z,ángulo ; nota`;
-las de vehículo son `modelo,x,y,z,ángulo,color1,color2 ; nota`, como en los archivos de vehículos de SA-MP (-1: color al azar).
-Van en el `.map` y, al exportar, en un comentario al principio. "Import Map" y "Import Paste" leen también un `rawpositions.txt`.
+The camera icon, in the top right corner, or the C key, shows its coordinates and lets you go to others (`X, Y, Z`; without Z it uses the height of the ground).
 
-## Hitbox, partículas y luces de los modelos
+In the same panel, "Raw positions" saves positions like `/rs` in SA-MP. "Character" puts character 0 under the mouse and
+"Vehicle", the vehicle of the button beside it, which you change with a click: Q and E turn it, a click places it and asks for a note, Ctrl+click places several in a row and Esc cancels. Afterwards you move, copy and delete it like an object, although
+it only turns on itself. In the list, a click selects it and a double click takes the camera there; "Copy all" copies the lines `x,y,z,angle ; note`;
+the ones of vehicles are `model,x,y,z,angle,color1,color2 ; note`, as in the vehicle files of SA-MP (-1: random color).
+They go in the `.map` and, when exporting, in a comment at the top. "Import Map" and "Import Paste" also read a `rawpositions.txt`.
 
-En "Editor Options", "Hitbox" dibuja en verde la colisión de los objetos: "Selected", la de los seleccionados; "Selected + hover",
-también, en azul, la del que hay bajo el ratón, o la de su prefab entero; "Always", la de todos los que haya a menos de 60 unidades. Un objeto sin
-colisión lo dice ("No hitbox") al seleccionarlo.
+## Hitbox, particles and lights of the models
 
-En "Editor Options", "Particles animation" muestra las partículas (fuego, humo, agua...) y "Object animation" mueve los
-objetos animados, como las bombas de petróleo o las cascadas. Las dos están activadas por defecto. Los efectos de una sola vez, como una explosión, se repiten; no se simulan el viento ni la
-deformación por el calor.
+In "Editor Options", "Hitbox" draws the collision of the objects in green: "Selected", the one of what is selected; "Selected + hover",
+also, in blue, the one under the mouse, or of its whole prefab; "Always", the one of everything within 60 units. An object without
+collision says so ("No hitbox") when you select it.
 
-"Lamps: glow and light around them" muestra las luces de los modelos (`u_lights.pas`): el halo de las farolas y lo que
-alumbran. La mayoría se encienden a las 20 y se apagan a las 7, según "Hour" (con "Light of the game" apagada, con "Night Colors Mode"). Los semáforos funcionan a cualquier hora, con el ciclo del juego y su señal de peatones. Como en el juego:
+In "Editor Options", "Particles animation" shows the particles (fire, smoke, water...) and "Object animation" moves the
+animated objects, like the oil pumps or the waterfalls. Both are on by default. Effects that happen once, like an explosion, repeat; the wind and the
+heat haze are not simulated.
 
-- La mancha de luz del suelo solo cae sobre el mapa original, aunque la farola sea creada; un piso creado no la recibe.
-- Los objetos, creados o no, solo reciben luz en las piezas sin luz propia (sin colores de vértice o con un color de
-  `SetObjectMaterial`). Las paredes 19353 a 19457 la reciben solo sin "Walls with Prelight Fix". Cuenta la distancia de la farola a la posición del objeto, no a cada una de sus partes. Necesita "Light of the game".
-- Una farola inclinada más de unos 16 grados no da luz.
+"Lamps: glow and light around them" shows the lights of the models (`u_lights.pas`): the glow of the street lamps and what they
+light up. Most of them turn on at 20 and off at 7, according to "Hour" (with "Light of the game" off, with "Night Colors Mode"). Traffic lights work at any hour, with the cycle of the game and its pedestrian signal. As in the game:
 
-No se imitan las luces que dependen de la lluvia.
+- The patch of light on the ground only falls on the original map, even if you created the lamp; a floor you created does not get it.
+- Objects, created or not, only get light on the parts without light of their own (without vertex colors, or with a color from
+  `SetObjectMaterial`). Walls 19353 to 19457 only get it without "Walls with Prelight Fix". What counts is the distance from the lamp to the position of the object, not to each of its parts. It needs "Light of the game".
+- A lamp tilted more than about 16 degrees gives no light.
 
-## Seleccionar y editar objetos
+Lights that depend on the rain are not imitated.
 
-Con algo seleccionado, abajo a la derecha, "Object options" muestra su nombre, su posición y su rotación (un clic las copia) y el
-icono de los ejes, que abre el panel del objeto: ID, distancia de dibujado, posición y rotación del objeto
-(Enter aplica, Esc descarta) y botones para mover o girar toda la selección paso a paso. "Reset rotation" pone a 0 la rotación de cada objeto seleccionado, sin moverlo. Si es un vehículo sale arriba un icono de coche, para sus colores.
-De las piezas que el juego pone al azar, como los carteles de la Mule, se ve siempre la misma; en el servidor puede salir otra.
+## Select and edit objects
 
-Un clic elige el objeto que se ve en ese punto. Las rejas, los vidrios y demás texturas de trama fina cuentan como sólidos;
-por los huecos grandes se elige lo de detrás. Otro clic en el mismo sitio, sin prisa, pasa al siguiente objeto que haya
-detrás, al final a los invisibles, y después vuelve al primero.
+With something selected, at the bottom right, "Object options" shows its name, its position and its rotation (a click copies them) and the
+icon with the axes, which opens the panel of the object: ID, draw distance, position and rotation
+(Enter applies, Esc discards) and buttons to move or turn the whole selection step by step. "Reset rotation" sets the rotation of each selected object to 0, without moving it. If it is a vehicle, a car icon appears at the top, for its colors.
+Of the parts that the game chooses at random, like the signs of the Mule, you always see the same one; on the server it may be another.
 
-Ese cuadro reúne además acciones para lo seleccionado. "Swap for another object" abre el buscador y
-el doble clic cambia todos los objetos seleccionados por ese, en el mismo sitio y con el mismo giro. Los creados
-conservan sus texturas; los del mapa del juego se borran y se crea uno en su lugar.
+A click picks the object you see at that point. Grilles, glass and other finely patterned textures count as solid;
+through large gaps you pick what is behind. Another click in the same place, unhurried, goes to the next object
+behind, in the end to the invisible ones, and then back to the first.
 
-"Add note" le pone una nota a cada objeto seleccionado: al pasar el ratón por encima se lee abajo en el centro, y en el
-código sale como comentario al final de su línea (`CreateObject(...); // nota`). Al importar, esos comentarios vuelven a
-ser notas. Con varios objetos, la nota puede llevar un número en el orden en que se seleccionaron: "caja" da caja1, caja2...
-El formato se elige con un botón (`caja1`, `caja_1`, `caja-1`, `caja 1`) o se escribe, con `#` en el lugar del número y varios
-para rellenar con ceros: `_##` da caja_01. "Properties" reúne ajustes del objeto; "Static Object" añade al exportar
-`Streamer_ToggleItemStatic(STREAMER_TYPE_OBJECT, ..., true);`, que solo existe con `CreateDynamicObject` y
-`CreateDynamicObjectEx`; con `CreateObject` queda anotado en el comentario como `[static]`, para no perderlo al importar.
-El `.map` guarda las dos cosas. Al pasar el ratón, las propiedades puestas se leen al lado de la nota. Los botones salen en amarillo si el objeto ya las tiene.
+That box also has actions for what is selected. "Swap for another object" opens the finder, and
+a double click changes all the selected objects for that one, in the same place and with the same rotation. Created ones
+keep their textures; the ones of the map of the game are removed and a new one is created in their place.
 
-## Grupos
+"Add note" puts a note on each selected object: with the mouse over it you read it at the bottom center, and in the
+code it goes as a comment at the end of its line (`CreateObject(...); // note`). When importing, those comments become
+notes again. With several objects, the note can carry a number in the order they were selected: "box" gives box1, box2...
+You choose the format with a button (`box1`, `box_1`, `box-1`, `box 1`) or write it, with `#` in place of the number and several
+to pad with zeros: `_##` gives box_01. "Properties" has settings of the object; "Static Object" adds to the exported code
+`Streamer_ToggleItemStatic(STREAMER_TYPE_OBJECT, ..., true);`, which only exists with `CreateDynamicObject` and
+`CreateDynamicObjectEx`; with `CreateObject` it is noted in the comment as `[static]`, so it is not lost when importing.
+The `.map` keeps both. With the mouse over an object, its properties are read next to the note. The buttons are yellow if the object already has them.
 
-Con varios objetos creados seleccionados, "Group these objects" los une en un grupo, que se guarda con el mapa. Cada grupo es un aro
-de una cadena en el medio del borde derecho: al señalarlo se lee su nombre y sus objetos se ven con su color, también a través de lo que
-los tape; un clic los selecciona, el clic derecho lleva la cámara hasta él y doble clic abre su nombre y su color, con "Ungroup". El aro está lleno
-si el grupo está seleccionado entero y lleva un punto si lo está en parte. Si no caben todos, la rueda recorre la cadena.
-El aro gris con tres rayas, encima de la cadena, abre la lista de todos los grupos. Un clic en uno lo selecciona y permite cambiarle ahí
-mismo el nombre y el color; con Ctrl se suma a la selección y con doble clic la cámara va hasta él. Las flechas y Enter pasan de uno a otro
-sin soltar el teclado. "Show colors", en el título, pinta en el mapa todos los grupos a la vez.
-Un objeto puede estar en varios grupos, y un grupo cuyos objetos están todos en otro mayor es un subgrupo suyo: con "Casa" hecha,
-se eligen algunos de sus objetos y el mismo botón, "New subgroup in Casa", los une aparte sin sacarlos de ella. También al revés:
-varios grupos seleccionados se pueden unir en uno nuevo que los contiene. En las listas, los subgrupos salen debajo del suyo, y en
-la cadena, con un aro más pequeño. Lo que se añade o se pinta en un subgrupo entra también en el que lo contiene.
-"Groups...", al lado, muestra todos con una casilla: un clic mete lo seleccionado en ese grupo o lo saca de él, sin tocar los demás.
-Al pasar el ratón por un objeto agrupado, los nombres de sus grupos y el color del más pequeño salen abajo en el centro, junto a su nota.
-En la vista, Ctrl+clic en un objeto agrupado selecciona el grupo entero, o lo quita; si está en varios, cada Ctrl+clic pasa al
-siguiente, del más pequeño al más grande, y el último los quita. Un clic normal sigue eligiendo solo ese objeto.
-El mismo botón cambia según lo elegido: "Ungroup", que deja los subgrupos, "Remove from..." con uno solo de sus objetos y "Add to..." con un grupo y objetos sueltos.
-Al copiar un grupo entero, la copia es otro grupo, con sus subgrupos. "Group colors", en "Editor Options", muestra todos con su color.
-"Group names", ahí mismo, pone los nombres junto a los aros: aparecen poco a poco al acercar el ratón ("Near the mouse"), siempre
-("Always") o nunca ("Off"). Los largos se cortan a 18 letras; al señalar el aro se lee entero.
-En el código, cada objeto lo lleva en su comentario (`// nota [group: Estantes #4DA3FF]`, uno detrás de otro si son varios), para recuperarlo al importar.
+## Groups
+
+With several created objects selected, "Group these objects" joins them in a group, which is saved with the map. Each group is a ring
+of a chain in the middle of the right edge: point at it to read its name and see its objects in its color, even through what
+covers them; a click selects them, right-click takes the camera to it and a double click opens its name and color, with "Ungroup". The ring is filled
+if the whole group is selected and has a dot if part of it is. If they do not all fit, the wheel scrolls the chain.
+The gray ring with three lines, above the chain, opens the list of all the groups. A click on one selects it and lets you change
+its name and color right there; with Ctrl it is added to the selection and with a double click the camera goes to it. The arrow keys and Enter go from one to another
+without leaving the keyboard. "Show colors", in the title, paints all the groups on the map at once.
+An object can be in several groups, and a group whose objects are all in a larger one is a subgroup of it: with "House" made,
+choose some of its objects and the same button, "New subgroup in House", joins them apart without taking them out of it. The other way round too:
+several selected groups can be joined in a new one that contains them. In the lists, subgroups go below theirs, and in
+the chain they have a smaller ring. What you add to or paint in a subgroup also goes in the one that contains it.
+"Groups...", beside it, shows them all with a check box: a click puts the selection in that group or takes it out, without touching the others.
+With the mouse over a grouped object, the names of its groups and the color of the smallest one are shown at the bottom center, next to its note.
+In the view, Ctrl+click on a grouped object selects the whole group, or removes it; if it is in several, each Ctrl+click goes to
+the next one, from the smallest to the largest, and the last one removes them. A normal click still picks only that object.
+The same button changes with what is chosen: "Ungroup", which keeps the subgroups, "Remove from..." with only one of its objects and "Add to..." with a group and loose objects.
+When you copy a whole group, the copy is another group, with its subgroups. "Group colors", in "Editor Options", shows all of them in their color.
+"Group names", right there, puts the names next to the rings: they appear gradually as the mouse gets close ("Near the mouse"), always
+("Always") or never ("Off"). Long ones are cut at 18 letters; point at the ring to read it whole.
+In the code, each object carries it in its comment (`// note [group: Shelves #4DA3FF]`, one after another if there are several), so that it comes back when importing.
 
 ## Prefabs
 
-Un prefab es un objeto hecho con varios. Con un grupo entero seleccionado, "Create prefab" pide un nombre y lo guarda; ese grupo pasa
-a ser el primero colocado y los demás se ponen desde "Prefabs", en el Object Finder. En el mapa es un solo objeto: un clic en
-cualquier parte lo elige entero, y se mueve, gira, copia y borra junto. "Pos" y "Rot" son los de todo él, y "Reset rotation" lo deja
-como se guardó. Las notas y propiedades se ponen a todas sus piezas; las texturas, solo a la pieza en la que se hizo clic. También se
-puede agrupar con otros objetos.
-Ctrl+Shift+clic en una pieza elige solo esa, sin separar el prefab: se puede mover, girar, cambiar por otra, pintar, copiar (la copia
-sale suelta) o borrar como cualquier objeto. Al elegir otra cosa vuelve a ir con las demás. Solo cambia ese prefab del mapa, no el guardado.
-"Unpack prefab" lo separa en objetos sueltos. Para cambiar uno guardado: separarlo, editarlo,
-agruparlo y crearlo con el mismo nombre; los que ya están en el mapa no cambian.
-Cada uno es un archivo de la carpeta `Prefabs` del juego, que se puede copiar para compartirlo. En el código, cada pieza lo lleva en
-su comentario (`// [prefab: Casa #3]`), así que el mapa se abre bien aunque el prefab ya no esté guardado.
+A prefab is one object made of several. With a whole group selected, "Create prefab" asks for a name and saves it; that group
+becomes the first one placed and the others are placed from "Prefabs", in the Object Finder. On the map it is a single object: a click on
+any part picks it whole, and it is moved, rotated, copied and deleted together. "Pos" and "Rot" are the ones of all of it, and "Reset rotation" leaves it
+as it was saved. Notes and properties go to all its pieces; textures, only to the piece you clicked. It can also be
+grouped with other objects.
+Ctrl+Shift+click on a piece picks only that one, without taking the prefab apart: you can move, rotate, swap, paint, copy (the copy
+is loose) or delete it like any object. When you pick something else it goes with the others again. Only that prefab on the map changes, not the saved one.
+"Unpack prefab" separates it into loose objects. To change a saved one: unpack it, edit it,
+group it and create it with the same name; the ones already on the map do not change.
+Each one is a file in the `Prefabs` folder of the game, which you can copy to share it. In the code, each piece carries it in
+its comment (`// [prefab: House #3]`), so the map opens well even if the prefab is no longer saved.
 
-## Object Finder y Texture Finder
+## Object Finder and Texture Finder
 
-Buscadores, en un panel sobre la vista 3D (Esc lo cierra). Sus secciones son pestañas, y cada una conserva su búsqueda y su posición:
+Finders, in a panel over the 3D view (Esc closes it). Their sections are tabs, and each one keeps its search and its position:
 
-- "Object Finder" (tecla B) muestra todos los objetos y los busca por nombre o ID. Un clic enseña sus datos y una
-  vista previa (arrastrar la gira, la rueda la acerca). Doble clic lo crea delante de la cámara, lo
-  selecciona y cierra el panel; con Ctrl pulsado lo deja abierto. Con Shift pulsado, el objeto de la miniatura que hay
-  bajo el ratón se ve ya en el mapa, sin crearlo. "Recent" muestra los últimos colocados o
-  elegidos en el mapa con un clic o arrastrando con Shift, también los del juego.
-  El clic derecho guarda el objeto en "Saved", con un corazón, o lo quita; la lista vale para todos los mapas. "Add to Saved", en "Object options", hace lo mismo con lo seleccionado.
-  "Placed" muestra uno por uno los objetos que hay en el mapa y también los busca por su nota: un clic lo selecciona (con
-  Ctrl, junto a los demás), doble clic lleva la cámara hasta él y Shift la lleva solo mientras se señala.
-  "Prefabs" muestra los guardados: doble clic coloca uno, Shift lo previsualiza, y abajo se renombra o se borra.
-- "Texture Finder" (tecla T) busca texturas por nombre en todos los archivos del juego y muestra en qué TXD están
-  y qué modelos las usan. Doble clic copia el nombre y "Enlarge" amplía la elegida. El clic derecho la guarda en "Saved",
-  con un corazón, o la quita. "Recent" muestra las últimas usadas. En las texturas que salen con doble clic en un objeto,
-  un clic las pone en "Recent" y el derecho en "Saved". Las dos listas valen para todos los mapas. Con objetos seleccionados sale
-  al lado "Material index": se elige el index y el doble clic les pone la textura (`SetObjectMaterial`). "Reset"
-  devuelve la original y "Reset All", las de todos los index. "Invisible" lo oculta y, pulsado otra vez, le devuelve
-  la original. Solo vale para objetos creados, no para los del mapa ni para vehículos. Mientras ese cuadro está abierto, la
-  vista oculta los ejes, la hitbox, los grupos, las notas y el cuadro de controles; vuelven al cerrarlo.
+- "Object Finder" (B) shows all the objects and finds them by name or ID. A click shows its data and a
+  preview (drag turns it, the wheel zooms). A double click creates it in front of the camera,
+  selects it and closes the panel; holding Ctrl leaves it open. Holding Shift, the object of the picture
+  under the mouse is already seen on the map, without creating it. "Recent" shows the last ones placed or
+  picked on the map with a click or by dragging with Shift, also the ones of the game.
+  Right-click keeps the object in "Saved", with a heart, or removes it; the list is for all your maps. "Add to Saved", in "Object options", does the same with the selection.
+  "Placed" shows one by one the objects on the map and also finds them by their note: a click selects it (with
+  Ctrl, along with the others), a double click takes the camera to it and Shift takes it there only while you point at it.
+  "Prefabs" shows the saved ones: a double click places one, Shift previews it, and below you can rename or delete it.
+- "Texture Finder" (T) finds textures by name in all the files of the game and shows which TXD they are in
+  and which models use them. A double click copies the name and "Enlarge" enlarges the chosen one. Right-click keeps it in "Saved",
+  with a heart, or removes it. "Recent" shows the last ones used. In the textures shown by a double click on an object,
+  a click puts them in "Recent" and right-click in "Saved". Both lists are for all your maps. With objects selected,
+  "Material index" appears beside it: choose the index and a double click puts the texture on them (`SetObjectMaterial`). "Reset"
+  puts back the original and "Reset All", the ones of every index. "Invisible" hides it and, pressed again, puts back
+  the original. It only works on created objects, not on the ones of the map or on vehicles. While that box is open, the
+  view hides the axes, the hitbox, the groups, the notes and the box of controls; they come back when you close it.
 
-Para ver las texturas de un objeto, haz doble clic sobre él en la vista 3D. En negrita salen las que
-usa el modelo; doble clic en una miniatura la amplía.
+To see the textures of an object, double-click it in the 3D view. The ones the model uses
+are in bold; double-click a picture to enlarge it.
 
 ## Brush
 
-"Brush" (tecla X, o el icono del pincel, junto al de la cámara) pinta muchos objetos a la vez: un clic los reparte por el
-círculo y arrastrando se sigue pintando. El botón derecho sigue moviendo la cámara.
+"Brush" (X, or the brush icon, next to the camera) paints many objects at once: a click spreads them over the
+circle, and dragging keeps painting. The right button still moves the camera.
 
-- "Size" es el radio del círculo. La cantidad de cada objeto es la que va en un círculo entero, y "Strength", qué parte de ella se pone.
-- Un trazo no pinta dos veces el mismo sitio; otro trazo encima añade más. Ctrl+Z quita el trazo entero.
-- "Keep adding while held": con el botón apretado se siguen poniendo objetos dentro del círculo, los que diga "per second", también encima de lo ya pintado. Salen más los que tienen más cantidad; "Strength" no cuenta aquí.
-- "Random turn" gira cada objeto al azar. "Follow the slope" los inclina con el suelo: para basura o piedras, no para árboles.
-- "Group" pone todo lo pintado en un grupo: uno de los del mapa o "New group", que se crea con el primer trazo y recibe también los siguientes. Para empezar otro, se elige "New group" de nuevo. Cada objeto de la lista puede ir a otro grupo con su propio selector; en "Same as brush" va al del pincel.
-- "Add the selected ones" copia cada objeto con todo lo suyo: texturas, colores, textos, nota, "Static Object" y distancia de dibujado. El mismo modelo puede estar varias veces si no son iguales.
-- "Edit", en cada objeto, abre "Brush object", donde se cambia todo eso; en amarillo, si tiene algo puesto. "Textures, colors and text" abre el Texture Finder y sus cuadros, que ahí cambian el objeto del pincel y no lo seleccionado. Ctrl+Z no deshace estos cambios, y lo ya pintado no cambia.
-- La pestaña "Saved brushes" guarda el pincel con un nombre: sus ajustes y sus objetos con lo que llevan. Ahí se cargan, se renombran y se borran. Cada uno es un archivo de la carpeta `Brushes` del juego, que se puede copiar para compartirlo.
-- Los objetos del pincel no cuentan como suelo, así que no se apilan. El agua tampoco: se pinta en el fondo.
+- "Size" is the radius of the circle. The amount of each object is what goes in a whole circle, and "Strength", how much of it is placed.
+- A stroke does not paint the same place twice; another stroke on top adds more. Ctrl+Z removes the whole stroke.
+- "Keep adding while held": while you hold the button, more objects keep appearing inside the circle, as many as "per second" says, also over what is already painted. The ones with a larger amount appear more; "Strength" does not count here.
+- "Random turn" turns each object at random. "Follow the slope" leans them with the ground: for rubbish or rocks, not for trees.
+- "Group" puts everything you paint in a group: one of the map or "New group", which is created with the first stroke and also gets the following ones. To start another, choose "New group" again. Each object in the list can go to another group with its own selector; with "Same as brush" it goes to the one of the brush.
+- "Add the selected ones" copies each object with all it has: textures, colors, texts, note, "Static Object" and draw distance. The same model can be there several times if they are not equal.
+- "Edit", on each object, opens "Brush object", where you change all that; it is yellow if it has something set. "Textures, colors and text" opens the Texture Finder and its boxes, which there change the object of the brush and not the selection. Ctrl+Z does not undo these changes, and what is already painted does not change.
+- The "Saved brushes" tab saves the brush with a name: its settings and its objects with all they have. There you load, rename and delete them. Each one is a file in the `Brushes` folder of the game, which you can copy to share it.
+- The objects of the brush do not count as ground, so they do not pile up. Neither does water: it paints on the bottom.
 
 ## Path
 
-"Path" (tecla Z, o su icono, junto al del pincel) reparte objetos a lo largo de un camino: vallas, barandillas, farolas...
-Cada clic en el mapa marca un punto, y arrastrando uno se mueve. La vista enseña en azul cómo quedaría; Enter o "Create" lo
-crea, y Ctrl+Z quita el último punto o, si no hay, deshace el camino entero.
+"Path" (Z, or its icon, next to the brush) spreads objects along a path: fences, railings, lamps...
+Each click on the map marks a point, and dragging one moves it. The view shows in blue how it would look; Enter or "Create"
+creates it, and Ctrl+Z removes the last point or, if there is none, undoes the whole path.
 
-Con Shift, la línea es recta y se guía con la regla:
+With Shift, the line is straight and guided by the ruler:
 
-- Shift+clic marca el punto con una línea recta desde el anterior, aunque el camino sea curvo. Con Shift apretado ya se ve dónde quedaría.
-- Sin soltar el botón se lleva ese punto. Se alinea con los ejes (los del mapa o los que se hayan puesto) y a 45°, con el tramo anterior, con los demás puntos y con los objetos cercanos. La regla enseña lo que mide.
-- Shift+arrastrar un tramo recto lo mueve entero, sin girarlo; y un punto, lo ajusta igual. Con Ctrl, además, nada los atrae.
-- Shift+clic en el primer punto cierra el camino. En otro, cambia lo que llega a él de curvo a recto, o al revés.
-- Valen las opciones de la regla, como con los ejes: apagada, o sin que atraiga, la línea es recta pero va donde se suelte.
+- Shift+click marks the point with a straight line from the previous one, even if the path is curved. Holding Shift already shows where it would go.
+- Without releasing the button, you carry that point. It lines up with the axes (the ones of the map or the ones you have set) and at 45°, with the previous stretch, with the other points and with nearby objects. The ruler shows how long it is.
+- Shift+dragging a straight stretch moves the whole of it, without turning it; and a point is adjusted in the same way. With Ctrl too, nothing pulls them.
+- Shift+click on the first point closes the path. On another one, it changes what arrives at it from curved to straight, or back.
+- The options of the ruler apply, as with the axes: if it is off, or does not pull, the line is straight but goes where you release it.
 
-- "Pieces" son los objetos, en orden: al acabar la lista se empieza otra vez. "In a row" es cuántos seguidos de cada uno. "Add the selected ones" los copia con sus texturas, nota y propiedades.
-- "Edit", en cada pieza, le cambia texturas, color, texto, nota y propiedades antes de colocarla, como en el pincel.
-- "Direction", en cada pieza, elige hacia dónde mira, sin tocar las demás: "Along the path" gira con el camino, más los grados de "Turn"; "One direction", siempre el mismo ángulo; "At a point", hacia un punto que se marca en el mapa; "Random", cada una a su aire. Así puede haber farolas mirando a la calle entre árboles girados al azar.
-- "Spacing": "Joined" pone uno detrás de otro según lo que mide cada uno, con "Gap" metros entre ellos; "Distance", uno cada tantos metros; "Amount", tantos en todo el camino.
-- "To the side" los aparta de la línea y, con "Both sides", pone otra fila al otro lado. "Height" se suma a cada uno, y "Turn", a los que giran con el camino.
-- "Upwards" las coloca hacia arriba: "Stacked" encima pisos, tantos como "Levels", según lo que mide cada pieza y con "Gap" metros entre ellos; "Rising" pone cada una "Each one" metros más alta que la anterior, para escaleras. Para subirlas todas por igual está "Height".
-- "Fit to the path" pone el lado largo de la pieza a lo largo del camino y reparte lo que sobre o falte entre ellas, para que acaben justo en el último punto. Con "Straight", también en cada esquina. Si no caben enteras, se montan un poco.
-- "On the ground" sigue el terreno entre los puntos y "Lean on slopes" las inclina en las cuestas.
-- "Paths in the map" es la lista de los ya creados: ir a uno, cambiarlo o borrarlo. Si se ha movido entero, "Edit" lo encuentra en su sitio nuevo. Al aplicar los cambios se sustituyen todas sus piezas, también las que se hayan retocado a mano. Va en el `.map`, en una línea `// map path:`.
+The options of the panel:
 
-## Colores, textos y texturas
+- "Pieces" are the objects, in order: at the end of the list it starts again. "In a row" is how many of each one go together. "Add the selected ones" copies them with their textures, note and properties.
+- "Edit", on each piece, changes its textures, color, text, note and properties before placing it, as in the brush.
+- "Direction", on each piece, chooses where it looks, without touching the others: "Along the path" turns with the path, plus the degrees of "Turn"; "One direction", always the same angle; "At a point", towards a point you mark on the map; "Random", each one its own way. So you can have lamps looking at the street among trees turned at random.
+- "Spacing": "Joined" puts one after another by the size of each one, with "Gap" meters between them; "Distance", one every so many meters; "Amount", so many in the whole path.
+- "To the side" moves them away from the line and, with "Both sides", puts another row on the other side. "Height" is added to each one, and "Turn", to the ones that turn with the path.
+- "Upwards" places them going up: "Stacked" puts rows on top, as many as "Levels", by the size of each piece and with "Gap" meters between them; "Rising" puts each one "Each one" meters higher than the last, for stairs. To raise them all equally there is "Height".
+- "Fit to the path" puts the long side of the piece along the path and shares out what is left over or missing between them, so that they end exactly at the last point. With "Straight", also at each corner. If they do not fit whole, they overlap a little.
+- "On the ground" follows the terrain between the points and "Lean on slopes" tilts them on the slopes.
+- "Paths in the map" is the list of the ones already created: go to one, change it or delete it. If it was moved as a whole, "Edit" finds it in its new place. Applying the changes replaces all its pieces, also the ones you retouched by hand. It goes in the `.map`, in a `// map path:` line.
 
-Debajo de "Material index", "Color and text" cambia el index elegido de los objetos creados que estén seleccionados: el
-color de la textura y su opacidad, o un texto con su letra, tamaño, alineación, color y fondo. Con `{RRGGBB}` dentro del
-texto se cambia de color a mitad. "Image" es la resolución del texto; más alta, más nítido y letras más pequeñas.
+## Colors, texts and textures
 
-Encima, "Copy" y "Paste" copian todas las texturas, colores y textos de un objeto, también de los del mapa del juego, y
-los ponen en los objetos creados seleccionados. En otro modelo se aplican los index que tenga.
+Below "Material index", "Color and text" changes the chosen index of the created objects that are selected: the
+color of the texture and its opacity, or a text with its font, size, alignment, color and background. `{RRGGBB}` inside the
+text changes the color halfway. "Image" is the resolution of the text; higher is sharper, with smaller letters.
 
-Los colores de `SetObjectMaterial` y los textos de `SetObjectMaterialText` (y sus versiones `Dynamic`) se leen al
-importar, se ven en la vista 3D y se guardan con el mapa. Los colores con nombre (`#define`) se guardan con su valor.
-Como en el juego, un objeto con color pierde su iluminación propia, y el fondo de un texto solo es transparente si su
-color es exactamente 0: con `0x00FFFFFF` sale blanco opaco.
+Above it, "Copy" and "Paste" copy all the textures, colors and texts of an object, also of the ones of the map of the game, and
+put them on the selected created objects. On another model, the indexes it has are applied.
 
-## Luz del juego
+The colors of `SetObjectMaterial` and the texts of `SetObjectMaterialText` (and their `Dynamic` versions) are read when
+importing, are seen in the 3D view and are saved with the map. Colors with a name (`#define`) are saved as their value.
+As in the game, an object with a color loses its own lighting, and the background of a text is only transparent if its
+color is exactly 0: `0x00FFFFFF` comes out opaque white.
 
-La vista usa la luz del juego (`u_gamelight.pas`): la calcula con `data\timecyc.dat` para el clima y la hora elegidos
-en "Editor Options" > "Light and effects", los mismos números que `SetWeather` y `SetWorldTime`. Al apagar "Light of the
-game" vuelve la luz clara, más cómoda para trabajar en sitios oscuros. "Walls with Prelight Fix" imita esa modificación,
-que aclara las paredes 19353 a 19457; hay que apagarla si el juego no la lleva. Está ajustada con capturas de un interior
-con el clima 12 a las 12; en exteriores, la luz que llega del suelo es aproximada.
+## Light of the game
 
-El juego no dibuja las partes muy transparentes de un modelo, salvo en un interior distinto de 0 (`SetPlayerInterior`).
-Allí las mezcla con el cielo y tapan lo que tienen detrás: el haz de luz de la lámpara 945 parece blanco y sólido. Pasa
-lo mismo con una pared que lleva una textura de cristal: tras ella solo se ven los objetos sin texturas cambiadas y los
-de gran distancia, como el piso 19531. Para una ventana conviene un modelo que ya sea de cristal, como el 19325 o el 19466.
-"Faint parts, as in interiors" lo muestra igual con la cámara por encima de 900 de altura; hay que apagarla si el sitio
-usa el interior 0.
+The view uses the light of the game (`u_gamelight.pas`): it is worked out from `data\timecyc.dat` for the weather and the hour chosen
+in "Editor Options" > "Light and effects", the same numbers as `SetWeather` and `SetWorldTime`. Turning off "Light of the
+game" brings back the clear light, easier to work with in dark places. "Walls with Prelight Fix" imitates that mod,
+which makes walls 19353 to 19457 lighter; turn it off if your game does not have it. It is adjusted with screenshots of an interior
+with weather 12 at 12:00; outdoors, the light coming from the ground is approximate.
 
-## Mover y girar
+The game does not draw the very transparent parts of a model, except in an interior other than 0 (`SetPlayerInterior`).
+There it blends them with the sky and they cover what is behind: the beam of lamp 945 looks white and solid. The same
+happens with a wall that has a glass texture: behind it you only see the objects without changed textures and the ones
+with a large distance, like floor 19531. For a window, it is better to use a model that is already glass, like 19325 or 19466.
+"Faint parts, as in interiors" shows it in the same way with the camera above height 900; turn it off if the place
+uses interior 0.
 
-Lo seleccionado, uno o varios objetos, se mueve y se gira con sus ejes. Las flechas mueven en un eje (la punta suelta del otro lado hace lo mismo), los cuadrados en un plano y los anillos giran (el blanco, según
-se mira). Las flechas y los cuadrados salen siempre hacia el lado de la cámara. Con "Axis follows view", los ejes se ven
-en el punto de lo seleccionado más cercano al centro de la vista y se deslizan por él al mover la cámara; un punto blanco
-marca la posición del objeto, sobre la que gira. De los árboles y postes cuenta solo el tronco, también para la regla. Sin esa opción se quedan siempre ahí. Arrastrar fuera de los ejes no mueve nada. Al usar un eje se muestra su
-valor. Después de agarrarlo:
+## Move and rotate
 
-- Shift: el giro va de 5 en 5 grados; al mover, se pega a los objetos cercanos. Al bajar un solo objeto
-  hasta el suelo, toma además su inclinación.
-- Ctrl: 10 veces más lento.
+The selection, one or several objects, is moved and rotated with its axes. The arrows move along one axis (the loose tip on the other side does the same), the squares on a plane and the rings rotate (the white one, as
+you see it). The arrows and the squares always point to the side of the camera. With "Axis follows view", the axes are shown
+at the point of the selection closest to the center of the view and slide along it as you move the camera; a white dot
+marks the position of the object, around which it turns. Of trees and posts, only the trunk counts, also for the ruler. Without that option they always stay there. Dragging outside the axes moves nothing. While you use an axis, its
+value is shown. After grabbing it:
 
-Al mover algo hacia el borde de la vista, la cámara lo sigue.
+- Shift: rotation goes 5 by 5 degrees; when moving, it snaps to nearby objects. When a single object is lowered
+  to the ground, it also takes its slope.
+- Ctrl: 10 times slower.
 
-## Regla
+When you move something towards the edge of the view, the camera follows it.
 
-Regla (tecla R: al mover, siempre o apagada; también en "Editor Options"). Sale sola al mover, girar o crear algo:
+## Ruler
 
-- En blanco, lo que falta hasta lo primero que hay a cada lado y hasta el suelo, con una marca por unidad del
-  juego. En amarillo y con "=", si queda en medio de dos cosas o repite la separación que ya hay entre dos objetos iguales.
-- Una línea amarilla si el centro o un borde queda alineado con otro objeto, y una gris de puntos si le falta poco.
-  Siguen el giro de ese objeto: sirven también para filas en diagonal.
-- Al girar, los grados que hay hasta el objeto más cercano, o con cuál ha quedado alineado.
+The ruler (R: while moving, always or off; also in "Editor Options") appears on its own when you move, rotate or create something:
 
-Con "Align with the ruler" (el imán), lo que se arrastra se ajusta a esas líneas al pasar cerca. Ctrl lo suelta y Shift usa
-en su lugar el ajuste a objetos cercanos. Al girar cada objeto en su sitio (Ctrl+Shift) se ajusta el que esté más cerca de quedar
-alineado, y en él se ve el ángulo. Las guías salen de los objetos marcados en el cuadro de abajo a la izquierda.
+- In white, the free space up to the first thing on each side and down to the ground, with a mark for each unit of the
+  game. In yellow and with "=", if it is in the middle of two things or repeats the gap there already is between two equal objects.
+- A yellow line if the center or an edge lines up with another object, and a gray dotted one if it almost does.
+  They follow the rotation of that object: they also work for diagonal rows.
+- While rotating, the degrees to the nearest object, or which one it has lined up with.
 
-En "Editor Options" > "Axes and ruler" se elige cada parte por separado; de fábrica están todas. "Show on the ruler":
-distancia a los lados, altura hasta el suelo, líneas, separación repetida y ángulo al girar. "Magnet of the ruler": si
-atrae al mover y al girar. Clic derecho en una deja solo esa de su fila, y otra vez, todas. El imán no depende de lo que
-se ve: con todo lo de "Show" apagado sigue funcionando.
+With "Align with the ruler" (the magnet), what you drag goes to those lines when it passes near. Ctrl releases it and Shift uses
+the snap to nearby objects instead. When each object turns in its place (Ctrl+Shift), the one closest to lining
+up is adjusted, and the angle is shown on it. The guides come from the objects ticked in the box at the bottom left.
 
-## Selección múltiple y teclado
+In "Editor Options" > "Axes and ruler" you choose each part separately; all are on by default. "Show on the ruler":
+distance to the sides, height to the ground, lines, repeated spacing and angle while rotating. "Magnet of the ruler": whether it
+pulls while moving and while rotating. Right-click on one leaves only that one of its row, and again, all of them. The magnet does not depend on what
+you see: with everything in "Show" off it still works.
 
-Para seleccionar varios, mantén Shift y el botón izquierdo fuera de los ejes y pasa el cursor por encima. Si lo
-seleccionado son objetos creados, solo se añaden creados; si son del mapa, solo del mapa.
+## Multiple selection and keyboard
 
-Shift + doble clic en un objeto suma a la selección todos los de su mismo ID, estén o no a la vista, con esa misma separación.
-En un prefab, suma todos los de su nombre.
+To select several, hold Shift and the left button outside the axes and pass the cursor over them. If the
+selection is of created objects, only created ones are added; if it is of the map, only ones of the map.
 
-El cuadro de abajo a la izquierda recuerda los controles y permite elegir si se pega a los objetos
-creados, a los del mapa o a ambos.
+Shift + double click on an object adds to the selection all the ones with its same ID, in view or not, with that same separation.
+On a prefab, it adds all the ones with its name.
 
-Teclado: Ctrl+C copia, Ctrl+V pega en el mismo sitio, Supr borra, Ctrl+Z deshace y Ctrl+Y rehace
-(hasta que se cambie otra cosa). Q y E giran lo seleccionado 90° y -90° en horizontal (eje Z);
-con Shift, sobre el eje X, y con Ctrl, sobre el Y: los del mapa, como los anillos rojo y verde. Varios objetos giran juntos alrededor de su
-centro; arrastrando un anillo con Ctrl+Shift, cada uno gira en su sitio. "Object options" tiene un botón por eje: clic gira 90° y clic derecho, -90°.
-Ahí mismo, "Hide" (H) oculta lo seleccionado para trabajar con lo que tapa: no se ve ni se puede elegir, pero se guarda
-y se exporta igual. Mientras haya algo oculto, arriba sale "Hidden: X", junto al aviso del pivote. Shift+H, o un clic ahí, vuelve a mostrarlo todo; también se
-muestra al cerrar el mapa, al elegirlo en la lista de objetos creados o al deshacer algo suyo.
-Junto a "Menu", "Obj(s): X  Rem(s): X" dice cuántos objetos hay creados y cuántos del juego borrados; un clic abre "Placed", en el
+The box at the bottom left reminds you of the controls and lets you choose whether to snap to created objects,
+to the ones of the map or to both.
+
+Keyboard: Ctrl+C copies, Ctrl+V pastes in the same place, Del deletes, Ctrl+Z undoes and Ctrl+Y redoes
+(until something else is changed). Q and E turn the selection 90° and -90° horizontally (Z axis);
+with Shift, on the X axis, and with Ctrl, on the Y axis: the ones of the map, like the red and green rings. Several objects turn together around their
+center; dragging a ring with Ctrl+Shift, each one turns in its place. "Object options" has a button for each axis: click turns 90° and right-click, -90°.
+Right there, "Hide" (H) hides the selection so that you can work on what it covers: it is not seen and cannot be picked, but it is saved
+and exported all the same. While something is hidden, "Hidden: X" appears at the top, next to the pivot notice. Shift+H, or a click there, shows everything again; it is also
+shown when you close the map, choose it in the list of created objects or undo something of it.
+Next to "Menu", "Obj(s): X  Rem(s): X" says how many objects are created and how many of the game are removed; a click opens "Placed", in the
 "Object Finder".
 
-## Ejes propios y pivote
+## Your own axes and pivot
 
-El botón "Axes", junto a "Menu", pone los ejes en el ángulo de lo que se está construyendo, para trabajar en un mapeo que no va
-recto con el mapa. "Pick it in the view" lo toma de la vista: un clic en un borde (una pared, un bordillo; el más cercano al ratón se
-ve en amarillo) o una línea trazada arrastrando. También se puede escribir en grados, ajustar con los botones de 1 y 0,1, o tomar el
-del objeto seleccionado; con "Take the slope too", además su inclinación. Los siguen las flechas, los anillos, Q/E, lo que se pega con
-Shift, la regla y los pasos del panel del objeto. Los objetos y prefabs que se crean nacen con ese giro, y los del pincel sin
-"Random turn" también miran hacia ahí. Se guarda con el mapa, y N cambia entre esos ejes y los del mapa.
+The "Axes" button, next to "Menu", sets the axes at the angle of what you are building, to work on a map that is not
+straight with the one of the game. "Pick it in the view" takes it from the view: a click on an edge (a wall, a curb; the one closest to the mouse is
+shown in yellow) or a line drawn by dragging. You can also write it in degrees, adjust it with the buttons of 1 and 0.1, or take the
+one of the selected object; with "Take the slope too", its tilt as well. They are followed by the arrows, the rings, Q/E, what snaps with
+Shift, the ruler and the steps of the object panel. New objects and prefabs start with that rotation, and the ones of the brush without
+"Random turn" also face that way. It is saved with the map, and N switches between those axes and the ones of the map.
 
-Si es mejor seguir a un objeto concreto, "Set as pivot" (V), en "Object options", hace de lo seleccionado el pivote: queda con
-una caja naranja y los ejes toman su giro en vez del del mapa, se elija lo que se elija. Lo siguen las flechas, los anillos,
-Q/E, lo que se pega con Shift, la regla y los pasos del panel del objeto; al arrastrar se lee lo recorrido por ese eje. Vale
-también un objeto del juego. Con la casilla "Turn around the pivot" los giros son alrededor de él; sin ella, cada selección gira
-en su sitio. V otra vez lo quita. Mientras hay uno se ve "Pivot" arriba a la izquierda; un clic lleva la cámara hasta él. No se guarda con el mapa.
+If you would rather follow a specific object, "Set as pivot" (V), in "Object options", makes the selection the pivot: it gets
+an orange box and the axes take its rotation instead of the one of the map, whatever you select. It is followed by the arrows, the rings,
+Q/E, what snaps with Shift, the ruler and the steps of the object panel; while dragging you read how far it went along that axis. An object
+of the game works too. With "Turn around the pivot" ticked, rotations are around it; without it, each selection turns
+in its place. V again removes it. While there is one, "Pivot" is shown at the top left; a click takes the camera to it. It is not saved with the map.
 
-"Bring to camera" (Shift+C) trae lo seleccionado delante de la cámara, sin girarlo y conservando las distancias entre los objetos.
+"Bring to camera" (Shift+C) brings the selection in front of the camera, without turning it and keeping the distances between the objects.
 
-## Cámara y mapa del juego
+## Camera and map of the game
 
-Cámara: W, A, S y D la mueven despacio y a velocidad constante. Manteniendo Alt se mira con el ratón a esa
-misma velocidad; con el botón derecho, además, las teclas van más deprisa y aceleran, y con Ctrl aún más. En el panel de la cámara (tecla C),
-"Movement" cambia las dos velocidades, la aceleración y la sensibilidad del ratón, con la barra o escribiendo el número.
+Camera: W, A, S and D move it slowly and at a constant speed. Holding Alt, you look with the mouse at that
+same speed; with the right button, the keys also go faster and accelerate, and with Ctrl even more. In the camera panel (C),
+"Movement" changes both speeds, the acceleration and the mouse sensitivity, with the bar or by writing the number.
 
-La tecla M abre el mapa del juego: un clic lleva la cámara a ese punto. Los círculos amarillos son los lugares con
-objetos creados, con su número; un clic en uno lleva hasta ellos. En "Editor Options" > "World Map", y también en "New Map", se
-elige entre "Original", el mapa del juego, y "Realistic", el mundo visto desde arriba. El realista se dibuja la primera vez y queda
-en `editor_mod_worldmap.jpg`, junto al programa; para dibujarlo de nuevo, por ejemplo tras instalar un mod, borra ese archivo.
+M opens the map of the game: a click takes the camera to that point. The yellow circles are the places with
+created objects, with how many; a click on one takes you to them. In "Editor Options" > "World Map", and also in "New Map", you
+choose between "Original", the map of the game, and "Realistic", the world seen from above. The realistic one is drawn the first time and kept
+in `editor_mod_worldmap.jpg`, next to the program; to draw it again, for example after installing a mod, delete that file.
 
-La suavidad de la cámara se ajusta en las constantes de `u_freecamera.pas`.
+How smooth the camera is can be adjusted in the constants of `u_freecamera.pas`.
 
-El aspecto es común: colores y paneles en `u_overlay.pas`; botones, casillas, pestañas, ventanas y mensajes en `u_theme.pas`; animaciones en `u_motion.pas`.
+The look is shared: colors and panels in `u_overlay.pas`; buttons, check boxes, tabs, windows and messages in `u_theme.pas`; animations in `u_motion.pas`.
 
-## Para desarrollar
+## Translating the editor
 
-- El logo y el icono se dibujan en `logo.py`, que escribe `editor_mod.ico` y `logo_layers.bin`.
-- Para diseñar las ventanas en el IDE de Lazarus, instala antes los controles de `components/`.
+Each language is a `.po` file in `languages/`, which you can edit with [Poedit](https://poedit.net) or any text editor. To fix a text, change its `msgstr`. To add a language:
 
-### Publicar una versión
+1. Copy `pt_BR.po` with the code of yours (`es.po`) and, in its header, change `Language` and `X-Language-Name`, the name shown in the options.
+2. Translate each `msgstr`. What is empty is shown in English.
+3. Put the file in a `Languages` folder next to `editor_mod.exe` to try it: it appears in "Editor Options" > "Language", without building anything.
 
-El editor avisa de las versiones de GitHub y las instala (`u_updates.pas`). Para que lo haga con una nueva:
+Things to keep as they are: `%d`, `%s` and the like, in the same order (a text with different ones is not used); `%undo%` and other
+keys between `%`; the `~` of the tutorial cards; the spaces at the start and the end; and the `*` at the end of some texts. Most buttons have a fixed width, so keep them short.
 
-1. Sube el número en `editor_mod.lpi` y compila.
-2. Crea en GitHub la versión `vX.Y.Z`, con el mismo número, y un solo `.zip` con `editor_mod.exe`, `GTAINTERFACE.dll`, `newton.dll` y
-   `background.txd`, sin carpetas. Lo que escribas en ella es lo que se lee en el aviso.
+`python languages/update.py` adds the new texts of the code to every `.po`, removes the ones no longer used and warns about what is missing or wrong.
 
-### Diferencias internas con la versión Delphi
+For the language to come inside the program, add its file to `<Resources>` in `editor_mod.lpi`, as `LANG_ES`. In the code, every text of the interface is
+written in English inside `Tr('...')` (`u_lang.pas`).
 
-- Sin "Report a problem", que enviaba el usuario y el nombre del PC sin cifrar.
-- Sin "Test!", que abría el juego con el mapa cargado; en su lugar está "Texture Finder".
-- "Insert Object" se sustituye por "Object Finder". La tecla Insert sigue pidiendo un ID.
-- Se cierra con normalidad, sin matar procesos.
-- `Geometry.pas` está reescrita en Pascal puro; ya no hacen falta GLScene ni `EliRT.obj`.
+## For developers
+
+- The logo and the icon are drawn by `logo.py`, which writes `editor_mod.ico` and `logo_layers.bin`.
+- To design the windows in the Lazarus IDE, install the controls of `components/` first.
+
+### Publishing a version
+
+The editor tells about the versions on GitHub and installs them (`u_updates.pas`). For it to do so with a new one:
+
+1. Raise the number in `editor_mod.lpi` and build.
+2. Create the version `vX.Y.Z` on GitHub, with the same number, and a single `.zip` with `editor_mod.exe`, `GTAINTERFACE.dll`, `newton.dll` and
+   `background.txd`, without folders. What you write in it is what people read in the notice.
+
+### Internal differences from the Delphi version
+
+- No "Report a problem", which sent the user name and the name of the PC unencrypted.
+- No "Test!", which opened the game with the map loaded; "Texture Finder" is in its place.
+- "Insert Object" is replaced by "Object Finder". The Insert key still asks for an ID.
+- It closes normally, without killing processes.
+- `Geometry.pas` is rewritten in pure Pascal; GLScene and `EliRT.obj` are no longer needed.

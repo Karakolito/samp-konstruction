@@ -17,7 +17,7 @@ unit u_pathpanel;
 interface
 
 uses
-  Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme;
+  u_lang, Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme;
 
 const
   PIECE_ROWS = 3;
@@ -122,28 +122,28 @@ const
   LIST_MS     = 200;
   FAR_AWAY    = 150;      // de la camara: al cambiar un camino, va hasta el
 
-  SPACING_TEXT: array[TPathSpacing] of string = ('Joined', 'Distance', 'Amount');
-  SPACING_HINT: array[TPathSpacing] of string = (
+  SPACING_TEXT: array[TPathSpacing] of string = {tr} ('Joined', 'Distance', 'Amount');
+  SPACING_HINT: array[TPathSpacing] of string = {tr} (
     'One after another, by the size of each piece: fences, walls, rails',
     'One each so many meters: lamps, trees, bollards',
     'So many of them, evenly along the path');
-  SPACING_NAME: array[TPathSpacing] of string = ('Gap (m)', 'Every (m)', 'Pieces');
-  FIELD_NAME: array[TPathField] of string = ('', 'Height (m)', 'To the side (m)', 'Turn ('#$C2#$B0')', 'Levels', '');
-  UP_TEXT: array[TPathUp] of string = ('Flat', 'Stacked', 'Rising');
-  UP_HINT: array[TPathUp] of string = (
+  SPACING_NAME: array[TPathSpacing] of string = {tr} ('Gap (m)', 'Every (m)', 'Pieces');
+  FIELD_NAME: array[TPathField] of string = {tr} ('', 'Height (m)', 'To the side (m)', 'Turn ('#$C2#$B0')', 'Levels', '');
+  UP_TEXT: array[TPathUp] of string = {tr} ('Flat', 'Stacked', 'Rising');
+  UP_HINT: array[TPathUp] of string = {tr} (
     'All the pieces on the line',
     'More rows on top of the first, each piece over the same one: for tall walls',
     'Each piece higher than the one before: stairs and ramps');
-  UP_NAME: array[TPathUp] of string = ('', 'Gap (m)', 'Each one (m)');
-  FIELD_HINT: array[TPathField] of string = (
+  UP_NAME: array[TPathUp] of string = {tr} ('', 'Gap (m)', 'Each one (m)');
+  FIELD_HINT: array[TPathField] of string = {tr} (
     'Between one piece and the next, from one to the next, or how many on each side',
     'Added to each piece. Negative goes down',
     'Away from the line. With "Both sides", a row on each',
     'Added to each piece that turns with the path. "Direction" sets it for one of them',
     'How many rows, counting the first',
     'Between one row and the next, or how much higher each piece is. Negative goes down');
-  CHECK_TEXT: array[TPathCheck] of string = ('Follow the path', 'Lean on slopes', 'On the ground', 'Both sides', 'Fit to the path', 'Group them');
-  CHECK_HINT: array[TPathCheck] of string = (
+  CHECK_TEXT: array[TPathCheck] of string = {tr} ('Follow the path', 'Lean on slopes', 'On the ground', 'Both sides', 'Fit to the path', 'Group them');
+  CHECK_HINT: array[TPathCheck] of string = {tr} (
     'Pieces turn with the path. Without it all of them face the same way',
     'Pieces tilt when the path goes up or down. Without it they stand straight',
     'Follows the ground between the points. Without it, straight from the height of one point to the next',
@@ -187,10 +187,10 @@ constructor Twnd_path.Create(AOwner: TComponent);
 
 begin
   inherited Create(AOwner);
-  Title := 'Path';
+  Title := Tr('Path');
   FTabs := TDarkTabs.Make(Self, 28, TabChange);
-  FTabs.Add('Path');
-  FTabs.Add('Paths in the map');
+  FTabs.Add(Tr('Path'));
+  FTabs.Add(Tr('Paths in the map'));
   OnWheel := Scroll;
   FBody := Page;
   FList := Page;
@@ -219,23 +219,23 @@ var
 
 begin
   FStatus := Text(FBody, '', 2, 6, OVERLAY_DIM);
-  FMark   := Button(FBody, 'Mark points', 2, 28, 100, MarkClick, 'While it is on, a click on the map adds a point, and dragging a point moves it. With Shift, the line is straight and follows the ruler');
-  FUndo   := Button(FBody, 'Undo point', 107, 28, 100, UndoClick, 'Takes out the last one');
-  FClear  := Button(FBody, 'Clear', 212, 28, 100, ClearClick);
+  FMark   := Button(FBody, Tr('Mark points'), 2, 28, 100, MarkClick, Tr('While it is on, a click on the map adds a point, and dragging a point moves it. With Shift, the line is straight and follows the ruler'));
+  FUndo   := Button(FBody, Tr('Undo point'), 107, 28, 100, UndoClick, Tr('Takes out the last one'));
+  FClear  := Button(FBody, Tr('Clear'), 212, 28, 100, ClearClick);
 
-  FHead := Text(FBody, 'Pieces', 2, 60, OVERLAY_TEXT);
+  FHead := Text(FBody, Tr('Pieces'), 2, 60, OVERLAY_TEXT);
   FHead.Font.Style := [fsBold];
-  FHead.Hint       := 'They are placed in this order, and then again from the first';
+  FHead.Hint       := Tr('They are placed in this order, and then again from the first');
   FHead.ShowHint   := True;
-  with Text(FBody, 'In a row', 162, 60, OVERLAY_DIM, 'How many of that piece before the next one') do
+  with Text(FBody, Tr('In a row'), 162, 60, OVERLAY_DIM, Tr('How many of that piece before the next one')) do
   begin
     AutoSize  := False;
     Alignment := taRightJustify;
     SetBounds(212, 60, 100, 16);
   end;
-  Button(FBody, 'Add object'#$E2#$80#$A6, 2, 80, 152, AddClick);
-  Button(FBody, 'Add the selected ones', 160, 80, 152, AddSelectedClick,
-    'What is selected in the map, with its textures, colors, texts, note and properties');
+  Button(FBody, Tr('Add object'#$E2#$80#$A6), 2, 80, 152, AddClick);
+  Button(FBody, Tr('Add the selected ones'), 160, 80, 152, AddSelectedClick,
+    Tr('What is selected in the map, with its textures, colors, texts, note and properties'));
   for i := 0 to PIECE_ROWS - 1 do
     with FPieces[i] do
     begin
@@ -259,9 +259,9 @@ begin
       amount.MaxLength   := 2;
       amount.Color       := OVERLAY_BACK;
       more   := Button(back, '+', 252, 5, 20, StepClick);
-      remove := Button(back, #$C3#$97, 282, 5, 22, RemoveClick, 'Take it out');
-      edit := Button(back, 'Edit', 38, 31, 60, PieceEditClick, 'Its textures, color, text, note and properties, before placing it');
-      face := Button(back, '', 102, 31, 170, FaceClick, 'Where it looks: along the path, one direction, at a point or random');
+      remove := Button(back, #$C3#$97, 282, 5, 22, RemoveClick, Tr('Take it out'));
+      edit := Button(back, Tr('Edit'), 38, 31, 60, PieceEditClick, Tr('Its textures, color, text, note and properties, before placing it'));
+      face := Button(back, '', 102, 31, 170, FaceClick, Tr('Where it looks: along the path, one direction, at a point or random'));
       edit.Color   := OVERLAY_BACK;
       face.Color   := OVERLAY_BACK;
       edit.Tag     := i;
@@ -274,13 +274,13 @@ begin
       more.Tag     := i;
       remove.Tag   := i;
     end;
-  FEmpty := Text(FBody, 'None yet. Add a fence, a lamp...', 10, PIECES_TOP + 8, OVERLAY_DIM);
+  FEmpty := Text(FBody, Tr('None yet. Add a fence, a lamp...'), 10, PIECES_TOP + 8, OVERLAY_DIM);
   FMore  := Text(FBody, '', 2, PIECES_TOP + PIECE_ROWS * PIECE_H + 2, OVERLAY_DIM);
 
-  Text(FBody, 'Spacing', 2, SPACING_TOP + 3, OVERLAY_DIM);
+  Text(FBody, Tr('Spacing'), 2, SPACING_TOP + 3, OVERLAY_DIM);
   for spacing := Low(spacing) to High(spacing) do
   begin
-    FSpacing[Ord(spacing)] := Button(FBody, SPACING_TEXT[spacing], 80 + Ord(spacing) * 78, SPACING_TOP, 76, SpacingClick, SPACING_HINT[spacing]);
+    FSpacing[Ord(spacing)] := Button(FBody, Tr(SPACING_TEXT[spacing]), 80 + Ord(spacing) * 78, SPACING_TOP, 76, SpacingClick, Tr(SPACING_HINT[spacing]));
     FSpacing[Ord(spacing)].Tag := Ord(spacing);
   end;
   for field := Low(field) to High(field) do
@@ -290,39 +290,39 @@ begin
     if field >= pfLevels then
       y := UP_TOP + 27;
     if field = pfSpacing then
-      FSpacingName := Text(FBody, '', x, y + 2, OVERLAY_DIM, FIELD_HINT[field])
+      FSpacingName := Text(FBody, '', x, y + 2, OVERLAY_DIM, Tr(FIELD_HINT[field]))
     else if field = pfLevels then
-      FLevelsName := Text(FBody, FIELD_NAME[field], x, y + 2, OVERLAY_DIM, FIELD_HINT[field])
+      FLevelsName := Text(FBody, Tr(FIELD_NAME[field]), x, y + 2, OVERLAY_DIM, Tr(FIELD_HINT[field]))
     else if field = pfUp then
-      FUpName := Text(FBody, '', x, y + 2, OVERLAY_DIM, FIELD_HINT[field])
+      FUpName := Text(FBody, '', x, y + 2, OVERLAY_DIM, Tr(FIELD_HINT[field]))
     else
-      Text(FBody, FIELD_NAME[field], x, y + 2, OVERLAY_DIM, FIELD_HINT[field]);
+      Text(FBody, Tr(FIELD_NAME[field]), x, y + 2, OVERLAY_DIM, Tr(FIELD_HINT[field]));
     FFields[field] := NewEdit(FBody, x + 92, y, 56, FieldExit);
     FFields[field].Tag      := Ord(field);
-    FFields[field].Hint     := FIELD_HINT[field];
+    FFields[field].Hint     := Tr(FIELD_HINT[field]);
     FFields[field].ShowHint := True;
     FFields[field].OnChange := FieldChange;
   end;
 
-  Text(FBody, 'Upwards', 2, UP_TOP + 3, OVERLAY_DIM);
+  Text(FBody, Tr('Upwards'), 2, UP_TOP + 3, OVERLAY_DIM);
   for up := Low(up) to High(up) do
   begin
-    FUp[Ord(up)] := Button(FBody, UP_TEXT[up], 80 + Ord(up) * 78, UP_TOP, 76, UpClick, UP_HINT[up]);
+    FUp[Ord(up)] := Button(FBody, Tr(UP_TEXT[up]), 80 + Ord(up) * 78, UP_TOP, 76, UpClick, Tr(UP_HINT[up]));
     FUp[Ord(up)].Tag := Ord(up);
   end;
 
-  Text(FBody, 'Line', 2, LINE_TOP + 3, OVERLAY_DIM);
-  FLine[1] := Button(FBody, 'Smooth curve', 80, LINE_TOP, 115, LineClick);
-  FLine[0] := Button(FBody, 'Straight', 197, LINE_TOP, 115, LineClick);
+  Text(FBody, Tr('Line'), 2, LINE_TOP + 3, OVERLAY_DIM);
+  FLine[1] := Button(FBody, Tr('Smooth curve'), 80, LINE_TOP, 115, LineClick);
+  FLine[0] := Button(FBody, Tr('Straight'), 197, LINE_TOP, 115, LineClick);
   FLine[1].Tag := 1;
 
   for check := Low(check) to High(check) do
   begin
-    FChecks[check] := TDarkCheck.Make(FBody, CHECK_TEXT[check], 2 + 160 * (Ord(check) mod 2), CHECKS_TOP + 24 * (Ord(check) div 2), 150, CheckChange);
-    FChecks[check].Hint     := CHECK_HINT[check];
+    FChecks[check] := TDarkCheck.Make(FBody, Tr(CHECK_TEXT[check]), 2 + 160 * (Ord(check) mod 2), CHECKS_TOP + 24 * (Ord(check) div 2), 150, CheckChange);
+    FChecks[check].Hint     := Tr(CHECK_HINT[check]);
     FChecks[check].ShowHint := True;
   end;
-  FCreate := Button(FBody, 'Create', 2, CREATE_TOP, 310, CreateClick);
+  FCreate := Button(FBody, Tr('Create'), 2, CREATE_TOP, 310, CreateClick);
   FCreate.Height     := 24;
   FCreate.Font.Style := [fsBold];
 end;
@@ -343,9 +343,9 @@ begin
       name.AutoSize := False;
       name.SetBounds(8, 5, 98, 16);
       count := Text(back, '', 110, 5, OVERLAY_DIM);
-      go     := Button(back, 'Go to', 186, 2, 46, GoClick, 'Selects it and takes the camera there');
-      edit   := Button(back, 'Edit', 236, 2, 42, EditClick, 'Change its points, its pieces or its settings');
-      remove := Button(back, #$C3#$97, 282, 2, 22, DeleteClick, 'Delete all its pieces');
+      go     := Button(back, Tr('Go to'), 186, 2, 46, GoClick, Tr('Selects it and takes the camera there'));
+      edit   := Button(back, Tr('Edit'), 236, 2, 42, EditClick, Tr('Change its points, its pieces or its settings'));
+      remove := Button(back, #$C3#$97, 282, 2, 22, DeleteClick, Tr('Delete all its pieces'));
       go.Color     := OVERLAY_BACK;
       edit.Color   := OVERLAY_BACK;
       remove.Color := OVERLAY_BACK;
@@ -353,7 +353,7 @@ begin
       edit.Tag   := i;
       remove.Tag := i;
     end;
-  FNone := Text(FList, 'No paths in this map yet.', 10, 14, OVERLAY_DIM);
+  FNone := Text(FList, Tr('No paths in this map yet.'), 10, 14, OVERLAY_DIM);
   FMorePaths := Text(FList, '', 2, 12 + PATH_ROWS * PATH_H, OVERLAY_DIM);
 end;
 
@@ -445,11 +445,11 @@ var
       MarkButton(button, active);
   end;
 
-  function Several(n: integer; const word_: string): string;
+  function Several(n: integer; const one, more: string): string;
   begin
-    Result := IntToStr(n) + ' ' + word_;
+    Result := one;
     if n <> 1 then
-      Result := Result + 's';
+      Result := Format(more, [n]);
   end;
 
 begin
@@ -461,28 +461,28 @@ begin
   end;
   if wnd_pathface <> nil then
     wnd_pathface.Sync;
-  clear_  := 'Clear';
-  create_ := 'Create';
+  clear_  := Tr('Clear');
+  create_ := Tr('Create');
   with PathMaker do
   begin
     if Length(Points) >= 2 then
     begin
-      status := Several(Length(Points), 'point') + ' '#$C2#$B7' ' + Format('%.1f m', [Long_]) + ' '#$C2#$B7' ' + Several(Length(Pieces), 'piece');
+      status := Several(Length(Points), Tr('1 point'), Tr('%d points')) + ' '#$C2#$B7' ' + Format('%.1f m', [Long_]) + ' '#$C2#$B7' ' + Several(Length(Pieces), Tr('1 piece'), Tr('%d pieces'));
       if TooMany then
-        status := status + ', no more fit';
+        status := status + Tr(', no more fit');
       if Length(Kinds) = 0 then
-        status := 'Now add at least one piece.';
+        status := Tr('Now add at least one piece.');
     end
     else if Marking = False then
-      status := 'Press "Mark points" to mark the path on the map.'
+      status := Tr('Press "Mark points" to mark the path on the map.')
     else if Length(Points) = 1 then
-      status := '1 point. Click on the map to mark the next one.'
+      status := Tr('1 point. Click on the map to mark the next one.')
     else
-      status := 'Click on the map to mark at least two points.';
+      status := Tr('Click on the map to mark at least two points.');
     if Editing <> nil then
     begin
-      clear_  := 'Cancel';
-      create_ := 'Apply to ' + PathName(Editing);
+      clear_  := Tr('Cancel');
+      create_ := Tr('Apply to ') + PathName(Editing);
     end;
     Mark(FMark, Marking);
     Mark(FCreate, (Length(Points) >= 2) and (Length(Kinds) > 0));
@@ -515,7 +515,7 @@ begin
     begin
       for i := 0 to High(FSpacing) do
         MarkButton(FSpacing[i], i = Ord(spacing));
-      FSpacingName.Caption := SPACING_NAME[spacing];
+      FSpacingName.Caption := Tr(SPACING_NAME[spacing]);
       case spacing of
         psJoined: FFields[pfSpacing].Text := NumberText(gap);
         psEvery:  FFields[pfSpacing].Text := NumberText(every);
@@ -526,7 +526,7 @@ begin
       FFields[pfTurn].Text   := NumberText(turn);
       for i := 0 to High(FUp) do
         MarkButton(FUp[i], i = Ord(up));
-      FUpName.Caption := UP_NAME[up];
+      FUpName.Caption := Tr(UP_NAME[up]);
       FLevelsName.Visible := up = puStacked;
       FUpName.Visible     := up <> puFlat;
       FFields[pfLevels].Visible := up = puStacked;
@@ -684,12 +684,12 @@ begin
       if face.Font.Color <> OVERLAY_MARK then
         face.Color := OVERLAY_BACK;
     end;
-  FHead.Caption := 'Pieces';
+  FHead.Caption := Tr('Pieces');
   if count > 1 then
-    FHead.Caption := Format('Pieces (%d), in this order', [count]);
+    FHead.Caption := Format(Tr('Pieces (%d), in this order'), [count]);
   FEmpty.Visible := count = 0;
   FMore.Visible  := count > PIECE_ROWS;
-  FMore.Caption  := Format('%d to %d of %d. The mouse wheel shows the rest.', [FFirst + 1, FFirst + PIECE_ROWS, count]);
+  FMore.Caption  := Format(Tr('%d to %d of %d. The mouse wheel shows the rest.'), [FFirst + 1, FFirst + PIECE_ROWS, count]);
 end;
 
 procedure Twnd_path.PaintImage(Sender: TObject);
@@ -711,10 +711,10 @@ var
 begin
   if Length(PathMaker.Kinds) >= MAX_KINDS then
   begin
-    ShowToast(Format('A path holds up to %d different pieces', [MAX_KINDS]));
+    ShowToast(Format(Tr('A path holds up to %d different pieces'), [MAX_KINDS]));
     exit;
   end;
-  id := ChooseObject('Add a piece to the path');
+  id := ChooseObject(Tr('Add a piece to the path'));
   BackToView;
   if (id < 0) or (PathMaker.Add(id, 1) = False) then
     exit;
@@ -741,11 +741,11 @@ begin
   PathMaker.AllowSame := True;
   BackToView;
   if GtaEditor.lb_selection.Items.Count = 0 then
-    ShowToast('Nothing is selected in the map')
+    ShowToast(Tr('Nothing is selected in the map'))
   else if (added = 0) and (Length(PathMaker.Kinds) >= MAX_KINDS) then
-    ShowToast(Format('A path holds up to %d different pieces', [MAX_KINDS]))
+    ShowToast(Format(Tr('A path holds up to %d different pieces'), [MAX_KINDS]))
   else if added = 0 then
-    ShowToast('There is nothing new to add to the path')
+    ShowToast(Tr('There is nothing new to add to the path'))
   else
   begin
     FFirst := MAX_KINDS;
@@ -849,13 +849,13 @@ begin
       Put(name, PathName(Paths[FLive[FFirstPath + i]]));
       n := PathCount(Paths[FLive[FFirstPath + i]]);
       if n = 1 then
-        Put(count, '1 piece')
+        Put(count, Tr('1 piece'))
       else
-        Put(count, Format('%d pieces', [n]));
+        Put(count, Format(Tr('%d pieces'), [n]));
     end;
   FNone.Visible := FLive = nil;
   FMorePaths.Visible := Length(FLive) > PATH_ROWS;
-  Put(FMorePaths, Format('%d to %d of %d. The mouse wheel shows the rest.', [FFirstPath + 1, FFirstPath + PATH_ROWS, Length(FLive)]));
+  Put(FMorePaths, Format(Tr('%d to %d of %d. The mouse wheel shows the rest.'), [FFirstPath + 1, FFirstPath + PATH_ROWS, Length(FLive)]));
 end;
 
 procedure Twnd_path.GoClick(Sender: TObject);

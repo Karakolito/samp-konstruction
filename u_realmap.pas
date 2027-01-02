@@ -13,7 +13,7 @@ unit u_realmap;
 interface
 
 uses
-  Classes, SysUtils, Math, Graphics, Controls, Forms;
+  u_lang, Classes, SysUtils, Math, Graphics, Controls, Forms;
 
 // La imagen, que no hay que liberar, o nil si no se ha podido dibujar. El progreso se ve en
 // el centro de view. Necesita el juego cargado.
@@ -260,8 +260,8 @@ begin
     if view <> nil then
     begin
       card := TLoadingCard.Create(nil);
-      card.Head   := 'Drawing the realistic map';
-      card.Detail := 'Only this time: it is kept for the next ones.';
+      card.Head   := Tr('Drawing the realistic map');
+      card.Detail := Tr('Only this time: it is kept for the next ones.');
       card.ShowOver(view);
     end;
     glViewport(0, 0, side * detail, side * detail);

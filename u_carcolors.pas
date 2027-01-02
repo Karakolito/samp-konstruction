@@ -8,7 +8,7 @@ unit u_carcolors;
 interface
 
 uses
-  Classes, SysUtils, Math, Graphics, Controls, StdCtrls, ExtCtrls, u_overlay;
+  u_lang, Classes, SysUtils, Math, Graphics, Controls, StdCtrls, ExtCtrls, u_overlay;
 
 type
   Twnd_carcolors = class(TOverlayPanel)
@@ -39,7 +39,7 @@ uses
 const
   COLUMNS = 16;
   CELL    = 19;
-  NAMES: array[1..2] of string = ('Primary', 'Secondary');
+  NAMES: array[1..2] of string = {tr} ('Primary', 'Secondary');
 
 // Filas que ocupan los colores de carcols.dat.
 function rowcount: integer;
@@ -52,7 +52,7 @@ var
   k, y: integer;
 begin
   inherited Create(AOwner);
-  Title := 'Car Colors';
+  Title := Tr('Car Colors');
 
   FBody := TPanel.Create(Self);
   FBody.Parent := Self;
@@ -69,7 +69,7 @@ begin
     FTexts[k].Parent := FBody;
     FTexts[k].SetBounds(2, y + 2, 150, 16);
 
-    FRandom[k] := MakeButton(FBody, 'Random', RandomClick);
+    FRandom[k] := MakeButton(FBody, Tr('Random'), RandomClick);
     FRandom[k].Tag := k;
     FRandom[k].SetBounds(COLUMNS * CELL - 64, y, 64, 20);
 
@@ -113,9 +113,9 @@ begin
       continue;
     FColors[k] := color;
     if color = -1 then
-      FTexts[k].Caption := NAMES[k] + ': random'
+      FTexts[k].Caption := Tr(NAMES[k]) + Tr(': random')
     else
-      FTexts[k].Caption := NAMES[k] + ': ' + IntToStr(color);
+      FTexts[k].Caption := Tr(NAMES[k]) + ': ' + IntToStr(color);
     MarkButton(FRandom[k], color = -1);
     FGrids[k].Invalidate;
   end;

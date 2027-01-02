@@ -19,7 +19,7 @@ unit u_materials;
 interface
 
 uses
-  Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls, OpenGL12, RenderWareDFF,
+  u_lang, Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls, OpenGL12, RenderWareDFF,
   u_Objects, u_overlay, u_theme, u_objfinder;
 
 const
@@ -1420,12 +1420,12 @@ var
   foot: TPanel;
 begin
   inherited Create(AOwner);
-  Title := 'Material index';
+  Title := Tr('Material index');
   Hover := -1;
   Attach;
-  reset := AddButton('Reset', ResetClick);
-  reset.Width := 46;
-  all := AddButton('Reset All', ResetAllClick);
+  reset := AddButton(Tr('Reset'), ResetClick);
+  FitButton(reset, 46);
+  all := AddButton(Tr('Reset All'), ResetAllClick);
   all.AnchorSideLeft.Control := reset;
   all.BorderSpacing.Left := 4;
 
@@ -1435,7 +1435,7 @@ begin
   foot.Height      := FOOTER;
   foot.BevelOuter  := bvNone;
   foot.ParentColor := True;
-  FHide := MakeButton(foot, 'Invisible', HideClick);
+  FHide := MakeButton(foot, Tr('Invisible'), HideClick);
   FHide.AnchorSide[akRight].Control := foot;
   FHide.AnchorSide[akRight].Side    := asrBottom;
   FHide.Anchors := [akLeft, akTop, akRight];
@@ -1545,12 +1545,12 @@ begin
     glids[i]    := 0;
   end;
   FCount   := 0;
-  FMessage := 'Loading the model...';
+  FMessage := Tr('Loading the model...');
   model    := ModelOf(inst);
 
   if model <> nil then
   begin
-    FMessage := 'This model has no materials.';
+    FMessage := Tr('This model has no materials.');
     names := TStringList.Create;
     if inst = FGuest then
       list := FGuestModel.Textures
@@ -1577,21 +1577,21 @@ begin
     k := inst.newmaterials[i].index;
     if k >= FCount then
       continue;
-    FNotes[k]  := 'changed';
+    FNotes[k]  := Tr('changed');
     FColors[k] := MaterialTint(inst.newmaterials[i]);
     if inst.newmaterials[i].text <> '' then
     begin
-      FNotes[k] := 'text';
+      FNotes[k] := Tr('text');
       FColors[k] := 0;
       FNames[k] := PlainText(inst.newmaterials[i].text);
       glids[k]  := MaterialGL(inst.newmaterials[i]);
     end
     else if inst.newmaterials[i].model < 0 then
-      FNotes[k] := 'color'
+      FNotes[k] := Tr('color')
     else if IsHidden(inst.newmaterials[i]) then
     begin
       FNames[k]  := HIDDEN_TEXTURE;
-      FNotes[k]  := 'not visible';
+      FNotes[k]  := Tr('not visible');
       FColors[k] := 0;
       glids[k]   := 0;   // sin miniatura
     end
@@ -1657,7 +1657,7 @@ begin
       Font.Style := [];
       text := FNames[i];
       if text = '' then
-        text := '(no texture)';
+        text := Tr('(no texture)');
       if FNotes[i] <> '' then
       begin
         TextOut(72, y + 5, text);
@@ -1735,16 +1735,16 @@ begin
   if done = 0 then
   begin
     if material.index = ALL_INDEXES then
-      ShowToast('No textures to reset')
+      ShowToast(Tr('No textures to reset'))
     else if remove then
-      ShowToast(Format('Index %d has its original texture', [material.index]))
+      ShowToast(Format(Tr('Index %d has its original texture'), [material.index]))
     else
-      ShowToast('Original map objects cannot be retextured');
+      ShowToast(Tr('Original map objects cannot be retextured'));
   end
   else if material.index = ALL_INDEXES then
-    ShowToast('All textures reset')
+    ShowToast(Tr('All textures reset'))
   else if remove then
-    ShowToast(Format('Index %d reset', [material.index]))
+    ShowToast(Format(Tr('Index %d reset'), [material.index]))
   else if done = 1 then
     ShowToast(Format('%s on index %d', [material.texture, material.index]))
   else
@@ -1848,11 +1848,11 @@ begin
   done   := Edit(PutTexture, '');
   Result := done > 0;
   if done = 0 then
-    ShowToast('Original map objects cannot be retextured')
+    ShowToast(Tr('Original map objects cannot be retextured'))
   else if done = 1 then
-    ShowToast(Format('%s on index %d', [texture, Index]))
+    ShowToast(Format(Tr('%s on index %d'), [texture, Index]))
   else
-    ShowToast(Format('%s on index %d of %d objects', [texture, Index, done]));
+    ShowToast(Format(Tr('%s on index %d of %d objects'), [texture, Index, done]));
 end;
 
 procedure Twnd_materials.CopyFormat;
@@ -1903,7 +1903,7 @@ begin
   finally
     names.Free;
   end;
-  ShowToast('Copied the textures and colors of ' + obj.ModelName);
+  ShowToast(Tr('Copied the textures and colors of ') + obj.ModelName);
 end;
 
 procedure Twnd_materials.PasteFormat;
@@ -1916,7 +1916,7 @@ var
 begin
   if FCopiedId = 0 then
   begin
-    ShowToast('Nothing copied yet: select an object and press Copy');
+    ShowToast(Tr('Nothing copied yet: select an object and press Copy'));
     exit;
   end;
   done := 0;
@@ -1951,11 +1951,11 @@ begin
   GtaEditor.makeundogroup;
 
   if done = 0 then
-    ShowToast('Original map objects cannot be retextured')
+    ShowToast(Tr('Original map objects cannot be retextured'))
   else if done = 1 then
-    ShowToast('Textures and colors pasted')
+    ShowToast(Tr('Textures and colors pasted'))
   else
-    ShowToast(Format('Textures and colors pasted on %d objects', [done]));
+    ShowToast(Format(Tr('Textures and colors pasted on %d objects'), [done]));
 end;
 
 // Si el index elegido del objeto activo es invisible.
@@ -1993,11 +1993,11 @@ begin
     exit;
   FHiding := IndexHidden = False;
   if Edit(PutHidden, '') = 0 then
-    ShowToast('Original map objects cannot be retextured')
+    ShowToast(Tr('Original map objects cannot be retextured'))
   else if FHiding then
-    ShowToast(Format('Index %d is now invisible', [Index]))
+    ShowToast(Format(Tr('Index %d is now invisible'), [Index]))
   else
-    ShowToast(Format('Index %d is visible again', [Index]));
+    ShowToast(Format(Tr('Index %d is visible again'), [Index]));
 end;
 
 procedure Twnd_materials.ResetClick(Sender: TObject);

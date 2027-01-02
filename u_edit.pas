@@ -39,7 +39,7 @@ unit u_edit;
 interface
 
 uses
-	Windows, LCLType, Messages, SysUtils, Classes, Graphics,
+	u_lang, Windows, LCLType, Messages, SysUtils, Classes, Graphics,
   Controls, Forms, Dialogs, StdCtrls, ExtCtrls, ThdTimer,
   ComCtrls, Buttons, clipbrd, Math,
   gtadll,
@@ -66,7 +66,7 @@ const
 	hl_novertexl = 2;
 
 	HIDDEN_COLOR = TColor($00F0B060);   // BGR: el punto del aviso de objetos ocultos
-	editor_regkey = 'SOFTWARE\JernejL\SAMP-MAPED\';
+	editor_regkey = EDITOR_KEY;
 
 type
 
@@ -862,7 +862,7 @@ uses LazFileUtils, u_lights, u_fullscreen, u_zones, u_workaxes, u_tutorial, u_ax
 const
   CLICK_SLACK = 4;   // pixeles que puede moverse el raton en un clic
 
-  RULER_TEXTS: array[TRulerMode] of string = ('off', 'while moving', 'always');
+  RULER_TEXTS: array[TRulerMode] of string = {tr} ('off', 'while moving', 'always');
 
 function CreateGlRotateMatrix(angle, x, y, z: single): TMatrix;
 var
@@ -1428,11 +1428,11 @@ end;
 function TGtaEditor.selectionname(count, id: integer): string;
 begin
   if (count > 1) and (PrefabSelected > 0) then
-    Result := PlacedName(PrefabSelected) + ' (prefab)'
+    Result := PlacedName(PrefabSelected) + Tr(' (prefab)')
   else if count > 1 then
-    Result := format('%d objects', [count])
+    Result := format(Tr('%d objects'), [count])
   else if id = SKIN_ID then
-    Result := 'raw position'
+    Result := Tr('raw position')
   else if findIDE(id, False) <> nil then
     Result := format('%s (%d)', [findIDE(id, False).ModelName, id])
   else
@@ -3594,7 +3594,7 @@ end; // not picking: water.
       hovername := PlacedName(prefabhover) + '  '#$C2#$B7'  ' + hovername
     else if PlacedName(prefabhover) <> '' then
     begin
-      hovername  := PlacedName(prefabhover) + ' (prefab)';
+      hovername  := PlacedName(prefabhover) + Tr(' (prefab)');
       hovercolor := $F2F2F2;
     end;
     if cleanview = False then
@@ -3789,7 +3789,7 @@ begin
     begin
       loadcard.Hide;
       gamemissing := True;
-      ShowMessage('You have to manually copy the program files to the directory where you installed your gta-sa.');
+      ShowMessage(Tr('You have to manually copy the program files to the directory where you installed your gta-sa.'));
       exit;
     end;
   end;
@@ -3803,7 +3803,7 @@ begin
   else
   begin
     loadcard.Hide;
-    ShowMessage('You cannot use the editor while game is running - close gta-sa, and try again.');
+    ShowMessage(Tr('You cannot use the editor while game is running - close gta-sa, and try again.'));
     exit;
   end;
 
@@ -3869,7 +3869,7 @@ begin
 
     if trim(textparser.indexed(0)) <> '' then
     begin
-      loadcard.Detail := 'Section: ' + textparser.indexed(0) + ' File: ' + textparser.indexed(1);
+      loadcard.Detail := Tr('Section: ') + textparser.indexed(0) + Tr(' File: ') + textparser.indexed(1);
 			breathe;
       city.loadfile(textparser.indexed(0), working_gta_dir + '\' + textparser.indexed(1), False);
     end;
@@ -3883,7 +3883,7 @@ begin
 
     if trim(textparser.indexed(0)) <> '' then
     begin
-      loadcard.Detail := 'Section: ' + textparser.indexed(0) + ' File: ' + textparser.indexed(1);
+      loadcard.Detail := Tr('Section: ') + textparser.indexed(0) + Tr(' File: ') + textparser.indexed(1);
 			breathe;
       city.loadfile(textparser.indexed(0), working_gta_dir + '\' + textparser.indexed(1), False);
     end;
@@ -3899,7 +3899,7 @@ begin
     if (City.imgfile[j] = '') then
       continue;
 
-    loadcard.Detail := 'Loading IPL info from: ' + extractfilename(City.imgfile[j]);
+    loadcard.Detail := Tr('Loading IPL info from: ') + extractfilename(City.imgfile[j]);
     application.ProcessMessages;
 
     switch2img(j);
@@ -3915,7 +3915,7 @@ begin
       if pos('.ipl', City.imglist[j][i]) <> 0 then
       if done.IndexOf(City.imglist[j][i]) = -1 then
       begin
-        loadcard.Detail := 'Loading IPL info from: ' + extractfilename(City.imgfile[j]) + ', parsing IPL: ' + City.imglist[j].Strings[i];
+        loadcard.Detail := Tr('Loading IPL info from: ') + extractfilename(City.imgfile[j]) + Tr(', parsing IPL: ') + City.imglist[j].Strings[i];
         log.Add(loadcard.Detail);
         breathe;
 
@@ -3930,7 +3930,7 @@ begin
   IMGLoadImg(PChar(city.imgfile[0]));
   lastimg := 0;
 
-  loadcard.Detail := 'Processing LOD hierarchy';
+  loadcard.Detail := Tr('Processing LOD hierarchy');
   application.ProcessMessages;
 
   for i := 0 to high(city.ipl) do
@@ -3941,7 +3941,7 @@ begin
 
   // create a ide index to more easily manage the ide to coll & other references
 
-  loadcard.Detail := 'Building IDE index...';
+  loadcard.Detail := Tr('Building IDE index...');
   application.ProcessMessages;
 
   for iide := 0 to high(city.IDE) do
@@ -3957,7 +3957,7 @@ begin
     if (City.imgfile[j] = '') then
       continue;
 
-    loadcard.Detail := 'Loading COLL info from: ' + extractfilename(City.imgfile[j]);
+    loadcard.Detail := Tr('Loading COLL info from: ') + extractfilename(City.imgfile[j]);
     application.ProcessMessages;
 
 		switch2img(j);
@@ -3978,7 +3978,7 @@ begin
 
       if lowercase(extractfileext(City.imglist[j].Strings[i])) = '.col' then
       begin
-        loadcard.Detail := 'Loading COLL info from: ' + extractfilename(City.imgfile[j]) + ', parsing collection: ' + City.imglist[j].Strings[i];
+        loadcard.Detail := Tr('Loading COLL info from: ') + extractfilename(City.imgfile[j]) + Tr(', parsing collection: ') + City.imglist[j].Strings[i];
         log.Add(loadcard.Detail);
         breathe;
         city.loadcolldata(i, j);
@@ -4016,7 +4016,7 @@ begin
   backgroundtxd := IsTextureLoaded('background');
 
   loadcard.Position := 0;
-  loadcard.Detail   := 'Loaded.';
+  loadcard.Detail   := Tr('Loaded.');
 
   GtaDatDataList.Clear;
   DefaultDatDataList.Clear;
@@ -4087,14 +4087,14 @@ begin
 	Buffer:= glGetString(GL_RENDERER);
 
 	if (Buffer = 'GDI Generic') then begin
-		showmessage('Please install proper drivers for your graphics card from your card''s manufacturer (and not microsoft driver). Google will help you in achieving this task.' + buffer);
+		showmessage(Tr('Please install proper drivers for your graphics card from your card''s manufacturer (and not microsoft driver). Google will help you in achieving this task.') + buffer);
 		halt;
 	end;
 
 	Buffer:= glGetString(GL_Vendor);
 
 	if (Buffer = 'Microsoft Corporation') then begin
-		showmessage('Please install proper drivers for your graphics card from your card''s manufacturer (and not microsoft driver). Google will help you in achieving this task.' + buffer);
+		showmessage(Tr('Please install proper drivers for your graphics card from your card''s manufacturer (and not microsoft driver). Google will help you in achieving this task.') + buffer);
 		halt;
 	end;
 
@@ -4190,7 +4190,7 @@ begin
 
   Session.Tick;
   if loadnext.Count > 0 then
-    fpstext := format('%d FPS - loading %d', [fpsclock, loadnext.Count])
+    fpstext := format(Tr('%d FPS - loading %d'), [fpsclock, loadnext.Count])
   else
     fpstext := format('%d FPS', [fpsclock]);
   fpsclock := 0;
@@ -4275,7 +4275,7 @@ begin
 
 
     except
-      ShowMessage('You probably tried to use the editor while game locked the files in background - this doesn''t work, it can''t work so don''t try it again.');
+      ShowMessage(Tr('You probably tried to use the editor while game locked the files in background - this doesn''t work, it can''t work so don''t try it again.'));
     end;
 
     //      if newobj.model.loaded = False then
@@ -4535,11 +4535,11 @@ function undoname(const line: string): string;
 begin
   Result := copy(line, LastDelimiter(',', line) + 1, 100);
   if Result = 'added object' then
-    Result := 'object added'
+    Result := Tr('object added')
   else if Result = 'deleted object' then
-    Result := 'object deleted'
+    Result := Tr('object deleted')
   else
-    Result := 'object edited';
+    Result := Tr('object edited');
 end;
 
 procedure TGtaEditor.FormKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
@@ -4726,7 +4726,7 @@ begin
         else if hasopenmap then
           mi_exportmapClick(nil)
         else
-          ShowToast('There is no map to export');
+          ShowToast(Tr('There is no map to export'));
       hkSave:
         if hasopenmap then
           mi_savemapClick(nil);
@@ -4750,7 +4750,7 @@ begin
         if Length(clip) > 0 then
         begin
           copied := clip;
-          ShowToast('Copied ' + selectionname(Length(copied), copied[0].id));
+          ShowToast(Tr('Copied ') + selectionname(Length(copied), copied[0].id));
         end;
       end;
       hkPaste:
@@ -4758,7 +4758,7 @@ begin
         if (pasteheld = False) and (Length(copied) > 0) then
         begin
           pasteobjects(copied, True);
-          ShowToast('Pasted ' + selectionname(Length(copied), copied[0].id));
+          ShowToast(Tr('Pasted ') + selectionname(Length(copied), copied[0].id));
         end;
         pasteheld := True;
       end;
@@ -4766,27 +4766,27 @@ begin
         if PathMaker.Marking and (PathMaker.Points <> nil) then
           PathMaker.UndoPoint
         else if undostack.Items.Count = 0 then
-          ShowToast('Nothing to undo')
+          ShowToast(Tr('Nothing to undo'))
         else
         begin
           text := undoname(undostack.Items[undostack.Items.Count - 1]);
           undolast;
-          ShowToast('Undone: ' + text);
+          ShowToast(Tr('Undone: ') + text);
         end;
       hkRedo:
         if redosteps.Count = 0 then
-          ShowToast('Nothing to redo')
+          ShowToast(Tr('Nothing to redo'))
         else
         begin
           text := undoname(redosteps[redosteps.Count - 1]);
           redolast;
-          ShowToast('Redone: ' + text);
+          ShowToast(Tr('Redone: ') + text);
         end;
       hkDelete:
       begin
         text := deleteselection;
         if text <> '' then
-          ShowToast('Deleted ' + text);
+          ShowToast(Tr('Deleted ') + text);
       end;
       hkClone:     CloneSelection(True);
       hkCloneMove:
@@ -4806,7 +4806,7 @@ begin
           Ruler.Mode := rmOff
         else
           Ruler.Mode := Succ(Ruler.Mode);
-        ShowToast('Ruler: ' + RULER_TEXTS[Ruler.Mode]);
+        ShowToast(Tr('Ruler: ') + Tr(RULER_TEXTS[Ruler.Mode]));
         saveeditorinfo;
       end;
       hkPivot:
@@ -5120,7 +5120,7 @@ begin
   begin
     stupidtext := recentselected(lb_selection.Items.IndexOf(stupidtext));
     if stupidtext <> '' then
-      ShowToast('Added to Recent: ' + stupidtext);
+      ShowToast(Tr('Added to Recent: ') + stupidtext);
   end;
 
 end;
@@ -5236,7 +5236,7 @@ begin
 	i:= GetDeviceCaps(TempDC, BITSPIXEL);
 
 	if i <> 32 then begin
-		showmessage('Change desktop color depth to 32 bits. Your current settings are: ' + inttostr(i) + ' bits. (THAT IS NOT ENOUGH POWER FOR MAP EDITOR!)');
+		showmessage(Tr('Change desktop color depth to 32 bits. Your current settings are: ') + inttostr(i) + Tr(' bits. (THAT IS NOT ENOUGH POWER FOR MAP EDITOR!)'));
 		halt;
 	end;
 
@@ -5386,28 +5386,28 @@ procedure TGtaEditor.createmenus;
 begin
   dimmer := TMotion.Create;
   Panel5.Visible := False;   // la barra de arriba; solo guarda botones que ya no se usan
-  btn_menu := TDarkButton.Make(Self, #$E2#$89#$A1 + '  Menu', 0, 0, 74, MENU_H, btn_menuClick);   // tres rayas
+  btn_menu := TDarkButton.Make(Self, Tr(#$E2#$89#$A1'  Menu'), 0, 0, 74, MENU_H, btn_menuClick);   // tres rayas
   btn_menu.TabStop := False;
   btn_menu.Visible := False;
   btn_update := TDarkButton.Make(Self, '', 0, 0, 200, MENU_H, btn_updateClick);
   btn_update.TabStop := False;
   btn_update.Primary := True;
   btn_update.Visible := False;
-  btn_axes := TDarkButton.Make(Self, 'Axes: map', 0, 0, 96, MENU_H, btn_axesClick);
+  btn_axes := TDarkButton.Make(Self, Tr('Axes: map'), 0, 0, 96, MENU_H, btn_axesClick);
   btn_axes.TabStop  := False;
   btn_axes.ShowHint := True;
   btn_axes.Visible  := False;
   btn_count := TDarkButton.Make(Self, '', 0, 0, 130, MENU_H, btn_countClick);
   btn_count.TabStop  := False;
   btn_count.ShowHint := True;
-  btn_count.Hint     := 'Objects created, and objects of the game removed. Click to see the ones you placed';
+  btn_count.Hint     := Tr('Objects created, and objects of the game removed. Click to see the ones you placed');
   btn_count.Visible  := False;
   pivotmark := TOverlayText.Create(Self);
   pivotmark.Cursor  := crHandPoint;
   pivotmark.OnClick := pivotmarkClick;
   pivotmark.Parent    := Self;
   pivotmark.NameColor := PIVOT_COLOR;
-  pivotmark.Show_(#$E2#$97#$8F, 'Pivot');   // un punto
+  pivotmark.Show_(#$E2#$97#$8F, Tr('Pivot'));   // un punto
   pivotmark.ShowHint  := True;
   pivotmark.Visible   := False;
   hiddenmark := TOverlayText.Create(Self);
@@ -5421,21 +5421,21 @@ begin
   LoadHotkeys;
   Tutorial.Load;
   wnd_main := Twnd_main.Create(Self);   // en el orden de Twnd_main.ShowSub
-  wnd_main.AddItem('Map Options', hkMapOptions, btn_mapoptionsClick, nil);
-  wnd_main.AddItem('Editor Options', hkEditorOptions, btn_editoroptionsClick, nil);
-  wnd_main.AddItem('Controls', hkNone, btn_sosClick, nil);
+  wnd_main.AddItem(Tr('Map Options'), hkMapOptions, btn_mapoptionsClick, nil);
+  wnd_main.AddItem(Tr('Editor Options'), hkEditorOptions, btn_editoroptionsClick, nil);
+  wnd_main.AddItem(Tr('Controls'), hkNone, btn_sosClick, nil);
 
   wnd_menu := Twnd_menu.Create(Self);
-  wnd_menu.AddItem('Create Map...', hkNone, mi_createmapClick, canchangemap);
-  wnd_menu.AddItem('Load Map...', hkNone, mi_loadmapClick, canchangemap);
-  wnd_menu.AddItem('Save Map', hkSave, mi_savemapClick, hasopenmap);
-  wnd_menu.AddItem('Import Map...', hkNone, mi_importmapClick, canchangemap);
-  wnd_menu.AddItem('Import Paste', hkNone, mi_importpasteClick, canchangemap);
-  wnd_menu.AddItem('Export Map...', hkExport, mi_exportmapClick, hasopenmap);
-  wnd_menu.AddItem('Delete Map', hkNone, mi_deletemapClick, hasopenmap);
+  wnd_menu.AddItem(Tr('Create Map...'), hkNone, mi_createmapClick, canchangemap);
+  wnd_menu.AddItem(Tr('Load Map...'), hkNone, mi_loadmapClick, canchangemap);
+  wnd_menu.AddItem(Tr('Save Map'), hkSave, mi_savemapClick, hasopenmap);
+  wnd_menu.AddItem(Tr('Import Map...'), hkNone, mi_importmapClick, canchangemap);
+  wnd_menu.AddItem(Tr('Import Paste'), hkNone, mi_importpasteClick, canchangemap);
+  wnd_menu.AddItem(Tr('Export Map...'), hkExport, mi_exportmapClick, hasopenmap);
+  wnd_menu.AddItem(Tr('Delete Map'), hkNone, mi_deletemapClick, hasopenmap);
   wnd_menu.AddLine;
-  wnd_menu.AddItem('Map Settings...', hkNone, mi_mapsettingsClick, hasopenmap);
-  wnd_menu.AddItem('Show Code', hkNone, mi_showcodeClick, hasopenmap);
+  wnd_menu.AddItem(Tr('Map Settings...'), hkNone, mi_mapsettingsClick, hasopenmap);
+  wnd_menu.AddItem(Tr('Show Code'), hkNone, mi_showcodeClick, hasopenmap);
 
   wnd_controls := Twnd_controls.Create(Self);
   wnd_log      := Twnd_log.Create(Self);
@@ -5613,12 +5613,12 @@ begin
   if (id = SKIN_ID) or (IsRawPos(city.IPL[ipl].InstObjects[item]) and
     not (city.IPL[ipl].InstObjects[item].rawcar and IsVehicleId(id))) then
   begin
-    ShowToast('A raw position is not an object');
+    ShowToast(Tr('A raw position is not an object'));
     exit;
   end;
   if PrefabOf(ipl, item) > 0 then
   begin
-    ShowToast('Unpack the prefab to change its objects');
+    ShowToast(Tr('Unpack the prefab to change its objects'));
     exit;
   end;
   makeundogroup;
@@ -5641,7 +5641,7 @@ var
 begin
   if PrefabPicked then
   begin
-    ShowToast('Unpack the prefab to swap its objects');
+    ShowToast(Tr('Unpack the prefab to swap its objects'));
     exit;
   end;
   count    := 0;
@@ -5681,9 +5681,9 @@ begin
     if count = 0 then
     begin
       if mine.Count > 0 then
-        ShowToast('It is already that object')
+        ShowToast(Tr('It is already that object'))
       else
-        ShowToast('Select the objects to swap first');
+        ShowToast(Tr('Select the objects to swap first'));
       exit;
     end;
 
@@ -5720,9 +5720,9 @@ begin
   saveeditorinfo;
   refreshselectedobjectineditors;
   if count = 1 then
-    ShowToast('Swapped for ' + selectionname(1, id))
+    ShowToast(Tr('Swapped for ') + selectionname(1, id))
   else
-    ShowToast(format('Swapped %d objects for %s', [count, selectionname(1, id)]));
+    ShowToast(format(Tr('Swapped %d objects for %s'), [count, selectionname(1, id)]));
 end;
 
 // Mueve (unidades) y gira sobre si mismos (grados) los objetos seleccionados; un prefab, entero.
@@ -5779,15 +5779,15 @@ begin
   if remove then
   begin
     if Pivot.Active then
-      ShowToast('Pivot removed');
+      ShowToast(Tr('Pivot removed'));
     Pivot.Clear;
   end
   else if objectexists(selipl, selitem) = False then
-    ShowToast('Select the object to use as pivot first')
+    ShowToast(Tr('Select the object to use as pivot first'))
   else
   begin
     Pivot.Put(selipl, selitem);
-    ShowToast('Pivot: ' + Pivot.Name + '. The axes follow it');
+    ShowToast(Tr('Pivot: ') + Pivot.Name + Tr('. The axes follow it'));
   end;
 end;
 
@@ -5806,7 +5806,7 @@ begin
     exit;
   FullScreen.Active := on_;
   if on_ and (HotkeyText(hkFullScreen) <> '') then
-    ShowToast('Full screen. ' + HotkeyText(hkFullScreen) + ' leaves it');
+    ShowToast(Tr('Full screen. ') + HotkeyText(hkFullScreen) + Tr(' leaves it'));
   if (wnd_options <> nil) and wnd_main.Visible then
     wnd_options.ShowValues;
   saveeditorinfo;
@@ -5817,12 +5817,12 @@ begin
   if WorkAxes.Active and (Pivot.Active = False) then
   begin
     WorkAxes.Active := False;
-    ShowToast('Axes of the map');
+    ShowToast(Tr('Axes of the map'));
   end
   else if WorkAxes.Active or WorkAxes.Chosen then
   begin
     setaxes(WorkAxes.Angle(0), WorkAxes.Angle(1), WorkAxes.Angle(2));
-    ShowToast('Axes at ' + WorkAxes.Name);
+    ShowToast(Tr('Axes at ') + WorkAxes.Name);
   end
   else
     btn_axesClick(nil);
@@ -5853,7 +5853,7 @@ begin
           end
           else if deleted then
             Inc(removed);
-  text := Format('Obj(s): %d  Rem(s): %d', [created, removed]);
+  text := Format(Tr('Obj(s): %d  Rem(s): %d'), [created, removed]);
   if btn_count.Caption = text then
     exit;
   btn_count.Caption     := text;
@@ -5940,7 +5940,7 @@ begin
   v := (around + 2) mod 3;
   if (around <> 2) and OnlyRaw then
   begin
-    ShowToast('A raw position only turns on Z');
+    ShowToast(Tr('A raw position only turns on Z'));
     exit;
   end;
   SetLength(turned, lb_selection.Items.Count);
@@ -6078,9 +6078,9 @@ begin
   selipl  := 0;
   selitem := 0;
   if HotkeyText(hkUnhide) <> '' then
-    ShowToast('Hidden ' + text + '. ' + HotkeyText(hkUnhide) + ' shows it again')
+    ShowToast(Tr('Hidden ') + text + '. ' + HotkeyText(hkUnhide) + Tr(' shows it again'))
   else
-    ShowToast('Hidden ' + text);
+    ShowToast(Tr('Hidden ') + text);
 end;
 
 procedure TGtaEditor.showhidden;
@@ -6099,11 +6099,11 @@ begin
       end;
   hiddencount := 0;
   if count = 0 then
-    ShowToast('Nothing is hidden')
+    ShowToast(Tr('Nothing is hidden'))
   else if count = 1 then
-    ShowToast('1 object shown again')
+    ShowToast(Tr('1 object shown again'))
   else
-    ShowToast(format('%d objects shown again', [count]));
+    ShowToast(format(Tr('%d objects shown again'), [count]));
 end;
 
 procedure TGtaEditor.hiddenmarkClick(Sender: TObject);
@@ -6173,7 +6173,7 @@ begin
   SetLength(mine, n);
   if n = 0 then
   begin
-    ShowToast('Only objects you placed can be moved');
+    ShowToast(Tr('Only objects you placed can be moved'));
     exit;
   end;
 
@@ -6293,11 +6293,11 @@ begin
   end;
   makeundogroup;
   if mine = 0 then
-    ShowToast('Only objects you placed can be turned')
+    ShowToast(Tr('Only objects you placed can be turned'))
   else if count = 0 then
-    ShowToast('The rotation is already 0')
+    ShowToast(Tr('The rotation is already 0'))
   else
-    ShowToast('Rotation reset');
+    ShowToast(Tr('Rotation reset'));
   if objectexists(selipl, selitem) then
     updateeditorfromipl;
 end;
@@ -6367,7 +6367,7 @@ end;
 procedure TGtaEditor.mi_savemapClick(Sender: TObject);
 begin
   if savemap then
-    ShowToast('Map saved');
+    ShowToast(Tr('Map saved'));
 end;
 
 // Sin los datos del mapa, que van en la cabecera, primero los pide.
@@ -6379,7 +6379,7 @@ begin
     exit;
   end;
   opensettings(True);
-  ShowToast('First, the settings of the map');
+  ShowToast(Tr('First, the settings of the map'));
 end;
 
 procedure TGtaEditor.openexport;
@@ -6451,7 +6451,7 @@ begin
     proceed := Session.MapFile;
   proceed := ChangeFileExt(ExtractFileName(proceed), '');
   if Session.Exists and (proceed = '') then
-    proceed := 'New map';
+    proceed := Tr('New map');
   starting := True;
   showcorners;
   wnd_start.Open(proceed, Session.Unsaved, maploaded, first);
@@ -6532,19 +6532,19 @@ begin
     btn_count.Visible := cameraicon.Visible;
   if btn_count.Visible then
     countobjects;
-  text := 'Axes: map';
+  text := Tr('Axes: map');
   if WorkAxes.Active then
-    text := 'Axes: ' + WorkAxes.Name;
+    text := Tr('Axes: ') + WorkAxes.Name;
   if btn_axes.Caption <> text then
     btn_axes.Caption := text;
   if btn_axes.Active <> WorkAxes.Active then
     btn_axes.Active := WorkAxes.Active;
-  btn_axes.Hint := Trim('Turn the axes to the angle of what you are building  ' + HotkeyText(hkAxes));
+  btn_axes.Hint := Trim(Tr('Turn the axes to the angle of what you are building  ') + HotkeyText(hkAxes));
   if pivotmark.Visible <> (cameraicon.Visible and Pivot.Active) then
     pivotmark.Visible := pivotmark.Visible = False;
   if pivotmark.Visible then
-    pivotmark.Hint := Trim('Go to ' + Pivot.Name + ', the pivot. Remove it  ' + HotkeyText(hkPivot));
-  text := Format('Hidden: %d', [hiddencount]);
+    pivotmark.Hint := Trim(Tr('Go to ') + Pivot.Name + Tr(', the pivot. Remove it  ') + HotkeyText(hkPivot));
+  text := Format(Tr('Hidden: %d'), [hiddencount]);
   if hiddenmark.Text <> text then
   begin
     hiddenmark.Show_(#$E2#$97#$8F, text);
@@ -6559,7 +6559,7 @@ begin
   if hiddenmark.Visible <> (cameraicon.Visible and (hiddencount > 0)) then
     hiddenmark.Visible := hiddenmark.Visible = False;
   if hiddenmark.Visible then
-    hiddenmark.Hint := Trim('Show hidden objects  ' + HotkeyText(hkUnhide));
+    hiddenmark.Hint := Trim(Tr('Show hidden objects  ') + HotkeyText(hkUnhide));
 end;
 
 // Lo de las versiones: en el inicio, la tarjeta de al lado del panel; en el menu, un boton arriba si
@@ -6605,7 +6605,7 @@ begin
     exit;
   end;
 
-  text := Format('Version %s is available', [Updater.Release.name]);
+  text := Format(Tr('Version %s is available'), [Updater.Release.name]);
   if btn_update.Caption <> text then
     btn_update.Caption := text;
   if building then
@@ -6770,9 +6770,9 @@ begin
     ForceDirectories(mapsfolder);
     dialog := TSaveDialog.Create(nil);
     try
-      dialog.Title      := 'Save Map';
+      dialog.Title      := Tr('Save Map');
       dialog.InitialDir := mapsfolder;
-      dialog.Filter     := 'Maps (*.map)|*.map';
+      dialog.Filter     := Tr('Maps (*.map)|*.map');
       dialog.DefaultExt := 'map';
       dialog.Options    := dialog.Options + [ofOverwritePrompt, ofNoChangeDir, ofPathMustExist];
       if dialog.Execute = False then
@@ -6793,7 +6793,7 @@ begin
     except
       on e: Exception do
       begin
-        MessageDlg('The map could not be saved.' + LineEnding + e.Message, mtError, [mbOK], 0);
+        MessageDlg(Tr('The map could not be saved.') + LineEnding + e.Message, mtError, [mbOK], 0);
         exit;
       end;
     end;
@@ -6834,7 +6834,7 @@ begin
     except
       on e: Exception do
       begin
-        MessageDlg('The project could not be opened.' + LineEnding + e.Message, mtError, [mbOK], 0);
+        MessageDlg(Tr('The project could not be opened.') + LineEnding + e.Message, mtError, [mbOK], 0);
         exit;
       end;
     end;
@@ -6862,7 +6862,7 @@ begin
   end;
   Session.Discard;
   Session.Write(fault);
-  ShowToast('Welcome back');
+  ShowToast(Tr('Welcome back'));
   Result := True;
 end;
 
@@ -6896,7 +6896,7 @@ begin
   else if (Session.Foreign = False) or (Session.Unsaved = False) then
     exit;
 
-  answer := MessageDlg('Your project has changes that are not saved in a map.' + LineEnding + 'Do you want to save them?', mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+  answer := MessageDlg(Tr('Your project has changes that are not saved in a map.') + LineEnding + Tr('Do you want to save them?'), mtConfirmation, [mbYes, mbNo, mbCancel], 0);
   if answer = mrYes then
     Result := (mine or continuemap) and savemap
   else if answer = mrNo then
@@ -6924,7 +6924,7 @@ begin
     except
       on e: Exception do
       begin
-        MessageDlg('The map could not be opened.' + LineEnding + e.Message, mtError, [mbOK], 0);
+        MessageDlg(Tr('The map could not be opened.') + LineEnding + e.Message, mtError, [mbOK], 0);
         exit;
       end;
     end;
@@ -6951,7 +6951,7 @@ begin
   finally
     reg.Free;
   end;
-  ShowToast('Opened ' + ChangeFileExt(ExtractFileName(filename), ''));
+  ShowToast(Tr('Opened ') + ChangeFileExt(ExtractFileName(filename), ''));
   Result := True;
 end;
 
@@ -6961,10 +6961,10 @@ var
 begin
   dialog := TOpenDialog.Create(nil);
   try
-    dialog.Title := 'Load Map';
+    dialog.Title := Tr('Load Map');
     if DirectoryExists(mapsfolder) then
       dialog.InitialDir := mapsfolder;
-    dialog.Filter  := 'Maps (*.map)|*.map';
+    dialog.Filter  := Tr('Maps (*.map)|*.map');
     dialog.Options := dialog.Options + [ofFileMustExist, ofNoChangeDir];
     Result := dialog.Execute and openmap(dialog.FileName);
   finally
@@ -7055,7 +7055,7 @@ begin
   savedmap := maptext;
   Session.Discard;
   Session.Write(fault);
-  ShowToast('Map created');
+  ShowToast(Tr('Map created'));
   Result := True;
 end;
 
@@ -7079,7 +7079,7 @@ begin
     except
       on e: Exception do
       begin
-        MessageDlg('The file could not be opened.' + LineEnding + e.Message, mtError, [mbOK], 0);
+        MessageDlg(Tr('The file could not be opened.') + LineEnding + e.Message, mtError, [mbOK], 0);
         exit;
       end;
     end;
@@ -7093,10 +7093,10 @@ begin
   end;
   if i = 0 then
   begin
-    MessageDlg('No objects were found to import.', mtInformation, [mbOK], 0);
+    MessageDlg(Tr('No objects were found to import.'), mtInformation, [mbOK], 0);
     exit;
   end;
-  ShowToast(format('%d objects imported', [i]));
+  ShowToast(format(Tr('%d objects imported'), [i]));
   Result := True;
 
   lookatnew(first);
@@ -7212,7 +7212,7 @@ end;
 
 procedure TGtaEditor.mi_deletemapClick(Sender: TObject);
 begin
-  if MessageDlg('Delete the current map? This cannot be undone.' + LineEnding + 'If it was saved, its file is kept.', mtConfirmation, [mbYes, mbNo], 0, mbNo) <> mrYes then
+  if MessageDlg(Tr('Delete the current map? This cannot be undone.') + LineEnding + Tr('If it was saved, its file is kept.'), mtConfirmation, [mbYes, mbNo], 0, mbNo) <> mrYes then
     exit;
   clearmap;
   Session.Delete;
@@ -7222,7 +7222,7 @@ begin
   if wnd_export <> nil then
     wnd_export.HidePanel;
   wnd_showcode.HidePanel;
-  ShowToast('Map deleted');
+  ShowToast(Tr('Map deleted'));
 end;
 
 // Quita todos los objetos creados y recupera los originales borrados.
@@ -7297,7 +7297,7 @@ end;
 procedure TGtaEditor.coordsMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
 begin
   clipboard.AsText := TOverlayText(Sender).Text;
-  ShowToast('Copied ' + TOverlayText(Sender).Text);
+  ShowToast(Tr('Copied ') + TOverlayText(Sender).Text);
 end;
 
 procedure TGtaEditor.GlPanelMouseMove(Sender: TObject; Shift: TShiftState; X, Y: integer);
@@ -8550,7 +8550,7 @@ begin
 
   if (mouse3d[0] = 0) and (mouse3d[1] = 0) and (mouse3d[2] = 0) then
   begin
-    ShowMessage('Click where you want to add object first, or just point at some place and press ' + HotkeyText(hkInsert) + '.');
+    ShowMessage(Tr('Click where you want to add object first, or just point at some place and press ') + HotkeyText(hkInsert) + '.');
     exit;
   end;
 
@@ -8562,7 +8562,7 @@ begin
     stringhere := '2000';
   end;
 
-  if InputQuery('Add object', 'Enter IDE number', stringhere) = True then
+  if InputQuery(Tr('Add object'), Tr('Enter IDE number'), stringhere) = True then
   begin
     modelid := strtointdef(stringhere, 2000);
 
@@ -8572,7 +8572,7 @@ begin
     end
     else
     begin
-      ShowMessage('Invalid IDE number');
+      ShowMessage(Tr('Invalid IDE number'));
     end
   end;
 
@@ -8685,18 +8685,18 @@ begin
     begin
 
       if GtaObject.Components[i] is TTxdUnit then
-        list.Add(format('Texture: %s, ref: %d', [(GtaObject.Components[i] as TTxdUnit).filename, (GtaObject.Components[i] as TTxdUnit).refcount]));
+        list.Add(format(Tr('Texture: %s, ref: %d'), [(GtaObject.Components[i] as TTxdUnit).filename, (GtaObject.Components[i] as TTxdUnit).refcount]));
 
 
       if GtaObject.Components[i] is TColObject then
-        list.Add(format('Collision: %s', [(GtaObject.Components[i] as TColObject).Name]));
+        list.Add(format(Tr('Collision: %s'), [(GtaObject.Components[i] as TColObject).Name]));
 
       if GtaObject.Components[i] is TDFFUnit then
       begin
         if (GtaObject.Components[i] as TDFFUnit).model = nil then
           continue;
 
-        list.Add(format('Model: %s, IDE: %d, texture: %d', [(GtaObject.Components[i] as TDFFUnit).model.filenint, (GtaObject.Components[i] as TDFFUnit).IDE, (GtaObject.Components[i] as TDFFUnit).txdref]));
+        list.Add(format(Tr('Model: %s, IDE: %d, texture: %d'), [(GtaObject.Components[i] as TDFFUnit).model.filenint, (GtaObject.Components[i] as TDFFUnit).IDE, (GtaObject.Components[i] as TDFFUnit).txdref]));
 
       end;
 
@@ -9068,20 +9068,20 @@ begin
 
   updateeditorfromipl;
 
-  data.Add('Name: ' + obj.ModelName);
+  data.Add(Tr('Name: ') + obj.ModelName);
   data.Add(format('ID: %d', [obj.ID]));
   if obj.modelinimg <> -1 then
-    data.Add('Model: ' + obj.ModelName + '.dff (' + extractfilename(city.imgfile[obj.modelinimg]) + ')')
+    data.Add(Tr('Model: ') + obj.ModelName + '.dff (' + extractfilename(city.imgfile[obj.modelinimg]) + ')')
   else
-    data.Add('Model: ' + obj.ModelName + '.dff (unknown)');
+    data.Add(Tr('Model: ') + obj.ModelName + '.dff' + Tr(' (unknown)'));
   if obj.txdinimg <> -1 then
-    data.Add('Textures: ' + obj.TextureName + '.txd (' + extractfilename(city.imgfile[obj.txdinimg]) + ')')
+    data.Add(Tr('Textures: ') + obj.TextureName + '.txd (' + extractfilename(city.imgfile[obj.txdinimg]) + ')')
   else
-    data.Add('Textures: ' + obj.TextureName + '.txd (unknown)');
-  data.Add(format('Interior: %d', [city.IPL[selipl].InstObjects[selitem].int_id]));
-  data.Add(format('Item: %d %s', [selitem, extractfilename(city.IPL[selipl].filename)]));
+    data.Add(Tr('Textures: ') + obj.TextureName + '.txd' + Tr(' (unknown)'));
+  data.Add(format(Tr('Interior: %d'), [city.IPL[selipl].InstObjects[selitem].int_id]));
+  data.Add(format(Tr('Item: %d %s'), [selitem, extractfilename(city.IPL[selipl].filename)]));
   if city.IPL[selipl].InstObjects[selitem].lod <> -1 then
-    data.Add(format('LOD: item %d, ID %d', [city.IPL[selipl].InstObjects[selitem].lod, city.IPL[selipl].InstObjects[city.IPL[selipl].InstObjects[selitem].lod].id]));
+    data.Add(format(Tr('LOD: item %d, ID %d'), [city.IPL[selipl].InstObjects[selitem].lod, city.IPL[selipl].InstObjects[city.IPL[selipl].InstObjects[selitem].lod].id]));
   data.Add('');
 
   if city.idemapping[city.IPL[selipl].InstObjects[selitem].id] <> nil then
@@ -9106,14 +9106,14 @@ begin
         end;
       end;
 
-			data.Add(format('Collision radius: %0.2f', [collbounds.radius]));
-			data.Add(format('Collision file: %s', [collname]));
-			data.Add(format('Collision collection: %s', [collectionname]));
+			data.Add(format(Tr('Collision radius: %0.2f'), [collbounds.radius]));
+			data.Add(format(Tr('Collision file: %s'), [collname]));
+			data.Add(format(Tr('Collision collection: %s'), [collectionname]));
 
 			data.Add('');
 			for i := 0 to 30 do
 				if bitunit.IsBitSet(city.IDE[idefile].objects[ideitem].Flags, i) then
-					data.Add('Flag: ' + FlagText(i));
+					data.Add(Tr('Flag: ') + FlagText(i));
 
     end;
 
@@ -9133,7 +9133,7 @@ begin
     if (GtaObject.Components[lmi] as TDFFUnit).txdref <> -1 then
       if GtaObject.Components[(GtaObject.Components[lmi] as TDFFUnit).txdref] <> nil then
         for i := 0 to high((GtaObject.Components[(GtaObject.Components[lmi] as TDFFUnit).txdref] as TtxdUnit).texture.textures) do
-          data.Add('Texture: ' + (GtaObject.Components[(GtaObject.Components[lmi] as TDFFUnit).txdref] as TtxdUnit).texture.textures[i].Name);
+          data.Add(Tr('Texture: ') + (GtaObject.Components[(GtaObject.Components[lmi] as TDFFUnit).txdref] as TtxdUnit).texture.textures[i].Name);
   end;
 
   if wnd_info.Memo.Lines.Text <> data.Text then
@@ -9187,14 +9187,14 @@ begin
 
   if (wnd_info.Visible = False) or (city = nil) or (selipl = 0) then
   begin
-    texturegallery.EndLoad('No object selected.');
+    texturegallery.EndLoad(Tr('No object selected.'));
     exit;
   end;
 
   lmi := city.IPL[selipl].InstObjects[selitem].LoadedModelIndex;
   if lmi = -1 then
   begin
-    texturegallery.EndLoad('Model not loaded yet, select it again.');
+    texturegallery.EndLoad(Tr('Model not loaded yet, select it again.'));
     exit;
   end;
 
@@ -9235,7 +9235,7 @@ begin
     used.Free;
   end;
 
-  texturegallery.EndLoad('This object has no textures.');
+  texturegallery.EndLoad(Tr('This object has no textures.'));
   wnd_info.MarkSaved;
 
 end;
@@ -9711,9 +9711,9 @@ begin
   cyclepos  := Point(x, y);
   cyclecam  := Camera;
   selectonly(next);
-  name := 'Selected ' + selectionname(lb_selection.Items.Count, city.IPL[selipl].InstObjects[selitem].id);
+  name := Tr('Selected ') + selectionname(lb_selection.Items.Count, city.IPL[selipl].InstObjects[selitem].id);
   if recentselected(0) <> '' then
-    name := name + ', added to Recent';
+    name := name + Tr(', added to Recent');
   ShowToast(name);
 end;
 
@@ -9963,7 +9963,7 @@ begin
     refreshselectedobjectineditors();
     text := recentselected(sweepfirst);
     if text <> '' then
-      ShowToast('Added to Recent: ' + text);
+      ShowToast(Tr('Added to Recent: ') + text);
   end;
   sweepchanged := False;
 end;
@@ -9993,7 +9993,7 @@ begin
   if name <> '' then
   begin
     SelectPrefabs(name);
-    ShowToast(format('Selected %s, placed %d times', [name, CountPlaced(name)]));
+    ShowToast(format(Tr('Selected %s, placed %d times'), [name, CountPlaced(name)]));
     exit;
   end;
 
@@ -10026,9 +10026,9 @@ begin
   if findIDE(wanted, False) <> nil then
     name := format('%s (%d)', [findIDE(wanted, False).ModelName, wanted]);
   if count = 1 then
-    ShowToast('There is only one ' + name)
+    ShowToast(Tr('There is only one ') + name)
   else
-    ShowToast(format('Selected %d objects: %s', [count, name]));
+    ShowToast(format(Tr('Selected %d objects: %s'), [count, name]));
 end;
 
 // Al mover o girar con los ejes oculta el puntero; al soltar lo pone en su centro y lo
@@ -10468,69 +10468,69 @@ begin
 
   if RawPlacer.Active then
   begin
-    Add(KeyHint('Click', 'Save this position', False));
-    Add(KeyHint('Ctrl+Click', 'Save it and place another', False));
-    AddHot(hkTurnLeft, 'Turn left');
-    AddHot(hkTurnRight, 'Turn right');
-    Add(KeyHint('Esc', 'Cancel', False));
+    Add(KeyHint(Tr('Click'), Tr('Save this position'), False));
+    Add(KeyHint(Tr('Ctrl+Click'), Tr('Save it and place another'), False));
+    AddHot(hkTurnLeft, Tr('Turn left'));
+    AddHot(hkTurnRight, Tr('Turn right'));
+    Add(KeyHint('Esc', Tr('Cancel'), False));
     DrawHints(GlPanel.Width, GlPanel.Height, rows, -1);
     exit;
   end;
 
   if AxisPicker.Active then
   begin
-    Add(KeyHint('Click', 'Axes along the yellow edge', False));
-    Add(KeyHint('Drag', 'Axes along a line', AxisPicker.Pulling));
-    Add(KeyHint('Esc', 'Cancel', False));
+    Add(KeyHint(Tr('Click'), Tr('Axes along the yellow edge'), False));
+    Add(KeyHint(Tr('Drag'), Tr('Axes along a line'), AxisPicker.Pulling));
+    Add(KeyHint('Esc', Tr('Cancel'), False));
     DrawHints(GlPanel.Width, GlPanel.Height, rows, -1);
     exit;
   end;
 
   if Painter.Active then
   begin
-    Add(KeyHint('Click', 'Paint one circle', False));
-    Add(KeyHint('Drag', 'Keep painting', Painter.Painting));
+    Add(KeyHint(Tr('Click'), Tr('Paint one circle'), False));
+    Add(KeyHint(Tr('Drag'), Tr('Keep painting'), Painter.Painting));
     if Painter.KeepAdding then
-      Add(KeyHint('Hold', 'Keep adding objects', Painter.Painting));
+      Add(KeyHint(Tr('Hold'), Tr('Keep adding objects'), Painter.Painting));
     if undostack.Items.Count > 0 then
-      AddHot(hkUndo, 'Undo');
+      AddHot(hkUndo, Tr('Undo'));
     if redosteps.Count > 0 then
-      AddHot(hkRedo, 'Redo');
-    Add(KeyHint('Esc', 'Close the brush', False));
+      AddHot(hkRedo, Tr('Redo'));
+    Add(KeyHint('Esc', Tr('Close the brush'), False));
     DrawHints(GlPanel.Width, GlPanel.Height, rows, -1);
     exit;
   end;
 
   if PathMaker.Aiming >= 0 then
   begin
-    Add(KeyHint('Click', 'Where the piece looks', True));
-    Add(KeyHint('Esc', 'Cancel', False));
+    Add(KeyHint(Tr('Click'), Tr('Where the piece looks'), True));
+    Add(KeyHint('Esc', Tr('Cancel'), False));
     DrawHints(GlPanel.Width, GlPanel.Height, rows, -1);
     exit;
   end;
   if PathMaker.Marking then
   begin
-    Add(KeyHint('Click', 'Add a point', False));
+    Add(KeyHint(Tr('Click'), Tr('Add a point'), False));
     if PathMaker.Points <> nil then
     begin
-      Add(KeyHint('Drag', 'Move a point', (PathMaker.Dragging >= 0) and (PathMaker.Guided = False)));
-      Add(KeyHint('Shift+Click', 'Straight line', False));
-      Add(KeyHint('Shift+Drag', 'Move the line with the ruler', PathMaker.Guided));
+      Add(KeyHint(Tr('Drag'), Tr('Move a point'), (PathMaker.Dragging >= 0) and (PathMaker.Guided = False)));
+      Add(KeyHint(Tr('Shift+Click'), Tr('Straight line'), False));
+      Add(KeyHint(Tr('Shift+Drag'), Tr('Move the line with the ruler'), PathMaker.Guided));
       if PathMaker.Guided and Ruler.Pulls then
-        Add(KeyHint('Ctrl', 'Without aligning it', keys[VK_CONTROL] > 13));
-      AddHot(hkUndo, 'Take out the last point');
+        Add(KeyHint('Ctrl', Tr('Without aligning it'), keys[VK_CONTROL] > 13));
+      AddHot(hkUndo, Tr('Take out the last point'));
     end
     else if undostack.Items.Count > 0 then
-      AddHot(hkUndo, 'Undo');
+      AddHot(hkUndo, Tr('Undo'));
     if redosteps.Count > 0 then
-      AddHot(hkRedo, 'Redo');
-    AddHot(hkRuler, 'Ruler: ' + RULER_TEXTS[Ruler.Mode], Ruler.Mode <> rmOff);
+      AddHot(hkRedo, Tr('Redo'));
+    AddHot(hkRuler, Tr('Ruler: ') + Tr(RULER_TEXTS[Ruler.Mode]), Ruler.Mode <> rmOff);
     if (Length(PathMaker.Points) >= 2) and (PathMaker.Pieces <> nil) then
       if PathMaker.Editing <> nil then
-        Add(KeyHint('Enter', 'Apply the changes', False))
+        Add(KeyHint('Enter', Tr('Apply the changes'), False))
       else
-        Add(KeyHint('Enter', 'Create the pieces', False));
-    Add(KeyHint('Esc', 'Close the path', False));
+        Add(KeyHint('Enter', Tr('Create the pieces'), False));
+    Add(KeyHint('Esc', Tr('Close the path'), False));
     DrawHints(GlPanel.Width, GlPanel.Height, rows, -1);
     exit;
   end;
@@ -10539,75 +10539,75 @@ begin
   ctrl  := Gizmo.Dragging and (keys[vk_control] > 13);
   if Gizmo.Dragging and (Gizmo.Hot >= ghRotX) then
   begin
-    Add(KeyHint('Drag', 'Rotate', False));
-    Add(KeyHint('Shift', 'Snap to 5'#$C2#$B0, shift));
-    Add(KeyHint('Ctrl', 'Slow rotation', ctrl));
+    Add(KeyHint(Tr('Drag'), Tr('Rotate'), False));
+    Add(KeyHint('Shift', Tr('Snap to 5'#$C2#$B0), shift));
+    Add(KeyHint('Ctrl', Tr('Slow rotation'), ctrl));
     if lb_selection.Items.Count > 1 then
-      Add(KeyHint('Ctrl+Shift', 'Turn each one in its place', shift and ctrl));
+      Add(KeyHint(Tr('Ctrl+Shift'), Tr('Turn each one in its place'), shift and ctrl));
   end
   else
   begin
     if Length(axisobjs) > 0 then
     begin
-      Add(KeyHint('Drag', 'Move', False));
-      Add(KeyHint('Shift', 'Snap to nearby objects', shift));
-      Add(KeyHint('Ctrl', 'Slow movement', ctrl));
+      Add(KeyHint(Tr('Drag'), Tr('Move'), False));
+      Add(KeyHint('Shift', Tr('Snap to nearby objects'), shift));
+      Add(KeyHint('Ctrl', Tr('Slow movement'), ctrl));
       optionrow := Length(rows);
-      Add(Option('Snap to created objects', Snapper.Mine));
-      Add(Option('Snap to map objects', Snapper.Map));
+      Add(Option(Tr('Snap to created objects'), Snapper.Mine));
+      Add(Option(Tr('Snap to map objects'), Snapper.Map));
       if Ruler.Mode <> rmOff then
-        Add(Option('Align with the ruler', Ruler.Magnet));
+        Add(Option(Tr('Align with the ruler'), Ruler.Magnet));
       if Pivot.Active then
-        Add(Option('Turn around the pivot', Pivot.Around));
-      AddHot(hkRuler, 'Ruler: ' + RULER_TEXTS[Ruler.Mode], Ruler.Mode <> rmOff);
+        Add(Option(Tr('Turn around the pivot'), Pivot.Around));
+      AddHot(hkRuler, Tr('Ruler: ') + Tr(RULER_TEXTS[Ruler.Mode]), Ruler.Mode <> rmOff);
     end;
     if Gizmo.Dragging = False then
     begin
       if Pivot.Active then
-        AddHot(hkPivot, 'Remove pivot', True)
+        AddHot(hkPivot, Tr('Remove pivot'), True)
       else if lb_selection.Items.Count > 0 then
-        AddHot(hkPivot, 'Set as pivot');
+        AddHot(hkPivot, Tr('Set as pivot'));
       if WorkAxes.Active and (Pivot.Active = False) then
-        AddHot(hkAxes, 'Back to the axes of the map', True)
+        AddHot(hkAxes, Tr('Back to the axes of the map'), True)
       else if WorkAxes.Active or WorkAxes.Chosen then
-        AddHot(hkAxes, 'Axes at ' + WorkAxes.Name);
+        AddHot(hkAxes, Tr('Axes at ') + WorkAxes.Name);
       if lb_selection.Items.Count > 0 then
       begin
-        Add(KeyHint('Shift+Drag', 'Select more objects', sweeping));
-        Add(KeyHint('Shift+2 clicks', 'Select all of this type', False));
+        Add(KeyHint(Tr('Shift+Drag'), Tr('Select more objects'), sweeping));
+        Add(KeyHint(Tr('Shift+2 clicks'), Tr('Select all of this type'), False));
         if PrefabSelected > 0 then
-          Add(KeyHint('Ctrl+Shift+Click', 'Select only one piece', False));
+          Add(KeyHint(Tr('Ctrl+Shift+Click'), Tr('Select only one piece'), False));
       end;
       if lb_selection.Items.Count > 0 then
-        AddHot(hkCopy, 'Copy');
+        AddHot(hkCopy, Tr('Copy'));
       if Length(copied) > 0 then
-        AddHot(hkPaste, 'Paste');
+        AddHot(hkPaste, Tr('Paste'));
       if lb_selection.Items.Count > 0 then
-        AddHot(hkDelete, 'Delete');
+        AddHot(hkDelete, Tr('Delete'));
       if lb_selection.Items.Count > 0 then
-        AddHot(hkHide, 'Hide');
+        AddHot(hkHide, Tr('Hide'));
       if hiddencount > 0 then
-        AddHot(hkUnhide, Format('Show hidden objects (%d)', [hiddencount]), True);
+        AddHot(hkUnhide, Format(Tr('Show hidden objects (%d)'), [hiddencount]), True);
       if undostack.Items.Count > 0 then
-        AddHot(hkUndo, 'Undo');
+        AddHot(hkUndo, Tr('Undo'));
       if redosteps.Count > 0 then
-        AddHot(hkRedo, 'Redo');
+        AddHot(hkRedo, Tr('Redo'));
       if mapopen then
-        AddHot(hkSave, 'Save map');
-      AddHot(hkMapOptions, 'Map Options');
+        AddHot(hkSave, Tr('Save map'));
+      AddHot(hkMapOptions, Tr('Map Options'));
       if lb_selection.Items.Count = 0 then   // si no, ya son muchas
       begin
-        AddHot(hkEditorOptions, 'Editor Options');
+        AddHot(hkEditorOptions, Tr('Editor Options'));
         if mapopen then
-          AddHot(hkExport, 'Export Map');
-        Add(KeyHint('Esc', 'Menu', False));
+          AddHot(hkExport, Tr('Export Map'));
+        Add(KeyHint('Esc', Tr('Menu'), False));
       end;
-      AddHot(hkObjects, 'Object Finder', (wnd_objfinder <> nil) and wnd_objfinder.Visible);
-      AddHot(hkTextures, 'Texture Finder', (wnd_texfinder <> nil) and wnd_texfinder.Visible);
-      AddHot(hkWorldMap, 'World Map', (wnd_worldmap <> nil) and wnd_worldmap.Visible);
-      AddHot(hkCamera, 'Camera', (wnd_camera <> nil) and wnd_camera.Visible);
-      AddHot(hkBrush, 'Brush');
-      AddHot(hkPath, 'Path', (wnd_path <> nil) and wnd_path.Visible);
+      AddHot(hkObjects, Tr('Object Finder'), (wnd_objfinder <> nil) and wnd_objfinder.Visible);
+      AddHot(hkTextures, Tr('Texture Finder'), (wnd_texfinder <> nil) and wnd_texfinder.Visible);
+      AddHot(hkWorldMap, Tr('World Map'), (wnd_worldmap <> nil) and wnd_worldmap.Visible);
+      AddHot(hkCamera, Tr('Camera'), (wnd_camera <> nil) and wnd_camera.Visible);
+      AddHot(hkBrush, Tr('Brush'));
+      AddHot(hkPath, Tr('Path'), (wnd_path <> nil) and wnd_path.Visible);
     end;
   end;
 
@@ -11015,10 +11015,10 @@ begin
   n := importlines(readwriter.Lines);
   Result := n > 0;
   if n = 0 then
-    MessageDlg('No objects were found to import.', mtInformation, [mbOK], 0)
+    MessageDlg(Tr('No objects were found to import.'), mtInformation, [mbOK], 0)
   else
   begin
-    ShowToast(format('%d objects imported', [n]));
+    ShowToast(format(Tr('%d objects imported'), [n]));
     lookatnew(first);
   end;
 end;

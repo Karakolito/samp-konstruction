@@ -11,7 +11,7 @@ unit u_pathface;
 interface
 
 uses
-  Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme, u_brush;
+  u_lang, Classes, SysUtils, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType, u_overlay, u_theme, u_brush;
 
 type
   Twnd_pathface = class(TOverlayPanel)
@@ -57,8 +57,8 @@ const
   BODY_H  = 176;
   DEGREE  = #$C2#$B0;
   STEPS: array[0..3] of integer = (-90, -15, 15, 90);
-  MODE_TEXT: array[TFaceMode] of string = ('Along the path', 'One direction', 'At a point', 'Random');
-  ABOUT: array[TFaceMode] of string = (
+  MODE_TEXT: array[TFaceMode] of string = {tr} ('Along the path', 'One direction', 'At a point', 'Random');
+  ABOUT: array[TFaceMode] of string = {tr} (
     'Turns with the path, like the rest. "Turn" is added to it: 90 to look to one side.',
     'All of them face the same way on the map, whatever the path does.',
     'All of them look at a point you click on the map. If it is another side that faces it, use "Turn".',
@@ -73,16 +73,16 @@ function FaceText(const face: TFacing): string;
 begin
   case face.mode of
     fmFixed:  Result := Number(face.turn) + DEGREE;
-    fmPoint:  Result := 'at a point';
-    fmRandom: Result := 'random';
+    fmPoint:  Result := Tr('at a point');
+    fmRandom: Result := Tr('random');
     else
-      Result := 'path';
+      Result := Tr('path');
       if face.turn > 0 then
         Result := Result + ' +' + Number(face.turn) + DEGREE
       else if face.turn < 0 then
         Result := Result + ' ' + Number(face.turn) + DEGREE;
   end;
-  Result := 'Direction: ' + Result;
+  Result := Tr('Direction: ') + Result;
 end;
 
 constructor Twnd_pathface.Create(AOwner: TComponent);
@@ -91,7 +91,7 @@ var
   i: integer;
 begin
   inherited Create(AOwner);
-  Title := 'Direction';
+  Title := Tr('Direction');
   FName := AddDetail;
   FKind := -1;
 
@@ -103,7 +103,7 @@ begin
 
   for mode := Low(mode) to High(mode) do
   begin
-    FModes[mode] := MakeButton(FBody, MODE_TEXT[mode], ModeClick);
+    FModes[mode] := MakeButton(FBody, Tr(MODE_TEXT[mode]), ModeClick);
     FModes[mode].Tag := Ord(mode);
     FModes[mode].SetBounds((Ord(mode) mod 2) * (HALF + 4), 6 + 27 * (Ord(mode) div 2), HALF, 23);
   end;
@@ -174,9 +174,9 @@ begin
   for mode := Low(mode) to High(mode) do
     MarkButton(FModes[mode], mode = now_);
   FAbout.Caption := ABOUT[now_];
-  FTurnName.Caption := 'Turn (' + DEGREE + ')';
+  FTurnName.Caption := Tr('Turn (') + DEGREE + ')';
   if now_ = fmFixed then
-    FTurnName.Caption := 'Angle (' + DEGREE + ')';
+    FTurnName.Caption := Tr('Angle (') + DEGREE + ')';
   FTurnName.Visible := now_ <> fmRandom;
   FTurn.Visible     := now_ <> fmRandom;
   for i := 0 to High(FSteps) do
@@ -193,16 +193,16 @@ begin
   MarkButton(FAction, PathMaker.Aiming >= 0);
   if now_ = fmRandom then
   begin
-    FAction.Caption := 'Shuffle';
+    FAction.Caption := Tr('Shuffle');
     FAction.SetBounds(0, 107, INNER, 23);
   end
   else
   begin
     FAction.SetBounds(0, 138, INNER, 23);
     if PathMaker.Aiming >= 0 then
-      FAction.Caption := 'Click on the map where they should look'
+      FAction.Caption := Tr('Click on the map where they should look')
     else
-      FAction.Caption := 'Pick another point on the map';
+      FAction.Caption := Tr('Pick another point on the map');
   end;
 end;
 

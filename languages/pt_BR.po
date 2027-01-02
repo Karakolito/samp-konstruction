@@ -1,0 +1,5175 @@
+msgid ""
+msgstr ""
+"Language: pt_BR\n"
+"X-Language-Name: Português\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: u_axespanel.pas
+msgid "Axes"
+msgstr "Eixos"
+
+#: u_axespanel.pas
+msgid "Use these axes instead of the map's"
+msgstr "Usar estes eixos em vez dos do mapa"
+
+#: u_axespanel.pas
+msgid "Angle"
+msgstr "Ângulo"
+
+#: u_axespanel.pas
+msgid "Degrees around Z, like the rotation of an object"
+msgstr "Graus em torno de Z, como a rotação de um objeto"
+
+#: u_axespanel.pas
+msgid "Tilt X, Y"
+msgstr "Incl. X, Y"
+
+#: u_axespanel.pas
+msgid "For something built on a slope. 0, 0 is level"
+msgstr "Para algo construído em uma ladeira. 0, 0 é nivelado"
+
+#: u_axespanel.pas
+msgid "Pick it in the view"
+msgstr "Escolher na vista"
+
+#: u_axespanel.pas
+msgid "Same angle as the selected object"
+msgstr "Mesmo ângulo que o objeto selecionado"
+
+#: u_axespanel.pas
+msgid "Take the slope too"
+msgstr "Usar também a inclinação"
+
+#: u_axespanel.pas
+msgid "For those two buttons. Without it the axes stay level"
+msgstr "Para esses dois botões. Sem isto, os eixos ficam nivelados"
+
+#: u_axespanel.pas
+msgid "Click the edge of a wall or a curb, or drag a line along what you are building."
+msgstr "Clique na borda de uma parede ou de um meio-fio, ou arraste uma linha ao longo do que está construindo."
+
+#: u_axespanel.pas
+msgid "There is a pivot now: the axes follow it until it is removed."
+msgstr "Agora há um pivô: os eixos o seguem até que ele seja removido."
+
+#: u_axespanel.pas
+msgid "Saved with the map."
+msgstr "Salvos com o mapa."
+
+#: u_axespanel.pas
+msgid " switches between these and the map's."
+msgstr " alterna entre estes e os do mapa."
+
+#: u_axespanel.pas
+msgid "Write one number, in degrees"
+msgstr "Escreva um número, em graus"
+
+#: u_axespanel.pas
+msgid "Write two numbers: X, Y"
+msgstr "Escreva dois números: X, Y"
+
+#: u_axespanel.pas
+msgid "Select an object first"
+msgstr "Selecione um objeto primeiro"
+
+#: u_axespanel.pas
+msgid "Axes turned to "
+msgstr "Eixos girados para "
+
+#: u_brush.pas
+msgid "First add an object to the brush"
+msgstr "Primeiro adicione um objeto ao pincel"
+
+#: u_brush.pas
+msgid "The graphics driver cannot use the brush"
+msgstr "O driver gráfico não consegue usar o pincel"
+
+#: u_brush.pas
+msgid "There is no ground to paint on there"
+msgstr "Não há chão para pintar ali"
+
+#: u_brush.pas
+msgid " in "
+msgstr " em "
+
+#: u_brush.pas
+msgid "Painted 1 object"
+msgstr "1 objeto pintado"
+
+#: u_brush.pas
+msgid "Painted %d objects"
+msgstr "%d objetos pintados"
+
+#: u_brushobject.pas
+msgid "Brush object"
+msgstr "Objeto do pincel"
+
+#: u_brushobject.pas
+msgid "Path piece"
+msgstr "Peça do caminho"
+
+#: u_brushobject.pas
+msgid "Back to the brush"
+msgstr "Voltar ao pincel"
+
+#: u_brushobject.pas
+msgid "Back to the path"
+msgstr "Voltar ao caminho"
+
+#: u_brushobject.pas
+msgid "Used for what you paint from now on."
+msgstr "Vale para o que você pintar a partir de agora."
+
+#: u_brushobject.pas
+msgid "Used for all of these in the path."
+msgstr "Vale para todas as deste tipo no caminho."
+
+#: u_brushobject.pas
+msgid "Note"
+msgstr "Nota"
+
+#: u_brushobject.pas
+msgid "Exported as a comment in the code, the same for all of them"
+msgstr "Exportada como comentário no código, a mesma para todos"
+
+#: u_brushobject.pas
+msgid "Draw distance"
+msgstr "Dist. de visão"
+
+#: u_brushobject.pas
+msgid "0 uses the one in the export options"
+msgstr "0 usa a das opções de exportação"
+
+#: u_brushobject.pas
+msgid "Static Object"
+msgstr "Objeto estático"
+
+#: u_brushobject.pas
+msgid "Streamer_ToggleItemStatic in the code. Needs CreateDynamicObject or Ex"
+msgstr "Streamer_ToggleItemStatic no código. Precisa de CreateDynamicObject ou Ex"
+
+#: u_brushobject.pas
+msgid "Textures, colors and text"
+msgstr "Texturas, cores e texto"
+
+#: u_brushobject.pas
+msgid "The model of this object could not be read"
+msgstr "Não foi possível ler o modelo deste objeto"
+
+#: u_brushpanel.pas
+msgid "The group for everything you paint, except the objects below that have their own"
+msgstr "O grupo de tudo o que você pintar, menos os objetos abaixo que têm o seu próprio"
+
+#: u_brushpanel.pas
+msgid "Size"
+msgstr "Tamanho"
+
+#: u_brushpanel.pas
+msgid "Strength %"
+msgstr "Intensidade %"
+
+#: u_brushpanel.pas
+msgid "Radius of the circle, in units of the game"
+msgstr "Raio do círculo, em unidades do jogo"
+
+#: u_brushpanel.pas
+msgid "How much of the amounts below is placed. 100 places them whole in each circle; 50, half"
+msgstr "Quanto das quantidades abaixo é colocado. 100 as coloca inteiras em cada círculo; 50, a metade"
+
+#: u_brushpanel.pas
+msgid "Brush"
+msgstr "Pincel"
+
+#: u_brushpanel.pas
+msgid "Saved brushes"
+msgstr "Pincéis salvos"
+
+#: u_brushpanel.pas
+msgid "Click or drag on the map to paint."
+msgstr "Clique ou arraste no mapa para pintar."
+
+#: u_brushpanel.pas
+msgid "Random turn"
+msgstr "Giro aleatório"
+
+#: u_brushpanel.pas
+msgid "Each object faces a different way"
+msgstr "Cada objeto fica virado para um lado"
+
+#: u_brushpanel.pas
+msgid "Follow the slope"
+msgstr "Seguir a ladeira"
+
+#: u_brushpanel.pas
+msgid "Objects lean with the ground, for rubbish or rocks. Without it they stand straight, for trees"
+msgstr "Os objetos se inclinam com o chão, para lixo ou pedras. Sem isto ficam retos, para árvores"
+
+#: u_brushpanel.pas
+msgid "Keep adding while held"
+msgstr "Continuar ao segurar"
+
+#: u_brushpanel.pas
+msgid "While the mouse button is down, more objects keep appearing inside the circle"
+msgstr "Enquanto o botão do mouse estiver pressionado, vão aparecendo mais objetos dentro do círculo"
+
+#: u_brushpanel.pas
+msgid "How many objects are added each second, up to %d"
+msgstr "Quantos objetos são adicionados por segundo, até %d"
+
+#: u_brushpanel.pas
+msgid "per second"
+msgstr "por segundo"
+
+#: u_brushpanel.pas
+msgid "Group"
+msgstr "Grupo"
+
+#: u_brushpanel.pas
+msgid "Objects"
+msgstr "Objetos"
+
+#: u_brushpanel.pas
+msgid "Add object…"
+msgstr "Adicionar objeto…"
+
+#: u_brushpanel.pas
+msgid "Add the selected ones"
+msgstr "Adicionar selecionados"
+
+#: u_brushpanel.pas
+msgid "What is selected in the map, with its textures, colors, texts, note and properties"
+msgstr "O que está selecionado no mapa, com suas texturas, cores, textos, nota e propriedades"
+
+#: u_brushpanel.pas
+msgid "Amount per circle"
+msgstr "Quantos por círculo"
+
+#: u_brushpanel.pas
+msgid "The group for this object. \"Same as brush\" uses the one chosen above"
+msgstr "O grupo deste objeto. \"O do pincel\" usa o escolhido acima"
+
+#: u_brushpanel.pas
+msgid "Take it out of the brush"
+msgstr "Tirar do pincel"
+
+#: u_brushpanel.pas
+msgid "Edit"
+msgstr "Editar"
+
+#: u_brushpanel.pas
+msgid "Its textures, colors, texts, note and properties, which the brush copies"
+msgstr "Suas texturas, cores, textos, nota e propriedades, que o pincel copia"
+
+#: u_brushpanel.pas
+msgid "None yet. Add what you want to paint with."
+msgstr "Nenhum ainda. Adicione o que quer pintar."
+
+#: u_brushpanel.pas
+msgid "No group"
+msgstr "Sem grupo"
+
+#: u_brushpanel.pas
+msgid "New group"
+msgstr "Grupo novo"
+
+#: u_brushpanel.pas
+msgid "Same as brush"
+msgstr "O do pincel"
+
+#: u_brushpanel.pas
+msgid "Objects (%d)"
+msgstr "Objetos (%d)"
+
+#: u_brushpanel.pas
+msgid "%d to %d of %d. The mouse wheel shows the rest."
+msgstr "%d a %d de %d. A roda do mouse mostra o resto."
+
+#: u_brushpanel.pas
+msgid "The brush holds up to %d objects"
+msgstr "O pincel aceita até %d objetos"
+
+#: u_brushpanel.pas
+msgid "Add an object to the brush"
+msgstr "Adicionar um objeto ao pincel"
+
+#: u_brushpanel.pas
+msgid "That object is already in the brush"
+msgstr "Esse objeto já está no pincel"
+
+#: u_brushpanel.pas
+msgid "Nothing is selected in the map"
+msgstr "Não há nada selecionado no mapa"
+
+#: u_brushpanel.pas
+msgid "There is nothing new to add to the brush"
+msgstr "Não há nada novo para adicionar ao pincel"
+
+#: u_camerapanel.pas
+msgid "Slow speed"
+msgstr "Veloc. lenta"
+
+#: u_camerapanel.pas
+msgid "Fast speed"
+msgstr "Veloc. rápida"
+
+#: u_camerapanel.pas
+msgid "Acceleration %"
+msgstr "Aceleração %"
+
+#: u_camerapanel.pas
+msgid "Sensitivity %"
+msgstr "Sensibilidade %"
+
+#: u_camerapanel.pas
+msgid "Moving with the keys, without the right button. Units per second"
+msgstr "Ao se mover com as teclas, sem o botão direito. Unidades por segundo"
+
+#: u_camerapanel.pas
+msgid "The highest one, holding the right button. Units per second. Ctrl multiplies it by 4"
+msgstr "A máxima, segurando o botão direito. Unidades por segundo. Ctrl a multiplica por 4"
+
+#: u_camerapanel.pas
+msgid "How soon it reaches the fast speed. 100 takes 3 seconds; 200, half of that"
+msgstr "Quanto demora para chegar à velocidade rápida. 100 leva 3 segundos; 200, a metade"
+
+#: u_camerapanel.pas
+msgid "How much the view turns when you move the mouse"
+msgstr "Quanto a vista gira ao mover o mouse"
+
+#: u_camerapanel.pas
+msgid "Camera"
+msgstr "Câmera"
+
+#: u_camerapanel.pas
+msgid "Position"
+msgstr "Posição"
+
+#: u_camerapanel.pas
+msgid "Looking at"
+msgstr "Olha para"
+
+#: u_camerapanel.pas
+msgid "Copy as SA-MP code"
+msgstr "Copiar código SA-MP"
+
+#: u_camerapanel.pas
+msgid "Go to"
+msgstr "Ir para"
+
+#: u_camerapanel.pas
+msgid "Go"
+msgstr "Ir"
+
+#: u_camerapanel.pas
+msgid "Movement"
+msgstr "Movimento"
+
+#: u_camerapanel.pas
+msgid "Reset"
+msgstr "Restaurar"
+
+#: u_camerapanel.pas
+msgid "Raw positions"
+msgstr "Posições"
+
+#: u_camerapanel.pas
+msgid "Copy all"
+msgstr "Copiar tudo"
+
+#: u_camerapanel.pas
+msgid "Character"
+msgstr "Pessoa"
+
+#: u_camerapanel.pas
+msgid "Vehicle"
+msgstr "Veículo"
+
+#: u_camerapanel.pas
+msgid "None yet. Choose above what to place."
+msgstr "Nenhuma ainda. Escolha acima o que colocar."
+
+#: u_camerapanel.pas
+msgid "Click selects, double-click goes to it."
+msgstr "Um clique seleciona; dois vão até ela."
+
+#: u_camerapanel.pas
+msgid "Raw positions (%d)"
+msgstr "Posições (%d)"
+
+#: u_camerapanel.pas
+msgid "No note"
+msgstr "Sem nota"
+
+#: u_camerapanel.pas
+msgid "There are no raw positions yet"
+msgstr "Ainda não há posições"
+
+#: u_camerapanel.pas
+msgid "Copied %d raw positions"
+msgstr "%d posições copiadas"
+
+#: u_camerapanel.pas
+msgid "Write the coordinates as X, Y, Z"
+msgstr "Escreva as coordenadas como X, Y, Z"
+
+#: u_camerapanel.pas
+msgid "Copied camera code"
+msgstr "Código da câmera copiado"
+
+#: u_carcolors.pas
+msgid "Primary"
+msgstr "Primária"
+
+#: u_carcolors.pas
+msgid "Secondary"
+msgstr "Secundária"
+
+#: u_carcolors.pas
+msgid "Car Colors"
+msgstr "Cores do veículo"
+
+#: u_carcolors.pas
+msgid "Random"
+msgstr "Aleatório"
+
+#: u_carcolors.pas
+msgid ": random"
+msgstr ": aleatória"
+
+#: u_colortext.pas
+msgid "Left"
+msgstr "Esq."
+
+#: u_colortext.pas
+msgid "Center"
+msgstr "Centro"
+
+#: u_colortext.pas
+msgid "Right"
+msgstr "Dir."
+
+#: u_colortext.pas
+msgid "Color and text"
+msgstr "Cor e texto"
+
+#: u_colortext.pas
+msgid "Opacity"
+msgstr "Opacidade"
+
+#: u_colortext.pas
+msgid "Text. Leave it empty to see the texture."
+msgstr "Texto. Deixe vazio para ver a textura."
+
+#: u_colortext.pas
+msgid "Bold"
+msgstr "Negr."
+
+#: u_colortext.pas
+msgid "Image"
+msgstr "Imagem"
+
+#: u_colortext.pas
+msgid "No color"
+msgstr "Sem cor"
+
+#: u_colortext.pas
+msgid "Transparent"
+msgstr "Transparente"
+
+#: u_colortext.pas
+msgid "White"
+msgstr "Branco"
+
+#: u_colortext.pas
+msgid "Letters"
+msgstr "Letras"
+
+#: u_colortext.pas
+msgid "Background"
+msgstr "Fundo"
+
+#: u_colortext.pas
+msgid "Texture color"
+msgstr "Cor da textura"
+
+#: u_colortext.pas
+msgid "Textures and colors"
+msgstr "Texturas e cores"
+
+#: u_colortext.pas
+msgid "Copy"
+msgstr "Copiar"
+
+#: u_colortext.pas
+msgid "Paste"
+msgstr "Colar"
+
+#: u_controls.pas
+msgid "Click a key to change it; right-click puts back the default one."
+msgstr "Clique em uma tecla para mudá-la; o botão direito volta à padrão."
+
+#: u_controls.pas
+msgid "Change the keys"
+msgstr "Mudar as teclas"
+
+#: u_controls.pas
+msgid "Reset all"
+msgstr "Restaurar todas"
+
+#: u_controls.pas
+msgid "Right mouse"
+msgstr "Botão direito"
+
+#: u_controls.pas
+msgid "Hold to fly: faster and faster"
+msgstr "Segure para voar, e acelera"
+
+#: u_controls.pas
+msgid "Mouse wheel"
+msgstr "Roda do mouse"
+
+#: u_controls.pas
+msgid "Move forward / back"
+msgstr "Avançar / recuar"
+
+#: u_controls.pas
+msgid "Panels"
+msgstr "Painéis"
+
+#: u_controls.pas
+msgid "Close, deselect, or menu"
+msgstr "Fechar, desmarcar ou menu"
+
+#: u_controls.pas
+msgid "Select"
+msgstr "Selecionar"
+
+#: u_controls.pas
+msgid "Click"
+msgstr "Clique"
+
+#: u_controls.pas
+msgid "Select an object"
+msgstr "Selecionar um objeto"
+
+#: u_controls.pas
+msgid "Ctrl+Click"
+msgstr "Ctrl+Clique"
+
+#: u_controls.pas
+msgid "Add or remove it, or its group"
+msgstr "Somar ou tirar, ou o seu grupo"
+
+#: u_controls.pas
+msgid "Ctrl+Shift+Click"
+msgstr "Ctrl+Shift+Clique"
+
+#: u_controls.pas
+msgid "One piece of a prefab"
+msgstr "Uma peça de um prefab"
+
+#: u_controls.pas
+msgid "Shift+Drag"
+msgstr "Shift+Arrastar"
+
+#: u_controls.pas
+msgid "Everything you pass over"
+msgstr "Tudo por onde você passar"
+
+#: u_controls.pas
+msgid "Shift+2 clicks"
+msgstr "Shift+2 cliques"
+
+#: u_controls.pas
+msgid "All objects of that type"
+msgstr "Todos os objetos desse tipo"
+
+#: u_controls.pas
+msgid "2 clicks"
+msgstr "2 cliques"
+
+#: u_controls.pas
+msgid "Its information and textures"
+msgstr "Sua informação e texturas"
+
+#: u_controls.pas
+msgid "Rings, right"
+msgstr "Anéis, à direita"
+
+#: u_controls.pas
+msgid "2 clicks edit, right-click goes"
+msgstr "2 cliques editam; direito vai"
+
+#: u_controls.pas
+msgid "Move the selection"
+msgstr "Mover a seleção"
+
+#: u_controls.pas
+msgid "Drag an axis"
+msgstr "Arrastar um eixo"
+
+#: u_controls.pas
+msgid "Shift snaps, Ctrl is slow"
+msgstr "Shift encaixa, Ctrl é lento"
+
+#: u_controls.pas
+msgid "(none)"
+msgstr "(nenhuma)"
+
+#: u_controls.pas
+msgid "Press a key"
+msgstr "Pressione"
+
+#: u_controls.pas
+msgid ": press the new key, or Esc to leave it as it is."
+msgstr ": pressione a tecla nova, ou Esc para deixá-la como está."
+
+#: u_controls.pas
+msgid "Put back all the default keys?"
+msgstr "Voltar todas as teclas às padrão?"
+
+#: u_controls.pas
+msgid "All the keys are back to the default ones."
+msgstr "Todas as teclas voltaram às padrão."
+
+#: u_controls.pas
+msgid "%s: %s. \"%s\" used it and has no key now."
+msgstr "%s: %s. \"%s\" a usava e agora está sem tecla."
+
+#: u_controls.pas
+msgid ". Press another one, or Esc."
+msgstr ". Pressione outra, ou Esc."
+
+#: u_edit.pas
+msgid "off"
+msgstr "desligada"
+
+#: u_edit.pas
+msgid "while moving"
+msgstr "ao mover"
+
+#: u_edit.pas
+msgid "always"
+msgstr "sempre"
+
+#: u_edit.pas
+msgid " (prefab)"
+msgstr " (prefab)"
+
+#: u_edit.pas
+msgid "%d objects"
+msgstr "%d objetos"
+
+#: u_edit.pas
+msgid "raw position"
+msgstr "posição"
+
+#: u_edit.pas
+msgid "You have to manually copy the program files to the directory where you installed your gta-sa."
+msgstr "Você precisa copiar os arquivos do programa para a pasta onde instalou o gta-sa."
+
+#: u_edit.pas
+msgid "You cannot use the editor while game is running - close gta-sa, and try again."
+msgstr "Não é possível usar o editor com o jogo aberto: feche o gta-sa e tente de novo."
+
+#: u_edit.pas
+msgid "Section: "
+msgstr "Seção: "
+
+#: u_edit.pas
+msgid " File: "
+msgstr " Arquivo: "
+
+#: u_edit.pas
+msgid "Loading IPL info from: "
+msgstr "Carregando IPL de: "
+
+#: u_edit.pas
+msgid ", parsing IPL: "
+msgstr ", lendo o IPL: "
+
+#: u_edit.pas
+msgid "Processing LOD hierarchy"
+msgstr "Processando a hierarquia de LOD"
+
+#: u_edit.pas
+msgid "Building IDE index..."
+msgstr "Montando o índice IDE..."
+
+#: u_edit.pas
+msgid "Loading COLL info from: "
+msgstr "Carregando COLL de: "
+
+#: u_edit.pas
+msgid ", parsing collection: "
+msgstr ", lendo a coleção: "
+
+#: u_edit.pas
+msgid "Loaded."
+msgstr "Carregado."
+
+#: u_edit.pas
+msgid "Please install proper drivers for your graphics card from your card's manufacturer (and not microsoft driver). Google will help you in achieving this task."
+msgstr "Instale os drivers corretos da sua placa de vídeo, os do fabricante (e não os da Microsoft). O Google ajuda a encontrá-los."
+
+#: u_edit.pas
+msgid "%d FPS - loading %d"
+msgstr "%d FPS - carregando %d"
+
+#: u_edit.pas
+msgid "You probably tried to use the editor while game locked the files in background - this doesn't work, it can't work so don't try it again."
+msgstr "Provavelmente você tentou usar o editor com os arquivos presos pelo jogo aberto em segundo plano. Assim não funciona, nem pode funcionar."
+
+#: u_edit.pas
+msgid "object added"
+msgstr "objeto adicionado"
+
+#: u_edit.pas
+msgid "object deleted"
+msgstr "objeto apagado"
+
+#: u_edit.pas
+msgid "object edited"
+msgstr "objeto editado"
+
+#: u_edit.pas
+msgid "There is no map to export"
+msgstr "Não há mapa para exportar"
+
+#: u_edit.pas
+msgid "Copied "
+msgstr "Copiado: "
+
+#: u_edit.pas
+msgid "Pasted "
+msgstr "Colado: "
+
+#: u_edit.pas
+msgid "Nothing to undo"
+msgstr "Nada para desfazer"
+
+#: u_edit.pas
+msgid "Undone: "
+msgstr "Desfeito: "
+
+#: u_edit.pas
+msgid "Nothing to redo"
+msgstr "Nada para refazer"
+
+#: u_edit.pas
+msgid "Redone: "
+msgstr "Refeito: "
+
+#: u_edit.pas
+msgid "Deleted "
+msgstr "Apagado: "
+
+#: u_edit.pas
+msgid "Ruler: "
+msgstr "Régua: "
+
+#: u_edit.pas
+msgid "Added to Recent: "
+msgstr "Adicionado a Recentes: "
+
+#: u_edit.pas
+msgid "Change desktop color depth to 32 bits. Your current settings are: "
+msgstr "Mude a profundidade de cor da área de trabalho para 32 bits. A configuração atual é: "
+
+#: u_edit.pas
+msgid " bits. (THAT IS NOT ENOUGH POWER FOR MAP EDITOR!)"
+msgstr " bits. (NÃO É O SUFICIENTE PARA O EDITOR DE MAPAS!)"
+
+#: u_edit.pas
+msgid "≡  Menu"
+msgstr "≡  Menu"
+
+#: u_edit.pas
+msgid "Axes: map"
+msgstr "Eixos: mapa"
+
+#: u_edit.pas
+msgid "Objects created, and objects of the game removed. Click to see the ones you placed"
+msgstr "Objetos criados e objetos do jogo removidos. Clique para ver os que você colocou"
+
+#: u_edit.pas
+msgid "Pivot"
+msgstr "Pivô"
+
+#: u_edit.pas
+msgid "Map Options"
+msgstr "Opções do mapa"
+
+#: u_edit.pas
+msgid "Editor Options"
+msgstr "Opções do editor"
+
+#: u_edit.pas
+msgid "Controls"
+msgstr "Controles"
+
+#: u_edit.pas
+msgid "Create Map..."
+msgstr "Criar mapa..."
+
+#: u_edit.pas
+msgid "Load Map..."
+msgstr "Abrir mapa..."
+
+#: u_edit.pas
+msgid "Save Map"
+msgstr "Salvar mapa"
+
+#: u_edit.pas
+msgid "Import Map..."
+msgstr "Importar mapa..."
+
+#: u_edit.pas
+msgid "Import Paste"
+msgstr "Importar colado"
+
+#: u_edit.pas
+msgid "Export Map..."
+msgstr "Exportar mapa..."
+
+#: u_edit.pas
+msgid "Delete Map"
+msgstr "Apagar mapa"
+
+#: u_edit.pas
+msgid "Map Settings..."
+msgstr "Dados do mapa..."
+
+#: u_edit.pas
+msgid "Show Code"
+msgstr "Ver código"
+
+#: u_edit.pas
+msgid "A raw position is not an object"
+msgstr "Uma posição não é um objeto"
+
+#: u_edit.pas
+msgid "Unpack the prefab to change its objects"
+msgstr "Desmonte o prefab para mudar seus objetos"
+
+#: u_edit.pas
+msgid "Unpack the prefab to swap its objects"
+msgstr "Desmonte o prefab para trocar seus objetos"
+
+#: u_edit.pas
+msgid "It is already that object"
+msgstr "Já é esse objeto"
+
+#: u_edit.pas
+msgid "Select the objects to swap first"
+msgstr "Selecione primeiro os objetos a trocar"
+
+#: u_edit.pas
+msgid "Swapped for "
+msgstr "Trocado por "
+
+#: u_edit.pas
+msgid "Swapped %d objects for %s"
+msgstr "%d objetos trocados por %s"
+
+#: u_edit.pas
+msgid "Pivot removed"
+msgstr "Pivô removido"
+
+#: u_edit.pas
+msgid "Select the object to use as pivot first"
+msgstr "Selecione primeiro o objeto que será o pivô"
+
+#: u_edit.pas
+msgid "Pivot: "
+msgstr "Pivô: "
+
+#: u_edit.pas
+msgid ". The axes follow it"
+msgstr ". Os eixos o seguem"
+
+#: u_edit.pas
+msgid "Full screen. "
+msgstr "Tela cheia. "
+
+#: u_edit.pas
+msgid " leaves it"
+msgstr " sai dela"
+
+#: u_edit.pas
+msgid "Axes of the map"
+msgstr "Eixos do mapa"
+
+#: u_edit.pas
+msgid "Axes at "
+msgstr "Eixos a "
+
+#: u_edit.pas
+msgid "Obj(s): %d  Rem(s): %d"
+msgstr "Obj: %d  Rem: %d"
+
+#: u_edit.pas
+msgid "A raw position only turns on Z"
+msgstr "Uma posição só gira em Z"
+
+#: u_edit.pas
+msgid "Hidden "
+msgstr "Oculto: "
+
+#: u_edit.pas
+msgid " shows it again"
+msgstr " mostra de novo"
+
+#: u_edit.pas
+msgid "Nothing is hidden"
+msgstr "Não há nada oculto"
+
+#: u_edit.pas
+msgid "1 object shown again"
+msgstr "1 objeto visível de novo"
+
+#: u_edit.pas
+msgid "%d objects shown again"
+msgstr "%d objetos visíveis de novo"
+
+#: u_edit.pas
+msgid "Only objects you placed can be moved"
+msgstr "Só é possível mover os objetos que você colocou"
+
+#: u_edit.pas
+msgid "Only objects you placed can be turned"
+msgstr "Só é possível girar os objetos que você colocou"
+
+#: u_edit.pas
+msgid "The rotation is already 0"
+msgstr "A rotação já é 0"
+
+#: u_edit.pas
+msgid "Rotation reset"
+msgstr "Rotação restaurada"
+
+#: u_edit.pas
+msgid "Map saved"
+msgstr "Mapa salvo"
+
+#: u_edit.pas
+msgid "First, the settings of the map"
+msgstr "Primeiro, os dados do mapa"
+
+#: u_edit.pas
+msgid "New map"
+msgstr "Mapa novo"
+
+#: u_edit.pas
+msgid "Axes: "
+msgstr "Eixos: "
+
+#: u_edit.pas
+msgid "Turn the axes to the angle of what you are building  "
+msgstr "Girar os eixos ao ângulo do que está construindo  "
+
+#: u_edit.pas
+msgid "Go to "
+msgstr "Ir para "
+
+#: u_edit.pas
+msgid ", the pivot. Remove it  "
+msgstr ", o pivô. Remover  "
+
+#: u_edit.pas
+msgid "Hidden: %d"
+msgstr "Ocultos: %d"
+
+#: u_edit.pas
+msgid "Show hidden objects  "
+msgstr "Mostrar objetos ocultos  "
+
+#: u_edit.pas
+msgid "Version %s is available"
+msgstr "Versão %s disponível"
+
+#: u_edit.pas
+msgid "Maps (*.map)|*.map"
+msgstr "Mapas (*.map)|*.map"
+
+#: u_edit.pas
+msgid "The map could not be saved."
+msgstr "Não foi possível salvar o mapa."
+
+#: u_edit.pas
+msgid "The project could not be opened."
+msgstr "Não foi possível abrir o projeto."
+
+#: u_edit.pas
+msgid "Welcome back"
+msgstr "Bem-vindo de volta"
+
+#: u_edit.pas
+msgid "Your project has changes that are not saved in a map."
+msgstr "Seu projeto tem mudanças que não estão salvas em um mapa."
+
+#: u_edit.pas
+msgid "Do you want to save them?"
+msgstr "Quer salvá-las?"
+
+#: u_edit.pas
+msgid "The map could not be opened."
+msgstr "Não foi possível abrir o mapa."
+
+#: u_edit.pas
+msgid "Opened "
+msgstr "Aberto: "
+
+#: u_edit.pas
+msgid "Load Map"
+msgstr "Abrir mapa"
+
+#: u_edit.pas
+msgid "Map created"
+msgstr "Mapa criado"
+
+#: u_edit.pas
+msgid "The file could not be opened."
+msgstr "Não foi possível abrir o arquivo."
+
+#: u_edit.pas
+msgid "No objects were found to import."
+msgstr "Não foram encontrados objetos para importar."
+
+#: u_edit.pas
+msgid "%d objects imported"
+msgstr "%d objetos importados"
+
+#: u_edit.pas
+msgid "Delete the current map? This cannot be undone."
+msgstr "Apagar o mapa atual? Isto não pode ser desfeito."
+
+#: u_edit.pas
+msgid "If it was saved, its file is kept."
+msgstr "Se foi salvo, o arquivo é mantido."
+
+#: u_edit.pas
+msgid "Map deleted"
+msgstr "Mapa apagado"
+
+#: u_edit.pas
+msgid "Click where you want to add object first, or just point at some place and press "
+msgstr "Clique primeiro onde quer adicionar o objeto, ou aponte para um lugar e pressione "
+
+#: u_edit.pas
+msgid "Add object"
+msgstr "Adicionar objeto"
+
+#: u_edit.pas
+msgid "Enter IDE number"
+msgstr "Escreva o número IDE"
+
+#: u_edit.pas
+msgid "Invalid IDE number"
+msgstr "Número IDE inválido"
+
+#: u_edit.pas
+msgid "Texture: %s, ref: %d"
+msgstr "Textura: %s, ref: %d"
+
+#: u_edit.pas
+msgid "Collision: %s"
+msgstr "Colisão: %s"
+
+#: u_edit.pas
+msgid "Model: %s, IDE: %d, texture: %d"
+msgstr "Modelo: %s, IDE: %d, textura: %d"
+
+#: u_edit.pas
+msgid "Name: "
+msgstr "Nome: "
+
+#: u_edit.pas
+msgid "Model: "
+msgstr "Modelo: "
+
+#: u_edit.pas
+msgid " (unknown)"
+msgstr " (desconhecido)"
+
+#: u_edit.pas
+msgid "Textures: "
+msgstr "Texturas: "
+
+#: u_edit.pas
+msgid "Interior: %d"
+msgstr "Interior: %d"
+
+#: u_edit.pas
+msgid "Item: %d %s"
+msgstr "Item: %d %s"
+
+#: u_edit.pas
+msgid "LOD: item %d, ID %d"
+msgstr "LOD: item %d, ID %d"
+
+#: u_edit.pas
+msgid "Collision radius: %0.2f"
+msgstr "Raio da colisão: %0.2f"
+
+#: u_edit.pas
+msgid "Collision file: %s"
+msgstr "Arquivo de colisão: %s"
+
+#: u_edit.pas
+msgid "Collision collection: %s"
+msgstr "Coleção de colisão: %s"
+
+#: u_edit.pas
+msgid "Flag: "
+msgstr "Flag: "
+
+#: u_edit.pas
+msgid "Texture: "
+msgstr "Textura: "
+
+#: u_edit.pas
+msgid "No object selected."
+msgstr "Nenhum objeto selecionado."
+
+#: u_edit.pas
+msgid "Model not loaded yet, select it again."
+msgstr "O modelo ainda não carregou, selecione-o de novo."
+
+#: u_edit.pas
+msgid "This object has no textures."
+msgstr "Este objeto não tem texturas."
+
+#: u_edit.pas
+msgid "Selected "
+msgstr "Selecionado: "
+
+#: u_edit.pas
+msgid ", added to Recent"
+msgstr ", adicionado a Recentes"
+
+#: u_edit.pas
+msgid "Selected %s, placed %d times"
+msgstr "Selecionado: %s, colocado %d vezes"
+
+#: u_edit.pas
+msgid "There is only one "
+msgstr "Só há um "
+
+#: u_edit.pas
+msgid "Selected %d objects: %s"
+msgstr "%d objetos selecionados: %s"
+
+#: u_edit.pas
+msgid "Save this position"
+msgstr "Salvar esta posição"
+
+#: u_edit.pas
+msgid "Save it and place another"
+msgstr "Salvar e colocar outra"
+
+#: u_edit.pas
+msgid "Turn left"
+msgstr "Girar à esquerda"
+
+#: u_edit.pas
+msgid "Turn right"
+msgstr "Girar à direita"
+
+#: u_edit.pas
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: u_edit.pas
+msgid "Axes along the yellow edge"
+msgstr "Eixos pela borda amarela"
+
+#: u_edit.pas
+msgid "Drag"
+msgstr "Arrastar"
+
+#: u_edit.pas
+msgid "Axes along a line"
+msgstr "Eixos por uma linha"
+
+#: u_edit.pas
+msgid "Paint one circle"
+msgstr "Pintar um círculo"
+
+#: u_edit.pas
+msgid "Keep painting"
+msgstr "Continuar pintando"
+
+#: u_edit.pas
+msgid "Hold"
+msgstr "Segurar"
+
+#: u_edit.pas
+msgid "Keep adding objects"
+msgstr "Continuar adicionando"
+
+#: u_edit.pas
+msgid "Undo"
+msgstr "Desfazer"
+
+#: u_edit.pas
+msgid "Redo"
+msgstr "Refazer"
+
+#: u_edit.pas
+msgid "Close the brush"
+msgstr "Fechar o pincel"
+
+#: u_edit.pas
+msgid "Where the piece looks"
+msgstr "Para onde a peça olha"
+
+#: u_edit.pas
+msgid "Add a point"
+msgstr "Adicionar um ponto"
+
+#: u_edit.pas
+msgid "Move a point"
+msgstr "Mover um ponto"
+
+#: u_edit.pas
+msgid "Shift+Click"
+msgstr "Shift+Clique"
+
+#: u_edit.pas
+msgid "Straight line"
+msgstr "Linha reta"
+
+#: u_edit.pas
+msgid "Move the line with the ruler"
+msgstr "Mover a linha com a régua"
+
+#: u_edit.pas
+msgid "Without aligning it"
+msgstr "Sem alinhar"
+
+#: u_edit.pas
+msgid "Take out the last point"
+msgstr "Tirar o último ponto"
+
+#: u_edit.pas
+msgid "Apply the changes"
+msgstr "Aplicar as mudanças"
+
+#: u_edit.pas
+msgid "Create the pieces"
+msgstr "Criar as peças"
+
+#: u_edit.pas
+msgid "Close the path"
+msgstr "Fechar o caminho"
+
+#: u_edit.pas
+msgid "Rotate"
+msgstr "Girar"
+
+#: u_edit.pas
+msgid "Snap to 5°"
+msgstr "Encaixar a 5°"
+
+#: u_edit.pas
+msgid "Slow rotation"
+msgstr "Giro lento"
+
+#: u_edit.pas
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Shift"
+
+#: u_edit.pas
+msgid "Turn each one in its place"
+msgstr "Girar cada um no seu lugar"
+
+#: u_edit.pas
+msgid "Move"
+msgstr "Mover"
+
+#: u_edit.pas
+msgid "Snap to nearby objects"
+msgstr "Encaixar em objetos próximos"
+
+#: u_edit.pas
+msgid "Slow movement"
+msgstr "Movimento lento"
+
+#: u_edit.pas
+msgid "Snap to created objects"
+msgstr "Encaixar nos objetos criados"
+
+#: u_edit.pas
+msgid "Snap to map objects"
+msgstr "Encaixar nos objetos do mapa"
+
+#: u_edit.pas
+msgid "Align with the ruler"
+msgstr "Alinhar com a régua"
+
+#: u_edit.pas
+msgid "Turn around the pivot"
+msgstr "Girar em torno do pivô"
+
+#: u_edit.pas
+msgid "Remove pivot"
+msgstr "Remover pivô"
+
+#: u_edit.pas
+msgid "Set as pivot"
+msgstr "Usar como pivô"
+
+#: u_edit.pas
+msgid "Back to the axes of the map"
+msgstr "Voltar aos eixos do mapa"
+
+#: u_edit.pas
+msgid "Select more objects"
+msgstr "Selecionar mais objetos"
+
+#: u_edit.pas
+msgid "Select all of this type"
+msgstr "Selecionar todos deste tipo"
+
+#: u_edit.pas
+msgid "Select only one piece"
+msgstr "Selecionar só uma peça"
+
+#: u_edit.pas
+msgid "Delete"
+msgstr "Apagar"
+
+#: u_edit.pas
+msgid "Hide"
+msgstr "Ocultar"
+
+#: u_edit.pas
+msgid "Show hidden objects (%d)"
+msgstr "Mostrar objetos ocultos (%d)"
+
+#: u_edit.pas
+msgid "Save map"
+msgstr "Salvar mapa"
+
+#: u_edit.pas
+msgid "Export Map"
+msgstr "Exportar mapa"
+
+#: u_edit.pas
+msgid "Menu"
+msgstr "Menu"
+
+#: u_edit.pas
+msgid "Object Finder"
+msgstr "Buscador de objetos"
+
+#: u_edit.pas
+msgid "Texture Finder"
+msgstr "Buscador de texturas"
+
+#: u_edit.pas
+msgid "World Map"
+msgstr "Mapa do mundo"
+
+#: u_edit.pas
+msgid "Path"
+msgstr "Caminho"
+
+#: u_export.pas
+msgid "File"
+msgstr "Arquivo"
+
+#: u_export.pas
+msgid "Code"
+msgstr "Código"
+
+#: u_export.pas
+msgid "for objects without their own"
+msgstr "para objetos sem a sua própria"
+
+#: u_export.pas
+msgid "Variable tag"
+msgstr "Tag da variável"
+
+#: u_export.pas
+msgid "no tag"
+msgstr "sem tag"
+
+#: u_export.pas
+msgid "Export..."
+msgstr "Exportar..."
+
+#: u_export.pas
+msgid "%d objects, %d vehicles, %d removed buildings, %d raw positions"
+msgstr "%d objetos, %d veículos, %d prédios removidos, %d posições"
+
+#: u_export.pas
+msgid "Code only, to paste into a script"
+msgstr "Só o código, para colar em um script"
+
+#: u_export.pas
+msgid "Filterscript, ready to compile"
+msgstr "Filterscript, pronto para compilar"
+
+#: u_export.pas
+msgid "Static objects (%d) need CreateDynamicObject"
+msgstr "Os objetos estáticos (%d) precisam de CreateDynamicObject"
+
+#: u_export.pas
+msgid "Only letters, numbers, _ and @"
+msgstr "Só letras, números, _ e @"
+
+#: u_export.pas
+msgid "Pawn code (*.txt)|*.txt"
+msgstr "Código Pawn (*.txt)|*.txt"
+
+#: u_export.pas
+msgid "Filterscript (*.pwn)|*.pwn"
+msgstr "Filterscript (*.pwn)|*.pwn"
+
+#: u_export.pas
+msgid " already exists. Replace it?"
+msgstr " já existe. Substituir?"
+
+#: u_export.pas
+msgid "The map is empty: there is nothing to export."
+msgstr "O mapa está vazio: não há nada para exportar."
+
+#: u_export.pas
+msgid "That variable tag is not valid: use only letters, numbers, _ and @, and do not start with a number."
+msgstr "Essa tag de variável não é válida: use só letras, números, _ e @, e não comece com um número."
+
+#: u_export.pas
+msgid "The map could not be exported."
+msgstr "Não foi possível exportar o mapa."
+
+#: u_export.pas
+msgid "Exported to "
+msgstr "Exportado para "
+
+#: u_gizmo.pas
+msgid " to these axes)"
+msgstr " nestes eixos)"
+
+#: u_grouppanel.pas
+msgid "Show colors"
+msgstr "Mostrar cores"
+
+#: u_grouppanel.pas
+msgid "Name"
+msgstr "Nome"
+
+#: u_grouppanel.pas
+msgid "Ungroup"
+msgstr "Desagrupar"
+
+#: u_grouppanel.pas
+msgid "Done"
+msgstr "Pronto"
+
+#: u_grouppanel.pas
+msgid "Groups (%d)"
+msgstr "Grupos (%d)"
+
+#: u_grouppanel.pas
+msgid "There are no groups in this map"
+msgstr "Não há grupos neste mapa"
+
+#: u_grouppanel.pas
+msgid "1 object"
+msgstr "1 objeto"
+
+#: u_grouppanel.pas
+msgid "Another group has that name"
+msgstr "Outro grupo tem esse nome"
+
+#: u_grouppanel.pas
+msgid "It needs a name"
+msgstr "Precisa de um nome"
+
+#: u_groups.pas
+msgid "Selected %s (%d)"
+msgstr "Selecionado: %s (%d)"
+
+#: u_groups.pas
+msgid ". Ctrl+click again: "
+msgstr ". Ctrl+clique de novo: "
+
+#: u_groups.pas
+msgid "A prefab goes in a group as a whole"
+msgstr "Um prefab entra inteiro em um grupo"
+
+#: u_groups.pas
+msgid "%s: %d objects"
+msgstr "%s: %d objetos"
+
+#: u_groups.pas
+msgid ": 1 object"
+msgstr ": 1 objeto"
+
+#: u_groups.pas
+msgid ", inside "
+msgstr ", dentro de "
+
+#: u_groups.pas
+msgid "Only for created objects, not the original map"
+msgstr "Só para objetos criados, não os do mapa original"
+
+#: u_groups.pas
+msgid "Select several objects to group them"
+msgstr "Selecione vários objetos para agrupá-los"
+
+#: u_groups.pas
+msgid "%d added to %s"
+msgstr "%d adicionados a %s"
+
+#: u_groups.pas
+msgid "%d removed from %s"
+msgstr "%d tirados de %s"
+
+#: u_groups.pas
+msgid "Ungrouped: "
+msgstr "Desagrupado: "
+
+#: u_groups.pas
+msgid "%d objects  ·  %s"
+msgstr "%d objetos  ·  %s"
+
+#: u_groups.pas
+msgid "1 object  ·  "
+msgstr "1 objeto  ·  "
+
+#: u_groups.pas
+msgid "All groups"
+msgstr "Todos os grupos"
+
+#: u_hitbox.pas
+msgid "No hitbox"
+msgstr "Sem hitbox"
+
+#: u_hotkeys.pas
+msgid "Fly forward"
+msgstr "Voar para a frente"
+
+#: u_hotkeys.pas
+msgid "Fly back"
+msgstr "Voar para trás"
+
+#: u_hotkeys.pas
+msgid "Fly left"
+msgstr "Voar à esquerda"
+
+#: u_hotkeys.pas
+msgid "Fly right"
+msgstr "Voar à direita"
+
+#: u_hotkeys.pas
+msgid "Hold to look around"
+msgstr "Segurar para olhar"
+
+#: u_hotkeys.pas
+msgid "With the right mouse: faster"
+msgstr "Com o botão direito: rápido"
+
+#: u_hotkeys.pas
+msgid "Full screen"
+msgstr "Tela cheia"
+
+#: u_hotkeys.pas
+msgid "Ruler: moving, always, off"
+msgstr "Régua: ao mover, sempre, não"
+
+#: u_hotkeys.pas
+msgid "Set or remove the pivot"
+msgstr "Pôr ou remover o pivô"
+
+#: u_hotkeys.pas
+msgid "Your axes, or the map's"
+msgstr "Seus eixos, ou os do mapa"
+
+#: u_hotkeys.pas
+msgid "Add an object by its ID"
+msgstr "Adicionar objeto pelo ID"
+
+#: u_hotkeys.pas
+msgid "Clone"
+msgstr "Clonar"
+
+#: u_hotkeys.pas
+msgid "Clone and delete the original"
+msgstr "Clonar e apagar o original"
+
+#: u_hotkeys.pas
+msgid "Turn 90° on Z"
+msgstr "Girar 90° em Z"
+
+#: u_hotkeys.pas
+msgid "Turn -90° on Z"
+msgstr "Girar -90° em Z"
+
+#: u_hotkeys.pas
+msgid "Turn 90° on X"
+msgstr "Girar 90° em X"
+
+#: u_hotkeys.pas
+msgid "Turn -90° on X"
+msgstr "Girar -90° em X"
+
+#: u_hotkeys.pas
+msgid "Turn 90° on Y"
+msgstr "Girar 90° em Y"
+
+#: u_hotkeys.pas
+msgid "Turn -90° on Y"
+msgstr "Girar -90° em Y"
+
+#: u_hotkeys.pas
+msgid "Bring to camera"
+msgstr "Trazer à câmera"
+
+#: u_hotkeys.pas
+msgid "Show hidden objects"
+msgstr "Mostrar objetos ocultos"
+
+#: u_hotkeys.pas
+msgid "Move forward"
+msgstr "Mover para a frente"
+
+#: u_hotkeys.pas
+msgid "Move back"
+msgstr "Mover para trás"
+
+#: u_hotkeys.pas
+msgid "Move left"
+msgstr "Mover à esquerda"
+
+#: u_hotkeys.pas
+msgid "Move right"
+msgstr "Mover à direita"
+
+#: u_hotkeys.pas
+msgid "Raise"
+msgstr "Subir"
+
+#: u_hotkeys.pas
+msgid "Lower"
+msgstr "Descer"
+
+#: u_hotkeys.pas
+msgid "Alt"
+msgstr "Alt"
+
+#: u_hotkeys.pas
+msgid "Ctrl"
+msgstr "Ctrl"
+
+#: u_hotkeys.pas
+msgid "Shift"
+msgstr "Shift"
+
+#: u_hotkeys.pas
+msgid "Space"
+msgstr "Espaço"
+
+#: u_hotkeys.pas
+msgid "Backspace"
+msgstr "Backspace"
+
+#: u_hotkeys.pas
+msgid "Tab"
+msgstr "Tab"
+
+#: u_hotkeys.pas
+msgid "Del"
+msgstr "Del"
+
+#: u_hotkeys.pas
+msgid "Insert"
+msgstr "Insert"
+
+#: u_hotkeys.pas
+msgid "Home"
+msgstr "Home"
+
+#: u_hotkeys.pas
+msgid "End"
+msgstr "End"
+
+#: u_hotkeys.pas
+msgid "Page Up"
+msgstr "Page Up"
+
+#: u_hotkeys.pas
+msgid "Page Down"
+msgstr "Page Down"
+
+#: u_hotkeys.pas
+msgid "Pause"
+msgstr "Pause"
+
+#: u_hotkeys.pas
+msgid "Clear"
+msgstr "Limpar"
+
+#: u_hotkeys.pas
+msgid "Menu key"
+msgstr "Tecla Menu"
+
+#: u_hotkeys.pas
+msgid "Num *"
+msgstr "Num *"
+
+#: u_hotkeys.pas
+msgid "Num +"
+msgstr "Num +"
+
+#: u_hotkeys.pas
+msgid "Num -"
+msgstr "Num -"
+
+#: u_hotkeys.pas
+msgid "Num ."
+msgstr "Num ."
+
+#: u_hotkeys.pas
+msgid "Num /"
+msgstr "Num /"
+
+#: u_hotkeys.pas
+msgid "Num ,"
+msgstr "Num ,"
+
+#: u_hotkeys.pas
+msgid "Esc"
+msgstr "Esc"
+
+#: u_hotkeys.pas
+msgid "Enter"
+msgstr "Enter"
+
+#: u_hotkeys.pas
+msgid "Win"
+msgstr "Win"
+
+#: u_hotkeys.pas
+msgid "Key "
+msgstr "Tecla "
+
+#: u_hotkeys.pas
+msgid "That key cannot be used"
+msgstr "Essa tecla não pode ser usada"
+
+#: u_hotkeys.pas
+msgid "It needs another key too"
+msgstr "Precisa também de outra tecla"
+
+#: u_hotkeys.pas
+msgid "Shift and Ctrl already change what the mouse does"
+msgstr "Shift e Ctrl já mudam o que o mouse faz"
+
+#: u_hotkeys.pas
+msgid "That key cannot be used to move"
+msgstr "Essa tecla não serve para se mover"
+
+#: u_hotkeys.pas
+msgid "Windows uses that one"
+msgstr "O Windows usa essa"
+
+#: u_infopanel.pas
+msgid "Wet effect"
+msgstr "Efeito molhado"
+
+#: u_infopanel.pas
+msgid "Time object, night"
+msgstr "Objeto com horário, noite"
+
+#: u_infopanel.pas
+msgid "Alpha transparency 1"
+msgstr "Transparência alfa 1"
+
+#: u_infopanel.pas
+msgid "Alpha transparency 2"
+msgstr "Transparência alfa 2"
+
+#: u_infopanel.pas
+msgid "Time object, day"
+msgstr "Objeto com horário, dia"
+
+#: u_infopanel.pas
+msgid "Interior object"
+msgstr "Objeto de interior"
+
+#: u_infopanel.pas
+msgid "Disable shadow mesh (?)"
+msgstr "Sem malha de sombra (?)"
+
+#: u_infopanel.pas
+msgid "Disable collision mesh (?)"
+msgstr "Sem malha de colisão (?)"
+
+#: u_infopanel.pas
+msgid "Disable draw distance (?)"
+msgstr "Sem distância de visão (?)"
+
+#: u_infopanel.pas
+msgid "Breakable glass"
+msgstr "Vidro quebrável"
+
+#: u_infopanel.pas
+msgid "Breakable glass with crack"
+msgstr "Vidro quebrável com rachadura"
+
+#: u_infopanel.pas
+msgid "Garage door"
+msgstr "Porta de garagem"
+
+#: u_infopanel.pas
+msgid "Two clumps (switches from clump 2 to 1 after a collision)"
+msgstr "Dois clumps (passa do 2 ao 1 após uma colisão)"
+
+#: u_infopanel.pas
+msgid "Small vegetation (?)"
+msgstr "Vegetação pequena (?)"
+
+#: u_infopanel.pas
+msgid "Standard vegetation (palms in hotels, etc.) (?)"
+msgstr "Vegetação padrão (palmeiras de hotéis etc.) (?)"
+
+#: u_infopanel.pas
+msgid "Use timecyc pole shadow"
+msgstr "Usa a sombra de poste do timecyc"
+
+#: u_infopanel.pas
+msgid "Explosive"
+msgstr "Explosivo"
+
+#: u_infopanel.pas
+msgid "Graffiti"
+msgstr "Grafite"
+
+#: u_infopanel.pas
+msgid "Disable backface culling"
+msgstr "Sem descarte de faces traseiras"
+
+#: u_infopanel.pas
+msgid "Unknown (bit %d)"
+msgstr "Desconhecido (bit %d)"
+
+#: u_infopanel.pas
+msgid "Object information"
+msgstr "Informação do objeto"
+
+#: u_infopanel.pas
+msgid "Textures: click, to Recent; right-click, to Saved"
+msgstr "Texturas: clique, a Recentes; botão direito, a Salvos"
+
+#: u_ingroups.pas
+msgid "Groups of the selection"
+msgstr "Grupos da seleção"
+
+#: u_ingroups.pas
+msgid "New group with the selection"
+msgstr "Grupo novo com a seleção"
+
+#: u_ingroups.pas
+msgid "Adding to a subgroup also adds to the group around it"
+msgstr "Em um subgrupo, entra também no que o contém"
+
+#: u_ingroups.pas
+msgid "There are no groups in this map yet"
+msgstr "Ainda não há grupos neste mapa"
+
+#: u_mainpanels.pas
+msgid "Back"
+msgstr "Voltar"
+
+#: u_mainpanels.pas
+msgid "Streamed"
+msgstr "Carregados"
+
+#: u_mainpanels.pas
+msgid "Loading San Andreas"
+msgstr "Carregando San Andreas"
+
+#: u_mapinfo.pas
+msgid "Author"
+msgstr "Autor"
+
+#: u_mapinfo.pas
+msgid "Server"
+msgstr "Servidor"
+
+#: u_mapinfo.pas
+msgid "Version"
+msgstr "Versão"
+
+#: u_mapinfo.pas
+msgid "Description"
+msgstr "Descrição"
+
+#: u_mapinfo.pas
+msgid "The file name, if left empty"
+msgstr "O nome do arquivo, se ficar vazio"
+
+#: u_mapinfo.pas
+msgid "Server the map is made for"
+msgstr "Servidor para o qual o mapa é feito"
+
+#: u_mapinfo.pas
+msgid "Map Settings"
+msgstr "Dados do mapa"
+
+#: u_mapinfo.pas
+msgid "Written at the top of the exported file."
+msgstr "Escritos no início do arquivo exportado."
+
+#: u_mapinfo.pas
+msgid "Save"
+msgstr "Salvar"
+
+#: u_mapinfo.pas
+msgid "Next"
+msgstr "Seguinte"
+
+#: u_mapinfo.pas
+msgid "Map settings changed"
+msgstr "Dados do mapa alterados"
+
+#: u_mapwindows.pas
+msgid "Concrete"
+msgstr "Concreto"
+
+#: u_mapwindows.pas
+msgid "Grass"
+msgstr "Grama"
+
+#: u_mapwindows.pas
+msgid "Sand"
+msgstr "Areia"
+
+#: u_mapwindows.pas
+msgid "Dark wood"
+msgstr "Madeira escura"
+
+#: u_mapwindows.pas
+msgid "Light wood"
+msgstr "Madeira clara"
+
+#: u_mapwindows.pas
+msgid "Continue Map"
+msgstr "Continuar mapa"
+
+#: u_mapwindows.pas
+msgid "New/Import Map"
+msgstr "Novo/Importar mapa"
+
+#: u_mapwindows.pas
+msgid "New Map"
+msgstr "Novo mapa"
+
+#: u_mapwindows.pas
+msgid "Import Map"
+msgstr "Importar mapa"
+
+#: u_mapwindows.pas
+msgid "Load collision models"
+msgstr "Carregar modelos de colisão"
+
+#: u_mapwindows.pas
+msgid "Continue Map: "
+msgstr "Continuar mapa: "
+
+#: u_mapwindows.pas
+msgid " (not saved)"
+msgstr " (não salvo)"
+
+#: u_mapwindows.pas
+msgid "Interior Map"
+msgstr "Interior"
+
+#: u_mapwindows.pas
+msgid "Drag to look, %s %s %s %s to move"
+msgstr "Arraste para olhar, %s %s %s %s para se mover"
+
+#: u_mapwindows.pas
+msgid "3D view"
+msgstr "Vista 3D"
+
+#: u_mapwindows.pas
+msgid "Create"
+msgstr "Criar"
+
+#: u_mapwindows.pas
+msgid "Click the map to see the place here"
+msgstr "Clique no mapa para ver o lugar aqui"
+
+#: u_mapwindows.pas
+msgid "From above, %d x %d"
+msgstr "De cima, %d x %d"
+
+#: u_mapwindows.pas
+msgid "The graphics driver cannot draw this place"
+msgstr "O driver gráfico não consegue desenhar este lugar"
+
+#: u_mapwindows.pas
+msgid "Click where to place the interior. It will be in the sky, at height 1000."
+msgstr "Clique onde quer pôr o interior. Ficará no céu, a 1000 de altura."
+
+#: u_mapwindows.pas
+msgid "Click where you want to build your map."
+msgstr "Clique onde quer construir o seu mapa."
+
+#: u_mapwindows.pas
+msgid "No location selected."
+msgstr "Nenhum lugar escolhido."
+
+#: u_mapwindows.pas
+msgid "There is already a map with that name."
+msgstr "Já existe um mapa com esse nome."
+
+#: u_mapwindows.pas
+msgid "No floor"
+msgstr "Sem piso"
+
+#: u_mapwindows.pas
+msgid "Object"
+msgstr "Objeto"
+
+#: u_mapwindows.pas
+msgid "Finder"
+msgstr "do buscador"
+
+#: u_mapwindows.pas
+msgid "Choose the floor"
+msgstr "Escolher o piso"
+
+#: u_mapwindows.pas
+msgid "Floor: none"
+msgstr "Piso: nenhum"
+
+#: u_mapwindows.pas
+msgid "Floor: %s (%d), %.1f x %.1f"
+msgstr "Piso: %s (%d), %.1f x %.1f"
+
+#: u_materials.pas
+msgid "Material index"
+msgstr "Material"
+
+#: u_materials.pas
+msgid "Reset All"
+msgstr "Rest. tudo"
+
+#: u_materials.pas
+msgid "Invisible"
+msgstr "Invisível"
+
+#: u_materials.pas
+msgid "Loading the model..."
+msgstr "Carregando o modelo..."
+
+#: u_materials.pas
+msgid "This model has no materials."
+msgstr "Este modelo não tem materiais."
+
+#: u_materials.pas
+msgid "changed"
+msgstr "mudado"
+
+#: u_materials.pas
+msgid "text"
+msgstr "texto"
+
+#: u_materials.pas
+msgid "color"
+msgstr "cor"
+
+#: u_materials.pas
+msgid "not visible"
+msgstr "invisível"
+
+#: u_materials.pas
+msgid "(no texture)"
+msgstr "(sem textura)"
+
+#: u_materials.pas
+msgid "No textures to reset"
+msgstr "Não há texturas para restaurar"
+
+#: u_materials.pas
+msgid "Index %d has its original texture"
+msgstr "O índice %d tem sua textura original"
+
+#: u_materials.pas
+msgid "Original map objects cannot be retextured"
+msgstr "Os objetos do mapa original não podem mudar de textura"
+
+#: u_materials.pas
+msgid "All textures reset"
+msgstr "Todas as texturas restauradas"
+
+#: u_materials.pas
+msgid "Index %d reset"
+msgstr "Índice %d restaurado"
+
+#: u_materials.pas
+msgid "%s on index %d"
+msgstr "%s no índice %d"
+
+#: u_materials.pas
+msgid "%s on index %d of %d objects"
+msgstr "%s no índice %d de %d objetos"
+
+#: u_materials.pas
+msgid "Copied the textures and colors of "
+msgstr "Copiadas as texturas e cores de "
+
+#: u_materials.pas
+msgid "Nothing copied yet: select an object and press Copy"
+msgstr "Nada copiado ainda: selecione um objeto e pressione Copiar"
+
+#: u_materials.pas
+msgid "Textures and colors pasted"
+msgstr "Texturas e cores coladas"
+
+#: u_materials.pas
+msgid "Textures and colors pasted on %d objects"
+msgstr "Texturas e cores coladas em %d objetos"
+
+#: u_materials.pas
+msgid "Index %d is now invisible"
+msgstr "O índice %d agora é invisível"
+
+#: u_materials.pas
+msgid "Index %d is visible again"
+msgstr "O índice %d está visível de novo"
+
+#: u_menulogo.pas
+msgid "Map editor for SA-MP (San Andreas Multiplayer)"
+msgstr "Editor de mapas para SA-MP (San Andreas Multiplayer)"
+
+#: u_menulogo.pas
+msgid "Lazarus version, %s"
+msgstr "Versão em Lazarus, %s"
+
+#: u_menulogo.pas
+msgid "Based on the SA-MP Map Editor by Jernej L, Steve-M and"
+msgstr "Baseado no SA-MP Map Editor de Jernej L, Steve-M e"
+
+#: u_menulogo.pas
+msgid "Alastair Burr (KCow), 2007-2014, and the vsergeenko777 fork"
+msgstr "Alastair Burr (KCow), 2007-2014, e no fork de vsergeenko777"
+
+#: u_menulogo.pas
+msgid "Thanks to Kye / Kalcor, Maxorator, Vike, Trix and Matite"
+msgstr "Obrigado a Kye / Kalcor, Maxorator, Vike, Trix e Matite"
+
+#: u_menulogo.pas
+msgid "Partially based on the original moomapper source code"
+msgstr "Parcialmente baseado no código original do moomapper"
+
+#: u_menulogo.pas
+msgid "Map Editor"
+msgstr "Editor de mapas"
+
+#: u_objectpanel.pas
+msgid "Rotation"
+msgstr "Rotação"
+
+#: u_objectpanel.pas
+msgid "Nudge"
+msgstr "Ajuste"
+
+#: u_objectpanel.pas
+msgid "By camera"
+msgstr "Pela câmera"
+
+#: u_objectpanel.pas
+msgid "Step"
+msgstr "Passo"
+
+#: u_objectpanel.pas
+msgid "units"
+msgstr "unidades"
+
+#: u_objectpanel.pas
+msgid "degrees"
+msgstr "graus"
+
+#: u_objectpanel.pas
+msgid "Move by"
+msgstr "Deslocar"
+
+#: u_objectpanel.pas
+msgid "Apply"
+msgstr "Aplicar"
+
+#: u_objectpanel.pas
+msgid "  -  piece of "
+msgstr "  -  peça de "
+
+#: u_objectpanel.pas
+msgid "  -  original map object, cannot be edited"
+msgstr "  -  objeto do mapa original, não editável"
+
+#: u_objectpanel.pas
+msgid "  -  %d selected"
+msgstr "  -  %d selecionados"
+
+#: u_objectpanel.pas
+msgid "There is no object with that ID"
+msgstr "Não há objeto com esse ID"
+
+#: u_objectpanel.pas
+msgid "Write three numbers: X, Y, Z"
+msgstr "Escreva três números: X, Y, Z"
+
+#: u_objfinder.pas
+msgid "Object name or part of it, or its ID"
+msgstr "Nome do objeto, ou parte dele, ou seu ID"
+
+#: u_objfinder.pas
+msgid "All objects"
+msgstr "Todos"
+
+#: u_objfinder.pas
+msgid "Recent"
+msgstr "Recentes"
+
+#: u_objfinder.pas
+msgid "The last ones you placed or selected"
+msgstr "Os últimos que você colocou ou selecionou"
+
+#: u_objfinder.pas
+msgid "Saved"
+msgstr "Salvos"
+
+#: u_objfinder.pas
+msgid "Right-click an object to save it, or to remove it"
+msgstr "Clique com o botão direito em um objeto para salvá-lo ou removê-lo"
+
+#: u_objfinder.pas
+msgid "Placed"
+msgstr "No mapa"
+
+#: u_objfinder.pas
+msgid "The ones on your map"
+msgstr "Os do seu mapa"
+
+#: u_objfinder.pas
+msgid "Prefabs"
+msgstr "Prefabs"
+
+#: u_objfinder.pas
+msgid "Rename"
+msgstr "Renomear"
+
+#: u_objfinder.pas
+msgid "Choose a vehicle"
+msgstr "Escolher um veículo"
+
+#: u_objfinder.pas
+msgid "Swap for..."
+msgstr "Trocar por..."
+
+#: u_objfinder.pas
+msgid "Click selects, double-click goes to it, Shift shows it."
+msgstr "Um clique seleciona, dois vão até ele, Shift o mostra."
+
+#: u_objfinder.pas
+msgid "Shift previews, double-click creates."
+msgstr "Shift mostra antes, dois cliques criam."
+
+#: u_objfinder.pas
+msgid "Double-click chooses it."
+msgstr "Dois cliques o escolhem."
+
+#: u_objfinder.pas
+msgid "Shift previews, double-click swaps (Ctrl keeps this open)."
+msgstr "Shift mostra antes, dois cliques trocam (Ctrl mantém aberto)."
+
+#: u_objfinder.pas
+msgid "Shift previews, double-click creates (Ctrl keeps this open)."
+msgstr "Shift mostra antes, dois cliques criam (Ctrl mantém aberto)."
+
+#: u_objfinder.pas
+msgid "%d saved. Right-click removes. "
+msgstr "%d salvos. O botão direito os remove. "
+
+#: u_objfinder.pas
+msgid "%d placed or selected lately. "
+msgstr "%d colocados ou selecionados há pouco. "
+
+#: u_objfinder.pas
+msgid "No object here matches that name."
+msgstr "Nenhum objeto daqui tem esse nome."
+
+#: u_objfinder.pas
+msgid "Right-click an object to save it here."
+msgstr "Clique com o botão direito em um objeto para salvá-lo aqui."
+
+#: u_objfinder.pas
+msgid "You have not placed or selected any object yet."
+msgstr "Você ainda não colocou nem selecionou nenhum objeto."
+
+#: u_objfinder.pas
+msgid "%d found. "
+msgstr "%d encontrados. "
+
+#: u_objfinder.pas
+msgid "No vehicle matches that name."
+msgstr "Nenhum veículo tem esse nome."
+
+#: u_objfinder.pas
+msgid "No object matches that name."
+msgstr "Nenhum objeto tem esse nome."
+
+#: u_objfinder.pas
+msgid "Saved: "
+msgstr "Salvo: "
+
+#: u_objfinder.pas
+msgid "Removed from Saved: "
+msgstr "Tirado dos salvos: "
+
+#: u_objfinder.pas
+msgid "The saved objects could not be written to disk"
+msgstr "Não foi possível gravar no disco os objetos salvos"
+
+#: u_objfinder.pas
+msgid "%d saved. "
+msgstr "%d salvos. "
+
+#: u_objfinder.pas
+msgid "Select a group and press \"Create prefab\" in Object options."
+msgstr "Selecione um grupo e pressione \"Criar prefab\" em Opções do objeto."
+
+#: u_objfinder.pas
+msgid "No prefab matches that name."
+msgstr "Nenhum prefab tem esse nome."
+
+#: u_objfinder.pas
+msgid "Objects: %d"
+msgstr "Objetos: %d"
+
+#: u_objfinder.pas
+msgid "Size: %.2f x %.2f x %.2f"
+msgstr "Tamanho: %.2f x %.2f x %.2f"
+
+#: u_objfinder.pas
+msgid "Placed on the map: %d"
+msgstr "Colocados no mapa: %d"
+
+#: u_objfinder.pas
+msgid "Created %s."
+msgstr "%s criado."
+
+#: u_objfinder.pas
+msgid "Click a prefab first"
+msgstr "Clique primeiro em um prefab"
+
+#: u_objfinder.pas
+msgid "Rename prefab"
+msgstr "Renomear prefab"
+
+#: u_objfinder.pas
+msgid "New name"
+msgstr "Nome novo"
+
+#: u_objfinder.pas
+msgid "Delete the prefab "
+msgstr "Apagar o prefab "
+
+#: u_objfinder.pas
+msgid "? This cannot be undone."
+msgstr "? Isto não pode ser desfeito."
+
+#: u_objfinder.pas
+msgid "The ones already on the map are kept."
+msgstr "Os que já estão no mapa são mantidos."
+
+#: u_objfinder.pas
+msgid "The file could not be deleted."
+msgstr "Não foi possível apagar o arquivo."
+
+#: u_objfinder.pas
+msgid "%d on the map. "
+msgstr "%d no mapa. "
+
+#: u_objfinder.pas
+msgid "There are no objects on the map yet."
+msgstr "Ainda não há objetos no mapa."
+
+#: u_objfinder.pas
+msgid "No object on the map matches that name."
+msgstr "Nenhum objeto do mapa tem esse nome."
+
+#: u_objfinder.pas
+msgid "not found"
+msgstr "não encontrado"
+
+#: u_objfinder.pas
+msgid "Model: %s.dff (%s)"
+msgstr "Modelo: %s.dff (%s)"
+
+#: u_objfinder.pas
+msgid "Textures: %s.txd (%s)"
+msgstr "Texturas: %s.txd (%s)"
+
+#: u_objfinder.pas
+msgid "Triangles: %d"
+msgstr "Triângulos: %d"
+
+#: u_objfinder.pas
+msgid "The model could not be loaded."
+msgstr "Não foi possível carregar o modelo."
+
+#: u_objfinder.pas
+msgid "Draw distance: %.0f"
+msgstr "Distância de visão: %.0f"
+
+#: u_objfinder.pas
+msgid "Flags: %d"
+msgstr "Flags: %d"
+
+#: u_objfinder.pas
+msgid "Texture names:"
+msgstr "Nomes das texturas:"
+
+#: u_objfinder.pas
+msgid "Preview: %s (prefab)"
+msgstr "Prévia: %s (prefab)"
+
+#: u_objfinder.pas
+msgid "Preview: %s (%d)"
+msgstr "Prévia: %s (%d)"
+
+#: u_objfinder.pas
+msgid "Created %s (ID %d)."
+msgstr "%s criado (ID %d)."
+
+#: u_objfinder.pas
+msgid "Click an object first."
+msgstr "Clique primeiro em um objeto."
+
+#: u_objfinder.pas
+msgid "Choose"
+msgstr "Escolher"
+
+#: u_objfinder.pas
+msgid "Prefab name or part of it"
+msgstr "Nome do prefab, ou parte dele"
+
+#: u_objfinder.pas
+msgid "Click a prefab to inspect it."
+msgstr "Clique em um prefab para vê-lo."
+
+#: u_objfinder.pas
+msgid "Click an object to inspect it."
+msgstr "Clique em um objeto para vê-lo."
+
+#: u_objprops.pas
+msgid "Remove"
+msgstr "Remover"
+
+#: u_objprops.pas
+msgid "Number them in the order selected"
+msgstr "Numerar na ordem em que foram selecionados"
+
+#: u_objprops.pas
+msgid "Custom"
+msgstr "Outra"
+
+#: u_objprops.pas
+msgid "Exported as a comment in the code"
+msgstr "Exportada como comentário no código"
+
+#: u_objprops.pas
+msgid "For the %d selected objects"
+msgstr "Para os %d objetos selecionados"
+
+#: u_objprops.pas
+msgid "They have different notes; typing replaces them"
+msgstr "Têm notas diferentes; ao escrever, são substituídas"
+
+#: u_objprops.pas
+msgid "New prefab"
+msgstr "Novo prefab"
+
+#: u_objprops.pas
+msgid "%d objects, placed from now on as one"
+msgstr "%d objetos, colocados a partir de agora como um só"
+
+#: u_objprops.pas
+msgid "Replace"
+msgstr "Substituir"
+
+#: u_objprops.pas
+msgid "Already saved. The ones on the map stay as they are"
+msgstr "Já está salvo. Os do mapa ficam como estão"
+
+#: u_objprops.pas
+msgid " saved. It is in Object Finder, Prefabs"
+msgstr " salvo. Está no Buscador de objetos, Prefabs"
+
+#: u_objprops.pas
+msgid "The prefab could not be saved."
+msgstr "Não foi possível salvar o prefab."
+
+#: u_objprops.pas
+msgid "Properties"
+msgstr "Propriedades"
+
+#: u_objprops.pas
+msgid "Only objects can be static"
+msgstr "Só os objetos podem ser estáticos"
+
+#: u_objprops.pas
+msgid "Streamer_ToggleItemStatic in the code."
+msgstr "Streamer_ToggleItemStatic no código."
+
+#: u_objprops.pas
+msgid "Needs CreateDynamicObject or Ex."
+msgstr "Precisa de CreateDynamicObject ou Ex."
+
+#: u_objtools.pas
+msgid "Add to Saved ♥"
+msgstr "Adicionar aos salvos ♥"
+
+#: u_objtools.pas
+msgid "Object options"
+msgstr "Opções do objeto"
+
+#: u_objtools.pas
+msgid "Swap for another object"
+msgstr "Trocar por outro objeto"
+
+#: u_objtools.pas
+msgid "Add note"
+msgstr "Adicionar nota"
+
+#: u_objtools.pas
+msgid "Turn "
+msgstr "Girar "
+
+#: u_objtools.pas
+msgid "Reset rotation"
+msgstr "Restaurar rotação"
+
+#: u_objtools.pas
+msgid "Create prefab"
+msgstr "Criar prefab"
+
+#: u_objtools.pas
+msgid "Groups..."
+msgstr "Grupos..."
+
+#: u_objtools.pas
+msgid "All the groups this is in. An object can be in several"
+msgstr "Todos os grupos em que está. Um objeto pode estar em vários"
+
+#: u_objtools.pas
+msgid "The axes follow the sides of this object: for maps built at an angle"
+msgstr "Os eixos seguem os lados deste objeto: para mapas construídos em ângulo"
+
+#: u_objtools.pas
+msgid "To find it again in \"Saved\", in the Object Finder"
+msgstr "Para encontrá-lo de novo em \"Salvos\", no Buscador de objetos"
+
+#: u_objtools.pas
+msgid "raw position, "
+msgstr "posição, "
+
+#: u_objtools.pas
+msgid "Pos"
+msgstr "Pos"
+
+#: u_objtools.pas
+msgid "Rot"
+msgstr "Rot"
+
+#: u_objtools.pas
+msgid "Edit note"
+msgstr "Editar nota"
+
+#: u_objtools.pas
+msgid "Remove from Saved"
+msgstr "Tirar dos salvos"
+
+#: u_objtools.pas
+msgid "Click: 90°. Right-click: -90°. "
+msgstr "Clique: 90°. Botão direito: -90°. "
+
+#: u_objtools.pas
+msgid "To work on what is behind. It is still saved and exported"
+msgstr "Para trabalhar no que está atrás. Continua sendo salvo e exportado"
+
+#: u_objtools.pas
+msgid "Unpack prefab"
+msgstr "Desmontar prefab"
+
+#: u_objtools.pas
+msgid "Group these objects"
+msgstr "Agrupar estes objetos"
+
+#: u_objtools.pas
+msgid "New subgroup in "
+msgstr "Novo subgrupo em "
+
+#: u_objtools.pas
+msgid "New subgroup"
+msgstr "Novo subgrupo"
+
+#: u_objtools.pas
+msgid "Ungroup "
+msgstr "Desagrupar "
+
+#: u_objtools.pas
+msgid "Remove from "
+msgstr "Tirar de "
+
+#: u_objtools.pas
+msgid "Remove from group"
+msgstr "Tirar do grupo"
+
+#: u_objtools.pas
+msgid "Add to "
+msgstr "Adicionar a "
+
+#: u_objtools.pas
+msgid "Add to group"
+msgstr "Adicionar ao grupo"
+
+#: u_objtools.pas
+msgid "It is already saved, in \"Prefabs\""
+msgstr "Já está salvo, em \"Prefabs\""
+
+#: u_objtools.pas
+msgid "A raw position cannot be saved"
+msgstr "Uma posição não pode ser salva"
+
+#: u_objtools.pas
+msgid "A raw position cannot be swapped"
+msgstr "Uma posição não pode ser trocada"
+
+#: u_options.pas
+msgid "Screen"
+msgstr "Tela"
+
+#: u_options.pas
+msgid "Language"
+msgstr "Idioma"
+
+#: u_options.pas
+msgid "Loading"
+msgstr "Carregamento"
+
+#: u_options.pas
+msgid "Water"
+msgstr "Água"
+
+#: u_options.pas
+msgid "Light and effects"
+msgstr "Luz e efeitos"
+
+#: u_options.pas
+msgid "Axes and ruler"
+msgstr "Eixos e régua"
+
+#: u_options.pas
+msgid "Autosave"
+msgstr "Salvamento automático"
+
+#: u_options.pas
+msgid "Updates"
+msgstr "Atualizações"
+
+#: u_options.pas
+msgid "Tutorial"
+msgstr "Tutorial"
+
+#: u_options.pas
+msgid "Without the title bar: Alt+F4 closes the editor."
+msgstr "Sem a barra de título: Alt+F4 fecha o editor."
+
+#: u_options.pas
+msgid "Open again now"
+msgstr "Abrir de novo já"
+
+#: u_options.pas
+msgid "Closes the editor and opens it again. Your map is kept, also what is not saved: choose \"Continue Map\"."
+msgstr "Fecha o editor e o abre de novo. Seu mapa é mantido, também o que não foi salvo: escolha \"Continuar mapa\"."
+
+#: u_options.pas
+msgid "Changes when you open it again."
+msgstr "Muda quando você o abrir de novo."
+
+#: u_options.pas
+msgid "The language of the editor."
+msgstr "O idioma do editor."
+
+#: u_options.pas
+msgid "LOD Distance Factor (more = less LODs)"
+msgstr "Distância dos LOD (mais = menos LODs)"
+
+#: u_options.pas
+msgid "Draw Distance (more = slower)"
+msgstr "Distância de visão (mais = mais lento)"
+
+#: u_options.pas
+msgid "Stream (objects/frame)"
+msgstr "Carga (objetos/quadro)"
+
+#: u_options.pas
+msgid "Load Textures"
+msgstr "Carregar texturas"
+
+#: u_options.pas
+msgid "Show All Lods"
+msgstr "Mostrar todos os LODs"
+
+#: u_options.pas
+msgid "CULL zones"
+msgstr "Zonas CULL"
+
+#: u_options.pas
+msgid "Water Color"
+msgstr "Cor da água"
+
+#: u_options.pas
+msgid "Water Transparency"
+msgstr "Transparência da água"
+
+#: u_options.pas
+msgid "Water Speed"
+msgstr "Velocidade da água"
+
+#: u_options.pas
+msgid "Animated water"
+msgstr "Água animada"
+
+#: u_options.pas
+msgid "Solid water"
+msgstr "Água sólida"
+
+#: u_options.pas
+msgid "Light of the game"
+msgstr "Luz do jogo"
+
+#: u_options.pas
+msgid "Walls with Prelight Fix"
+msgstr "Paredes com Prelight Fix"
+
+#: u_options.pas
+msgid "Faint parts, as in interiors"
+msgstr "Partes tênues, como em interiores"
+
+#: u_options.pas
+msgid "Weather"
+msgstr "Clima"
+
+#: u_options.pas
+msgid "Hour"
+msgstr "Hora"
+
+#: u_options.pas
+msgid "Particles animation"
+msgstr "Animar partículas"
+
+#: u_options.pas
+msgid "Object animation"
+msgstr "Animar objetos"
+
+#: u_options.pas
+msgid "Lamps: glow and light around them"
+msgstr "Postes: brilho e luz ao redor"
+
+#: u_options.pas
+msgid "Correct Alpha mode (slower, prettier)"
+msgstr "Modo Alpha correto (mais lento, mais bonito)"
+
+#: u_options.pas
+msgid "Without the light of the game:"
+msgstr "Sem a luz do jogo:"
+
+#: u_options.pas
+msgid "Ambient Lighting"
+msgstr "Luz ambiente"
+
+#: u_options.pas
+msgid "No vertex lighting"
+msgstr "Sem luz de vértices"
+
+#: u_options.pas
+msgid "Night Colors Mode"
+msgstr "Cores noturnas"
+
+#: u_options.pas
+msgid "Off"
+msgstr "Não"
+
+#: u_options.pas
+msgid "Selected"
+msgstr "Seleção"
+
+#: u_options.pas
+msgid "Selected + hover"
+msgstr "Seleção + mouse"
+
+#: u_options.pas
+msgid "Always"
+msgstr "Sempre"
+
+#: u_options.pas
+msgid "Near the mouse"
+msgstr "Perto do mouse"
+
+#: u_options.pas
+msgid "Show on objects"
+msgstr "Mostrar nos objetos"
+
+#: u_options.pas
+msgid "Notes"
+msgstr "Notas"
+
+#: u_options.pas
+msgid "Static objects"
+msgstr "Estáticos"
+
+#: u_options.pas
+msgid "Group colors"
+msgstr "Cores de grupo"
+
+#: u_options.pas
+msgid "Group names"
+msgstr "Nomes dos grupos"
+
+#: u_options.pas
+msgid "Hitbox"
+msgstr "Hitbox"
+
+#: u_options.pas
+msgid "Collisions of the game map"
+msgstr "Colisões do mapa do jogo"
+
+#: u_options.pas
+msgid "Show colls"
+msgstr "Ver colisões"
+
+#: u_options.pas
+msgid "Wireframe colls"
+msgstr "Colisões em linhas"
+
+#: u_options.pas
+msgid "While moving"
+msgstr "Ao mover"
+
+#: u_options.pas
+msgid "Distance"
+msgstr "Distância"
+
+#: u_options.pas
+msgid "Height"
+msgstr "Altura"
+
+#: u_options.pas
+msgid "Lines"
+msgstr "Linhas"
+
+#: u_options.pas
+msgid "Spacing"
+msgstr "Espaços"
+
+#: u_options.pas
+msgid "Moving"
+msgstr "Mover"
+
+#: u_options.pas
+msgid "Turning"
+msgstr "Girar"
+
+#: u_options.pas
+msgid "The free space on each side"
+msgstr "O espaço livre de cada lado"
+
+#: u_options.pas
+msgid "The free space down to the ground"
+msgstr "O espaço livre até o chão"
+
+#: u_options.pas
+msgid "When its center or an edge lines up with another object, or almost"
+msgstr "Quando seu centro ou uma borda se alinha com outro objeto, ou quase"
+
+#: u_options.pas
+msgid "When it repeats the gap between two equal objects"
+msgstr "Quando repete o espaço entre dois objetos iguais"
+
+#: u_options.pas
+msgid "While turning, the degrees to the nearest object"
+msgstr "Ao girar, os graus até o objeto mais próximo"
+
+#: u_options.pas
+msgid "What you move lines up when it passes near. Ctrl releases it"
+msgstr "O que você move se alinha ao passar perto. Ctrl o solta"
+
+#: u_options.pas
+msgid "What you turn lines up with the nearest objects. Ctrl releases it"
+msgstr "O que você gira se alinha com os objetos mais próximos. Ctrl o solta"
+
+#: u_options.pas
+msgid "Axis follows view"
+msgstr "Eixos seguem a vista"
+
+#: u_options.pas
+msgid "Ruler"
+msgstr "Régua"
+
+#: u_options.pas
+msgid "Right-click: only that one"
+msgstr "Botão direito: só essa"
+
+#: u_options.pas
+msgid "Show on the ruler"
+msgstr "Mostrar na régua"
+
+#: u_options.pas
+msgid "Magnet of the ruler"
+msgstr "Ímã da régua"
+
+#: u_options.pas
+msgid "The map of the game"
+msgstr "O mapa do jogo"
+
+#: u_options.pas
+msgid "The world of the game seen from above. It takes a while the first time"
+msgstr "O mundo do jogo visto de cima. Demora um pouco na primeira vez"
+
+#: u_options.pas
+msgid "Minutes. It does not change the saved map."
+msgstr "Minutos. Não muda o mapa salvo."
+
+#: u_options.pas
+msgid "Other"
+msgstr "Outro"
+
+#: u_options.pas
+msgid "You have version "
+msgstr "Você tem a versão "
+
+#: u_options.pas
+msgid "Check now"
+msgstr "Procurar já"
+
+#: u_options.pas
+msgid "Look for updates every 5 minutes"
+msgstr "Procurar atualizações a cada 5 minutos"
+
+#: u_options.pas
+msgid "Tutorial mode"
+msgstr "Modo tutorial"
+
+#: u_options.pas
+msgid "Show all again"
+msgstr "Mostrar tudo"
+
+#: u_options.pas
+msgid "Explains each panel, and each button under the mouse."
+msgstr "Explica cada painel e cada botão sob o mouse."
+
+#: u_options.pas
+msgid "See it..."
+msgstr "Ver..."
+
+#: u_path.pas
+msgid "The graphics driver cannot mark points"
+msgstr "O driver gráfico não consegue marcar pontos"
+
+#: u_path.pas
+msgid "There is no ground there"
+msgstr "Não há chão ali"
+
+#: u_path.pas
+msgid "Straight line up to this point"
+msgstr "Linha reta até este ponto"
+
+#: u_path.pas
+msgid "Curve up to this point"
+msgstr "Curva até este ponto"
+
+#: u_path.pas
+msgid "Path %d"
+msgstr "Caminho %d"
+
+#: u_path.pas
+msgid "First add a piece to the path"
+msgstr "Primeiro adicione uma peça ao caminho"
+
+#: u_path.pas
+msgid "Mark at least two points on the map"
+msgstr "Marque pelo menos dois pontos no mapa"
+
+#: u_path.pas
+msgid "No piece fits in that path"
+msgstr "Nenhuma peça cabe nesse caminho"
+
+#: u_path.pas
+msgid "1 piece in "
+msgstr "1 peça em "
+
+#: u_path.pas
+msgid "%d pieces in %s"
+msgstr "%d peças em %s"
+
+#: u_pathface.pas
+msgid "Along the path"
+msgstr "Pelo caminho"
+
+#: u_pathface.pas
+msgid "One direction"
+msgstr "Uma direção"
+
+#: u_pathface.pas
+msgid "At a point"
+msgstr "Para um ponto"
+
+#: u_pathface.pas
+msgid "Turns with the path, like the rest. \"Turn\" is added to it: 90 to look to one side."
+msgstr "Gira com o caminho, como as demais. \"Girar\" se soma a isso: 90 para olhar para um lado."
+
+#: u_pathface.pas
+msgid "All of them face the same way on the map, whatever the path does."
+msgstr "Todas olham para o mesmo lado no mapa, seja como for o caminho."
+
+#: u_pathface.pas
+msgid "All of them look at a point you click on the map. If it is another side that faces it, use \"Turn\"."
+msgstr "Todas olham para um ponto em que você clica no mapa. Se é outro lado que fica virado para ele, use \"Girar\"."
+
+#: u_pathface.pas
+msgid "Each one at a different angle. For trees, bushes or rocks."
+msgstr "Cada uma em um ângulo diferente. Para árvores, arbustos ou pedras."
+
+#: u_pathface.pas
+msgid "at a point"
+msgstr "para um ponto"
+
+#: u_pathface.pas
+msgid "random"
+msgstr "aleatória"
+
+#: u_pathface.pas
+msgid "path"
+msgstr "caminho"
+
+#: u_pathface.pas
+msgid "Direction: "
+msgstr "Direção: "
+
+#: u_pathface.pas
+msgid "Direction"
+msgstr "Direção"
+
+#: u_pathface.pas
+msgid "Turn ("
+msgstr "Girar ("
+
+#: u_pathface.pas
+msgid "Angle ("
+msgstr "Ângulo ("
+
+#: u_pathface.pas
+msgid "Shuffle"
+msgstr "Embaralhar"
+
+#: u_pathface.pas
+msgid "Click on the map where they should look"
+msgstr "Clique no mapa para onde devem olhar"
+
+#: u_pathface.pas
+msgid "Pick another point on the map"
+msgstr "Escolher outro ponto no mapa"
+
+#: u_pathpanel.pas
+msgid "Joined"
+msgstr "Juntas"
+
+#: u_pathpanel.pas
+msgid "Amount"
+msgstr "Quantidade"
+
+#: u_pathpanel.pas
+msgid "One after another, by the size of each piece: fences, walls, rails"
+msgstr "Uma após a outra, pelo tamanho de cada peça: cercas, paredes, grades"
+
+#: u_pathpanel.pas
+msgid "One each so many meters: lamps, trees, bollards"
+msgstr "Uma a cada tantos metros: postes, árvores, balizas"
+
+#: u_pathpanel.pas
+msgid "So many of them, evenly along the path"
+msgstr "Tantas delas, repartidas por igual no caminho"
+
+#: u_pathpanel.pas
+msgid "Gap (m)"
+msgstr "Vão (m)"
+
+#: u_pathpanel.pas
+msgid "Every (m)"
+msgstr "A cada (m)"
+
+#: u_pathpanel.pas
+msgid "Pieces"
+msgstr "Peças"
+
+#: u_pathpanel.pas
+msgid "Height (m)"
+msgstr "Altura (m)"
+
+#: u_pathpanel.pas
+msgid "To the side (m)"
+msgstr "Para o lado (m)"
+
+#: u_pathpanel.pas
+msgid "Turn (°)"
+msgstr "Girar (°)"
+
+#: u_pathpanel.pas
+msgid "Levels"
+msgstr "Níveis"
+
+#: u_pathpanel.pas
+msgid "Flat"
+msgstr "Plano"
+
+#: u_pathpanel.pas
+msgid "Stacked"
+msgstr "Empilhado"
+
+#: u_pathpanel.pas
+msgid "Rising"
+msgstr "Subindo"
+
+#: u_pathpanel.pas
+msgid "All the pieces on the line"
+msgstr "Todas as peças sobre a linha"
+
+#: u_pathpanel.pas
+msgid "More rows on top of the first, each piece over the same one: for tall walls"
+msgstr "Mais fileiras em cima da primeira, cada peça sobre a mesma: para paredes altas"
+
+#: u_pathpanel.pas
+msgid "Each piece higher than the one before: stairs and ramps"
+msgstr "Cada peça mais alta que a anterior: escadas e rampas"
+
+#: u_pathpanel.pas
+msgid "Each one (m)"
+msgstr "Cada um (m)"
+
+#: u_pathpanel.pas
+msgid "Between one piece and the next, from one to the next, or how many on each side"
+msgstr "Entre uma peça e a seguinte, de uma à seguinte, ou quantas de cada lado"
+
+#: u_pathpanel.pas
+msgid "Added to each piece. Negative goes down"
+msgstr "Somado a cada peça. Negativo desce"
+
+#: u_pathpanel.pas
+msgid "Away from the line. With \"Both sides\", a row on each"
+msgstr "Longe da linha. Com \"Dos dois lados\", uma fileira em cada um"
+
+#: u_pathpanel.pas
+msgid "Added to each piece that turns with the path. \"Direction\" sets it for one of them"
+msgstr "Somado a cada peça que gira com o caminho. \"Direção\" o define para uma delas"
+
+#: u_pathpanel.pas
+msgid "How many rows, counting the first"
+msgstr "Quantas fileiras, contando a primeira"
+
+#: u_pathpanel.pas
+msgid "Between one row and the next, or how much higher each piece is. Negative goes down"
+msgstr "Entre uma fileira e a seguinte, ou quanto cada peça sobe. Negativo desce"
+
+#: u_pathpanel.pas
+msgid "Follow the path"
+msgstr "Seguir o caminho"
+
+#: u_pathpanel.pas
+msgid "Lean on slopes"
+msgstr "Inclinar em ladeiras"
+
+#: u_pathpanel.pas
+msgid "On the ground"
+msgstr "No chão"
+
+#: u_pathpanel.pas
+msgid "Both sides"
+msgstr "Dos dois lados"
+
+#: u_pathpanel.pas
+msgid "Fit to the path"
+msgstr "Ajustar ao caminho"
+
+#: u_pathpanel.pas
+msgid "Group them"
+msgstr "Agrupá-las"
+
+#: u_pathpanel.pas
+msgid "Pieces turn with the path. Without it all of them face the same way"
+msgstr "As peças giram com o caminho. Sem isto, todas olham para o mesmo lado"
+
+#: u_pathpanel.pas
+msgid "Pieces tilt when the path goes up or down. Without it they stand straight"
+msgstr "As peças se inclinam quando o caminho sobe ou desce. Sem isto ficam retas"
+
+#: u_pathpanel.pas
+msgid "Follows the ground between the points. Without it, straight from the height of one point to the next"
+msgstr "Segue o chão entre os pontos. Sem isto, reto da altura de um ponto à do seguinte"
+
+#: u_pathpanel.pas
+msgid "Another row on the other side, facing the other way. It needs a distance \"To the side\""
+msgstr "Outra fileira do outro lado, virada ao contrário. Precisa de uma distância \"Para o lado\""
+
+#: u_pathpanel.pas
+msgid "Places the long side along the path and adjusts the spacing so that the last piece ends at the last point. In a straight line, also at each corner"
+msgstr "Põe o lado comprido ao longo do caminho e ajusta o espaço para que a última peça termine no último ponto. Em linha reta, também em cada esquina"
+
+#: u_pathpanel.pas
+msgid "What is created goes in a new group"
+msgstr "O que for criado entra em um grupo novo"
+
+#: u_pathpanel.pas
+msgid "Paths in the map"
+msgstr "Caminhos no mapa"
+
+#: u_pathpanel.pas
+msgid "Mark points"
+msgstr "Marcar pontos"
+
+#: u_pathpanel.pas
+msgid "While it is on, a click on the map adds a point, and dragging a point moves it. With Shift, the line is straight and follows the ruler"
+msgstr "Enquanto estiver ativo, um clique no mapa adiciona um ponto, e arrastar um ponto o move. Com Shift, a linha é reta e segue a régua"
+
+#: u_pathpanel.pas
+msgid "Undo point"
+msgstr "Desfazer ponto"
+
+#: u_pathpanel.pas
+msgid "Takes out the last one"
+msgstr "Tira o último"
+
+#: u_pathpanel.pas
+msgid "They are placed in this order, and then again from the first"
+msgstr "São colocadas nesta ordem, e depois de novo desde a primeira"
+
+#: u_pathpanel.pas
+msgid "In a row"
+msgstr "Seguidas"
+
+#: u_pathpanel.pas
+msgid "How many of that piece before the next one"
+msgstr "Quantas dessa peça antes da seguinte"
+
+#: u_pathpanel.pas
+msgid "Take it out"
+msgstr "Tirar"
+
+#: u_pathpanel.pas
+msgid "Its textures, color, text, note and properties, before placing it"
+msgstr "Suas texturas, cor, texto, nota e propriedades, antes de colocá-la"
+
+#: u_pathpanel.pas
+msgid "Where it looks: along the path, one direction, at a point or random"
+msgstr "Para onde olha: pelo caminho, uma direção, para um ponto ou aleatória"
+
+#: u_pathpanel.pas
+msgid "None yet. Add a fence, a lamp..."
+msgstr "Nenhuma ainda. Adicione uma cerca, um poste..."
+
+#: u_pathpanel.pas
+msgid "Upwards"
+msgstr "Para cima"
+
+#: u_pathpanel.pas
+msgid "Line"
+msgstr "Linha"
+
+#: u_pathpanel.pas
+msgid "Smooth curve"
+msgstr "Curva suave"
+
+#: u_pathpanel.pas
+msgid "Straight"
+msgstr "Reta"
+
+#: u_pathpanel.pas
+msgid "Selects it and takes the camera there"
+msgstr "Seleciona-o e leva a câmera até lá"
+
+#: u_pathpanel.pas
+msgid "Change its points, its pieces or its settings"
+msgstr "Mudar seus pontos, suas peças ou seus ajustes"
+
+#: u_pathpanel.pas
+msgid "Delete all its pieces"
+msgstr "Apagar todas as suas peças"
+
+#: u_pathpanel.pas
+msgid "No paths in this map yet."
+msgstr "Ainda não há caminhos neste mapa."
+
+#: u_pathpanel.pas
+msgid "1 point"
+msgstr "1 ponto"
+
+#: u_pathpanel.pas
+msgid "%d points"
+msgstr "%d pontos"
+
+#: u_pathpanel.pas
+msgid "1 piece"
+msgstr "1 peça"
+
+#: u_pathpanel.pas
+msgid "%d pieces"
+msgstr "%d peças"
+
+#: u_pathpanel.pas
+msgid ", no more fit"
+msgstr ", não cabem mais"
+
+#: u_pathpanel.pas
+msgid "Now add at least one piece."
+msgstr "Agora adicione pelo menos uma peça."
+
+#: u_pathpanel.pas
+msgid "Press \"Mark points\" to mark the path on the map."
+msgstr "Pressione \"Marcar pontos\" para marcar o caminho no mapa."
+
+#: u_pathpanel.pas
+msgid "1 point. Click on the map to mark the next one."
+msgstr "1 ponto. Clique no mapa para marcar o seguinte."
+
+#: u_pathpanel.pas
+msgid "Click on the map to mark at least two points."
+msgstr "Clique no mapa para marcar pelo menos dois pontos."
+
+#: u_pathpanel.pas
+msgid "Apply to "
+msgstr "Aplicar a "
+
+#: u_pathpanel.pas
+msgid "Pieces (%d), in this order"
+msgstr "Peças (%d), nesta ordem"
+
+#: u_pathpanel.pas
+msgid "A path holds up to %d different pieces"
+msgstr "Um caminho aceita até %d peças diferentes"
+
+#: u_pathpanel.pas
+msgid "Add a piece to the path"
+msgstr "Adicionar uma peça ao caminho"
+
+#: u_pathpanel.pas
+msgid "There is nothing new to add to the path"
+msgstr "Não há nada novo para adicionar ao caminho"
+
+#: u_placeview.pas
+msgid "Click the map to stand there"
+msgstr "Clique no mapa para ficar ali"
+
+#: u_prefabs.pas
+msgid "Select a group first"
+msgstr "Selecione um grupo primeiro"
+
+#: u_prefabs.pas
+msgid "The file could not be written"
+msgstr "Não foi possível gravar o arquivo"
+
+#: u_prefabs.pas
+msgid "Another prefab has that name"
+msgstr "Outro prefab tem esse nome"
+
+#: u_prefabs.pas
+msgid "The file could not be renamed"
+msgstr "Não foi possível renomear o arquivo"
+
+#: u_prefabs.pas
+msgid "One piece of "
+msgstr "Uma peça de "
+
+#: u_prefabs.pas
+msgid "Unpacked: "
+msgstr "Desmontado: "
+
+#: u_rawpos.pas
+msgid "Raw position placed"
+msgstr "Posição colocada"
+
+#: u_realmap.pas
+msgid "Drawing the realistic map"
+msgstr "Desenhando o mapa realista"
+
+#: u_realmap.pas
+msgid "Only this time: it is kept for the next ones."
+msgstr "Só desta vez: fica guardado para as próximas."
+
+#: u_ruler.pas
+msgid "the map"
+msgstr "o mapa"
+
+#: u_ruler.pas
+msgid "the axes"
+msgstr "os eixos"
+
+#: u_ruler.pas
+msgid "Aligned with "
+msgstr "Alinhado com "
+
+#: u_ruler.pas
+msgid " to "
+msgstr " a "
+
+#: u_savedbrushes.pas
+msgid "Name for the current brush"
+msgstr "Nome para o pincel atual"
+
+#: u_savedbrushes.pas
+msgid "Saves the settings and the objects of the brush, with all they have"
+msgstr "Salva os ajustes e os objetos do pincel, com tudo o que têm"
+
+#: u_savedbrushes.pas
+msgid "Load"
+msgstr "Usar"
+
+#: u_savedbrushes.pas
+msgid "Delete it"
+msgstr "Apagá-lo"
+
+#: u_savedbrushes.pas
+msgid "None yet. Write a name above and press Save."
+msgstr "Nenhum ainda. Escreva um nome acima e pressione Salvar."
+
+#: u_savedbrushes.pas
+msgid "Write a name for the brush"
+msgstr "Escreva um nome para o pincel"
+
+#: u_savedbrushes.pas
+msgid "The brush could not be saved."
+msgstr "Não foi possível salvar o pincel."
+
+#: u_savedbrushes.pas
+msgid " saved"
+msgstr " salvo"
+
+#: u_savedbrushes.pas
+msgid "Load "
+msgstr "Usar "
+
+#: u_savedbrushes.pas
+msgid "The brush you have now is not saved and will be replaced."
+msgstr "O pincel que você tem agora não está salvo e será substituído."
+
+#: u_savedbrushes.pas
+msgid " loaded"
+msgstr " em uso"
+
+#: u_savedbrushes.pas
+msgid "%s loaded, without %d objects that this game does not have"
+msgstr "%s em uso, sem %d objetos que este jogo não tem"
+
+#: u_savedbrushes.pas
+msgid "Rename brush"
+msgstr "Renomear pincel"
+
+#: u_savedbrushes.pas
+msgid "It needs a name."
+msgstr "Precisa de um nome."
+
+#: u_savedbrushes.pas
+msgid "Another brush has that name."
+msgstr "Outro pincel tem esse nome."
+
+#: u_savedbrushes.pas
+msgid "The file could not be renamed."
+msgstr "Não foi possível renomear o arquivo."
+
+#: u_savedbrushes.pas
+msgid "Delete the brush "
+msgstr "Apagar o pincel "
+
+#: u_savedbrushes.pas
+msgid ", size %d, strength %d%%"
+msgstr ", tamanho %d, intensidade %d%%"
+
+#: u_savedbrushes.pas
+msgid ". The first %d:"
+msgstr ". Os primeiros %d:"
+
+#: u_session.pas
+msgid "The file is in use or read-only."
+msgstr "O arquivo está em uso ou é só de leitura."
+
+#: u_session.pas
+msgid "The project file is damaged."
+msgstr "O arquivo do projeto está danificado."
+
+#: u_session.pas
+msgid "Your previous project was kept in Maps"
+msgstr "Seu projeto anterior foi guardado em Maps"
+
+#: u_session.pas
+msgid "Another editor is open."
+msgstr "Há outro editor aberto."
+
+#: u_session.pas
+msgid "Autosave failed: "
+msgstr "O salvamento automático falhou: "
+
+#: u_session.pas
+msgid "No autosave: another editor is open"
+msgstr "Sem salvar sozinho: há outro editor aberto"
+
+#: u_session.pas
+msgid "Autosaved"
+msgstr "Salvo automaticamente"
+
+#: u_session.pas
+msgid "Autosave %d:%.2d"
+msgstr "Salva em %d:%.2d"
+
+#: u_showcode.pas
+msgid "CreateObject"
+msgstr "CreateObject"
+
+#: u_showcode.pas
+msgid "CreateDynamicObject"
+msgstr "CreateDynamicObject"
+
+#: u_showcode.pas
+msgid "Raw data"
+msgstr "Dados crus"
+
+#: u_showcode.pas
+msgid "IPL"
+msgstr "IPL"
+
+#: u_showcode.pas
+msgid "Pawn Code"
+msgstr "Código Pawn"
+
+#: u_showcode.pas
+msgid "Export .pwn"
+msgstr "Exportar .pwn"
+
+#: u_showcode.pas
+msgid "Rebuild"
+msgstr "Refazer"
+
+#: u_showcode.pas
+msgid "Centered"
+msgstr "Centralizado"
+
+#: u_texfinder.pas
+msgid "All textures"
+msgstr "Todas"
+
+#: u_texfinder.pas
+msgid "The last ones you used"
+msgstr "As últimas que você usou"
+
+#: u_texfinder.pas
+msgid "Right-click a texture to save it, or to remove it"
+msgstr "Clique com o botão direito em uma textura para salvá-la ou removê-la"
+
+#: u_texfinder.pas
+msgid "Enlarge"
+msgstr "Ampliar"
+
+#: u_texfinder.pas
+msgid "Texture name, or part of it"
+msgstr "Nome da textura, ou parte dele"
+
+#: u_texfinder.pas
+msgid "Reading the texture list..."
+msgstr "Lendo a lista de texturas..."
+
+#: u_texfinder.pas
+msgid "The saved textures could not be written to disk"
+msgstr "Não foi possível gravar no disco as texturas salvas"
+
+#: u_texfinder.pas
+msgid "That texture is not in the IMG files: it cannot be saved"
+msgstr "Essa textura não está nos arquivos IMG: não pode ser salva"
+
+#: u_texfinder.pas
+msgid "That texture is not in the IMG files: it cannot be used"
+msgstr "Essa textura não está nos arquivos IMG: não pode ser usada"
+
+#: u_texfinder.pas
+msgid "No texture here matches that name."
+msgstr "Nenhuma textura daqui tem esse nome."
+
+#: u_texfinder.pas
+msgid "Right-click a texture to save it here."
+msgstr "Clique com o botão direito em uma textura para salvá-la aqui."
+
+#: u_texfinder.pas
+msgid "The textures you use will appear here."
+msgstr "As texturas que você usar aparecerão aqui."
+
+#: u_texfinder.pas
+msgid "Click a texture first"
+msgstr "Clique primeiro em uma textura"
+
+#: u_texfinder.pas
+msgid "Type a name to search."
+msgstr "Escreva um nome para procurar."
+
+#: u_texfinder.pas
+msgid "No texture matches that name."
+msgstr "Nenhuma textura tem esse nome."
+
+#: u_texfinder.pas
+msgid "copies the name"
+msgstr "copiam o nome"
+
+#: u_texfinder.pas
+msgid "puts it on the object"
+msgstr "a põem no objeto"
+
+#: u_texfinder.pas
+msgid "%d saved. Double-click %s, right-click removes it."
+msgstr "%d salvas. Dois cliques %s, o botão direito a remove."
+
+#: u_texfinder.pas
+msgid "%d recent. Double-click %s, right-click saves."
+msgstr "%d recentes. Dois cliques %s, o botão direito salva."
+
+#: u_texfinder.pas
+msgid "%d textures in the game files."
+msgstr "%d texturas nos arquivos do jogo."
+
+#: u_texfinder.pas
+msgid "First %d of %d. Double-click %s, right-click saves."
+msgstr "Primeiras %d de %d. Dois cliques %s, o botão direito salva."
+
+#: u_texfinder.pas
+msgid "%d found. Double-click %s, right-click saves."
+msgstr "%d encontradas. Dois cliques %s, o botão direito salva."
+
+#: u_texfinder.pas
+msgid "%s (%d x %d) is in:"
+msgstr "%s (%d x %d) está em:"
+
+#: u_texfinder.pas
+msgid "    (no model uses this TXD)"
+msgstr "    (nenhum modelo usa este TXD)"
+
+#: u_texfinder.pas
+msgid "No model uses that texture: SA-MP could not load it"
+msgstr "Nenhum modelo usa essa textura: o SA-MP não conseguiria carregá-la"
+
+#: u_texfinder.pas
+msgid "Copied: "
+msgstr "Copiado: "
+
+#: u_texviewer.pas
+msgid "no preview"
+msgstr "sem prévia"
+
+#: u_texviewer.pas
+msgid "Texture"
+msgstr "Textura"
+
+#: u_texviewer.pas
+msgid "Transparency"
+msgstr "Transparência"
+
+#: u_theme.pas
+msgid "Yes"
+msgstr "Sim"
+
+#: u_theme.pas
+msgid "No"
+msgstr "Não"
+
+#: u_theme.pas
+msgid "OK"
+msgstr "OK"
+
+#: u_theme.pas
+msgid "Retry"
+msgstr "Repetir"
+
+#: u_theme.pas
+msgid "Ignore"
+msgstr "Ignorar"
+
+#: u_theme.pas
+msgid "Abort"
+msgstr "Abortar"
+
+#: u_tutorial.pas
+msgid "(no key)"
+msgstr "(sem tecla)"
+
+#: u_tutorial.pas
+msgid "Turn off"
+msgstr "Desligar"
+
+#: u_tutorial.pas
+msgid "Got it"
+msgstr "Entendi"
+
+#: u_tutorial.pas
+msgid "%d of %d"
+msgstr "%d de %d"
+
+#: u_tutorial.pas
+msgid "Tutorial off. It is in \"Editor Options\""
+msgstr "Tutorial desligado. Está em \"Opções do editor\""
+
+#: u_tutorialtext.pas
+msgid "Welcome"
+msgstr "Boas-vindas"
+
+#: u_tutorialtext.pas
+msgid ""
+"This card explains what you have open, and changes as you open other things. Leave the mouse on a button to read what it does.\n"
+"Continue Map~Goes on where you left it, with what was not saved.\n"
+"Load Map~Opens one of your maps, as it was last saved.\n"
+"New/Import Map~Starts an empty one, or reads the code of another map (.pwn or .txt)."
+msgstr ""
+"Este cartão explica o que está aberto, e muda quando você abre outras coisas. Deixe o mouse sobre um botão para ler o que ele faz.\n"
+"Continuar mapa~Segue de onde você parou, com o que não foi salvo.\n"
+"Abrir mapa~Abre um dos seus mapas, como foi salvo da última vez.\n"
+"Novo/Importar mapa~Começa um vazio, ou lê o código de outro mapa (.pwn ou .txt)."
+
+#: u_tutorialtext.pas
+msgid "Moving around"
+msgstr "Como se mover"
+
+#: u_tutorialtext.pas
+msgid ""
+"Right mouse~Hold it to look around. With %forward% %left% %back% %right% you fly, faster and faster.\n"
+"%forward% %left% %back% %right%~On their own, they move slowly. Hold %look% to look as well.\n"
+"Wheel~Forward and back.\n"
+"%world_map%~The map of San Andreas: click a place to go there.\n"
+"%camera%~Speed, sensitivity and coordinates of the camera."
+msgstr ""
+"Botão direito~Segure para olhar ao redor. Com %forward% %left% %back% %right% você voa, cada vez mais rápido.\n"
+"%forward% %left% %back% %right%~Sozinhas, movem devagar. Segure %look% para olhar também.\n"
+"Roda~Para a frente e para trás.\n"
+"%world_map%~O mapa de San Andreas: clique em um lugar para ir até lá.\n"
+"%camera%~Velocidade, sensibilidade e coordenadas da câmera."
+
+#: u_tutorialtext.pas
+msgid "Placing objects"
+msgstr "Colocar objetos"
+
+#: u_tutorialtext.pas
+msgid ""
+"%objects%~Object Finder. Double-click an object to place it in front of the camera.\n"
+"%brush%~Brush. Paints many at once: trees, rocks, rubbish...\n"
+"%path%~Path. Fences, lamps or trees along a line you mark.\n"
+"%undo%~Undoes the last thing you did. %redo% does it again."
+msgstr ""
+"%objects%~Buscador de objetos. Dois cliques em um objeto o colocam na frente da câmera.\n"
+"%brush%~Pincel. Pinta muitos de uma vez: árvores, pedras, lixo...\n"
+"%path%~Caminho. Cercas, postes ou árvores ao longo de uma linha que você marca.\n"
+"%undo%~Desfaz a última coisa que você fez. %redo% a faz de novo."
+
+#: u_tutorialtext.pas
+msgid "Working with them"
+msgstr "Trabalhar com eles"
+
+#: u_tutorialtext.pas
+msgid ""
+"Click~Selects an object, yours or of the game. Its options appear at the bottom right.\n"
+"2 clicks~Its information and its textures.\n"
+"Esc~Closes a panel, deselects or opens the menu.\n"
+"The box at the bottom left always shows the keys you can use at that moment."
+msgstr ""
+"Clique~Seleciona um objeto, seu ou do jogo. Suas opções aparecem embaixo à direita.\n"
+"2 cliques~Sua informação e suas texturas.\n"
+"Esc~Fecha um painel, desmarca ou abre o menu.\n"
+"O quadro embaixo à esquerda sempre mostra as teclas que você pode usar naquele momento."
+
+#: u_tutorialtext.pas
+msgid "Saving your map"
+msgstr "Salvar o seu mapa"
+
+#: u_tutorialtext.pas
+msgid ""
+"%save%~Saves the map, in the \"Maps\" folder of the game.\n"
+"%export%~Export Map: writes the code for your server.\n"
+"What you are doing is also kept apart when you close the editor: \"Continue Map\" brings it back. \"Autosave\", in \"Editor Options\", does it every few minutes too."
+msgstr ""
+"%save%~Salva o mapa, na pasta \"Maps\" do jogo.\n"
+"%export%~Exportar mapa: escreve o código para o seu servidor.\n"
+"O que você está fazendo também é guardado à parte ao fechar o editor: \"Continuar mapa\" o traz de volta. \"Salvamento automático\", em \"Opções do editor\", também faz isso a cada poucos minutos."
+
+#: u_tutorialtext.pas
+msgid "Moving an object"
+msgstr "Mover um objeto"
+
+#: u_tutorialtext.pas
+msgid ""
+"Arrows~Drag one to move it in that direction. The squares move it in two at once.\n"
+"Rings~Turn it. The white one turns it the way you see it.\n"
+"Shift~While you drag: snaps to nearby objects, and turns 5 by 5 degrees.\n"
+"Ctrl~While you drag: ten times slower.\n"
+"%turn_left% / %turn_right%~Turns it 90 degrees."
+msgstr ""
+"Setas~Arraste uma para movê-lo nessa direção. Os quadrados o movem em duas de uma vez.\n"
+"Anéis~Giram o objeto. O branco o gira como você o vê.\n"
+"Shift~Ao arrastar: encaixa em objetos próximos, e gira de 5 em 5 graus.\n"
+"Ctrl~Ao arrastar: dez vezes mais devagar.\n"
+"%turn_left% / %turn_right%~Giram 90 graus."
+
+#: u_tutorialtext.pas
+msgid "What you can do with it"
+msgstr "O que você pode fazer com ele"
+
+#: u_tutorialtext.pas
+msgid ""
+"%copy% / %paste%~Copies it, and pastes it in the same place: then move the copy.\n"
+"%delete%~Deletes it, also if it is of the game.\n"
+"%textures%~Changes its textures and colors, or writes a text on it.\n"
+"%hide%~Hides it while you work on what is behind. %unhide%, or the notice at the top, shows everything again.\n"
+"\"Object options\", at the bottom right, has all the rest. The icon with the axes opens its exact numbers."
+msgstr ""
+"%copy% / %paste%~Copia, e cola no mesmo lugar: depois mova a cópia.\n"
+"%delete%~Apaga, também se for do jogo.\n"
+"%textures%~Muda suas texturas e cores, ou escreve um texto nele.\n"
+"%hide%~Oculta enquanto você trabalha no que está atrás. %unhide%, ou o aviso de cima, mostra tudo de novo.\n"
+"\"Opções do objeto\", embaixo à direita, tem todo o resto. O ícone com os eixos abre seus números exatos."
+
+#: u_tutorialtext.pas
+msgid "Selecting more"
+msgstr "Selecionar mais"
+
+#: u_tutorialtext.pas
+msgid ""
+"Shift+Drag~Adds everything you pass over.\n"
+"Shift+2 clicks~Adds all the objects of that type.\n"
+"Ctrl+Click~Adds one, or takes it out. If it has a group, all the group.\n"
+"Click again~In the same place, selects what is behind."
+msgstr ""
+"Shift+Arrastar~Soma tudo por onde você passar.\n"
+"Shift+2 cliques~Soma todos os objetos desse tipo.\n"
+"Ctrl+Clique~Soma um, ou o tira. Se tem grupo, o grupo inteiro.\n"
+"Clicar de novo~No mesmo lugar, seleciona o que está atrás."
+
+#: u_tutorialtext.pas
+msgid "Several objects"
+msgstr "Vários objetos"
+
+#: u_tutorialtext.pas
+msgid ""
+"Drag an axis~Moves or turns all of them together, around their center.\n"
+"Ctrl+Shift~While you drag a ring: each one turns in its own place.\n"
+"Shift+Drag~Outside the axes, adds more objects.\n"
+"What you choose in \"Object options\" is done to all of them."
+msgstr ""
+"Arrastar um eixo~Move ou gira todos juntos, em torno do centro.\n"
+"Ctrl+Shift~Ao arrastar um anel: cada um gira no seu próprio lugar.\n"
+"Shift+Arrastar~Fora dos eixos, soma mais objetos.\n"
+"O que você escolhe em \"Opções do objeto\" se faz em todos eles."
+
+#: u_tutorialtext.pas
+msgid "Groups and prefabs"
+msgstr "Grupos e prefabs"
+
+#: u_tutorialtext.pas
+msgid ""
+"\"Group these objects\", in \"Object options\", joins them. Then each group is a ring on the right side of the view.\n"
+"Click a ring~Selects the group. Right-click goes to it, 2 clicks change its name and color.\n"
+"Ctrl+Click~On an object: selects its whole group.\n"
+"Create prefab~With a whole group selected: saves it to place it again, in this map or in another."
+msgstr ""
+"\"Agrupar estes objetos\", em \"Opções do objeto\", os junta. Depois, cada grupo é um anel no lado direito da vista.\n"
+"Clicar em um anel~Seleciona o grupo. O botão direito vai até ele, 2 cliques mudam seu nome e cor.\n"
+"Ctrl+Clique~Em um objeto: seleciona o grupo inteiro.\n"
+"Criar prefab~Com um grupo inteiro selecionado: salva-o para colocá-lo de novo, neste mapa ou em outro."
+
+#: u_tutorialtext.pas
+msgid "A prefab"
+msgstr "Um prefab"
+
+#: u_tutorialtext.pas
+msgid ""
+"It is made of several objects, but it is selected, moved, copied and deleted as one.\n"
+"Ctrl+Shift+Click~Selects only one of its pieces, to change it.\n"
+"Unpack prefab~Turns it into loose objects again.\n"
+"The textures are put only on the piece you clicked. The saved prefab does not change."
+msgstr ""
+"É feito de vários objetos, mas se seleciona, move, copia e apaga como um só.\n"
+"Ctrl+Shift+Clique~Seleciona só uma de suas peças, para mudá-la.\n"
+"Desmontar prefab~Transforma-o de novo em objetos soltos.\n"
+"As texturas vão só na peça em que você clicou. O prefab salvo não muda."
+
+#: u_tutorialtext.pas
+msgid ""
+"Save Map~Writes the map you are making. %save% does it at any time.\n"
+"Import~Adds the objects of a .pwn or .txt to the open map. \"Import Paste\" reads the code you have copied.\n"
+"Export Map~Writes the code for your server.\n"
+"Map Settings~Name, author and description. They go at the top of the code.\n"
+"Esc~Closes the menu."
+msgstr ""
+"Salvar mapa~Grava o mapa que você está fazendo. %save% faz isso a qualquer momento.\n"
+"Importar~Soma os objetos de um .pwn ou .txt ao mapa aberto. \"Importar colado\" lê o código que você copiou.\n"
+"Exportar mapa~Escreve o código para o seu servidor.\n"
+"Dados do mapa~Nome, autor e descrição. Vão no início do código.\n"
+"Esc~Fecha o menu."
+
+#: u_tutorialtext.pas
+msgid ""
+"They only change how you see and work, never the map. They are kept for the next time.\n"
+"Screen~Full screen, to see more of the map. %full_screen% also changes it.\n"
+"Language~The one of the menus and of these cards.\n"
+"Loading~If it runs slowly, lower \"Draw Distance\".\n"
+"Light and effects~If it is too dark to work, turn off \"Light of the game\".\n"
+"Axes and ruler~The arrows to move objects, and the distances that appear while you move them.\n"
+"Autosave~How often your work is kept."
+msgstr ""
+"Só mudam como você vê e trabalha, nunca o mapa. Ficam guardadas para a próxima vez.\n"
+"Tela~Tela cheia, para ver mais do mapa. %full_screen% também a muda.\n"
+"Idioma~O dos menus e destes cartões.\n"
+"Carregamento~Se estiver lento, diminua \"Distância de visão\".\n"
+"Luz e efeitos~Se estiver escuro demais para trabalhar, desligue \"Luz do jogo\".\n"
+"Eixos e régua~As setas para mover objetos, e as distâncias que aparecem ao movê-los.\n"
+"Salvamento automático~De quanto em quanto tempo seu trabalho é guardado."
+
+#: u_tutorialtext.pas
+msgid ""
+"All the keys of the editor.\n"
+"Click a key~Then press the new one, alone or with Ctrl, Alt or Shift.\n"
+"Right-click~Puts back the one it had.\n"
+"The ones without a box, like the mouse, cannot be changed."
+msgstr ""
+"Todas as teclas do editor.\n"
+"Clicar em uma tecla~Depois pressione a nova, sozinha ou com Ctrl, Alt ou Shift.\n"
+"Botão direito~Volta à que tinha.\n"
+"As que não têm quadro, como as do mouse, não podem ser mudadas."
+
+#: u_tutorialtext.pas
+msgid ""
+"Writes the code your server needs.\n"
+".pwn~A filterscript ready to compile.\n"
+".txt~Only the lines of the objects, to paste them in yours.\n"
+"CreateObject~The one of SA-MP. The two \"Dynamic\" ones need the streamer plugin, which allows many more objects.\n"
+"It does not save the map: do that with %save%, to go on with it another day."
+msgstr ""
+"Escreve o código de que seu servidor precisa.\n"
+".pwn~Um filterscript pronto para compilar.\n"
+".txt~Só as linhas dos objetos, para colá-las no seu.\n"
+"CreateObject~O do SA-MP. Os dois \"Dynamic\" precisam do plugin streamer, que permite muito mais objetos.\n"
+"Não salva o mapa: faça isso com %save%, para continuar outro dia."
+
+#: u_tutorialtext.pas
+msgid ""
+"Who made the map and what it is. It is saved with the map and written at the top of the exported code.\n"
+"The author and the server are proposed again in your next map."
+msgstr ""
+"Quem fez o mapa e o que ele é. Salva-se com o mapa e vai no início do código exportado.\n"
+"O autor e o servidor são propostos de novo no seu próximo mapa."
+
+#: u_tutorialtext.pas
+msgid "The code"
+msgstr "O código"
+
+#: u_tutorialtext.pas
+msgid ""
+"What would be exported, as it is now.\n"
+"Rebuild~Writes it again after you change something.\n"
+"You can select it and copy it with Ctrl+C."
+msgstr ""
+"O que seria exportado, como está agora.\n"
+"Refazer~Escreve-o de novo depois de você mudar algo.\n"
+"Você pode selecioná-lo e copiá-lo com Ctrl+C."
+
+#: u_tutorialtext.pas
+msgid "Finding objects"
+msgstr "Encontrar objetos"
+
+#: u_tutorialtext.pas
+msgid ""
+"Write a name or an ID. Click one to see it: drag the picture to turn it.\n"
+"2 clicks~Places it in front of the camera. With Ctrl, the finder stays open to place more.\n"
+"Shift~Hold it over a picture to see the object in the map, without placing it.\n"
+"Right-click~Keeps it in \"Saved\", or takes it out."
+msgstr ""
+"Escreva um nome ou um ID. Clique em um para vê-lo: arraste a imagem para girá-lo.\n"
+"2 cliques~Coloca-o na frente da câmera. Com Ctrl, o buscador fica aberto para colocar mais.\n"
+"Shift~Segure sobre uma imagem para ver o objeto no mapa, sem colocá-lo.\n"
+"Botão direito~Guarda-o em \"Salvos\", ou o tira."
+
+#: u_tutorialtext.pas
+msgid "The tabs"
+msgstr "As abas"
+
+#: u_tutorialtext.pas
+msgid ""
+"All objects~Every one of the game.\n"
+"Recent~The last ones you placed or selected.\n"
+"Saved~The ones you kept with the right button. They are the same in all your maps.\n"
+"Placed~What there is in this map. Click selects it, 2 clicks take the camera there.\n"
+"Prefabs~The groups you saved as one object."
+msgstr ""
+"Todos~Todos os do jogo.\n"
+"Recentes~Os últimos que você colocou ou selecionou.\n"
+"Salvos~Os que você guardou com o botão direito. São os mesmos em todos os seus mapas.\n"
+"No mapa~O que há neste mapa. Um clique seleciona, 2 levam a câmera até lá.\n"
+"Prefabs~Os grupos que você salvou como um só objeto."
+
+#: u_tutorialtext.pas
+msgid "Finding textures"
+msgstr "Encontrar texturas"
+
+#: u_tutorialtext.pas
+msgid ""
+"Write a part of the name. \"Recent\" and \"Saved\" keep the ones you use.\n"
+"Click~Shows where the texture is and which models use it.\n"
+"2 clicks~Puts it on the selected object. With nothing selected, copies its name.\n"
+"Right-click~Keeps it in \"Saved\", or takes it out.\n"
+"To change an object, select it first. It has to be one you placed."
+msgstr ""
+"Escreva uma parte do nome. \"Recentes\" e \"Salvos\" guardam as que você usa.\n"
+"Clique~Mostra onde está a textura e quais modelos a usam.\n"
+"2 cliques~Põe a textura no objeto selecionado. Sem nada selecionado, copia o nome.\n"
+"Botão direito~Guarda-a em \"Salvos\", ou a tira.\n"
+"Para mudar um objeto, selecione-o antes. Tem de ser um que você colocou."
+
+#: u_tutorialtext.pas
+msgid ""
+"An object has several parts, and each one is an index. Choose here which one you change.\n"
+"Reset~Puts back its own texture. \"Reset All\" does it in all the parts.\n"
+"Invisible~Hides that part, and shows it again."
+msgstr ""
+"Um objeto tem várias partes, e cada uma é um índice. Escolha aqui qual quer mudar.\n"
+"Restaurar~Volta à sua própria textura. \"Rest. tudo\" faz isso em todas as partes.\n"
+"Invisível~Oculta essa parte, e a mostra de novo."
+
+#: u_tutorialtext.pas
+msgid "Colors and text"
+msgstr "Cores e texto"
+
+#: u_tutorialtext.pas
+msgid ""
+"Texture color~Paints the chosen part. \"Opacity\" makes it transparent.\n"
+"Text~What you write replaces the texture: for signs. {FF0000} inside the text changes its color.\n"
+"Copy / Paste~Takes all the textures, colors and texts of an object to others."
+msgstr ""
+"Cor da textura~Pinta a parte escolhida. \"Opacidade\" a deixa transparente.\n"
+"Texto~O que você escreve substitui a textura: para letreiros. {FF0000} dentro do texto muda sua cor.\n"
+"Copiar / Colar~Leva todas as texturas, cores e textos de um objeto a outros."
+
+#: u_tutorialtext.pas
+msgid "Painting objects"
+msgstr "Pintar objetos"
+
+#: u_tutorialtext.pas
+msgid ""
+"1~\"Add object...\" and choose what to paint. You can add several.\n"
+"2~Click on the map to fill the circle, or drag to keep painting.\n"
+"Size~How big the circle is.\n"
+"Strength~How much of each amount is placed.\n"
+"Right mouse~Still moves the camera. %undo% undoes a whole stroke."
+msgstr ""
+"1~\"Adicionar objeto...\" e escolha o que pintar. Você pode adicionar vários.\n"
+"2~Clique no mapa para encher o círculo, ou arraste para continuar pintando.\n"
+"Tamanho~O tamanho do círculo.\n"
+"Intensidade~Quanto de cada quantidade é colocado.\n"
+"Botão direito~Continua movendo a câmera. %undo% desfaz uma pincelada inteira."
+
+#: u_tutorialtext.pas
+msgid "Each object of the brush"
+msgstr "Cada objeto do pincel"
+
+#: u_tutorialtext.pas
+msgid ""
+"Amount~How many go in a whole circle.\n"
+"Edit~Its textures, color, note and properties, before painting it.\n"
+"Group~Puts what you paint in a group, to select it again with one click.\n"
+"Saved brushes~Keeps the brush with a name, to use it in another map."
+msgstr ""
+"Quantidade~Quantos vão em um círculo inteiro.\n"
+"Editar~Suas texturas, cor, nota e propriedades, antes de pintá-lo.\n"
+"Grupo~Põe o que você pinta em um grupo, para selecioná-lo de novo com um clique.\n"
+"Pincéis salvos~Guarda o pincel com um nome, para usá-lo em outro mapa."
+
+#: u_tutorialtext.pas
+msgid "Marking a path"
+msgstr "Marcar um caminho"
+
+#: u_tutorialtext.pas
+msgid ""
+"1~\"Add object...\" and choose the piece: a fence, a lamp...\n"
+"2~Click on the map to mark the points of the path. Drag one to move it.\n"
+"Shift+Click~The line to that point is straight. Without letting go, move it: the ruler guides it. On a straight line, moves the whole of it. On the first point, closes the path.\n"
+"3~In blue you see how it will be. \"Create\", or Enter, places it.\n"
+"%undo%~Takes out the last point."
+msgstr ""
+"1~\"Adicionar objeto...\" e escolha a peça: uma cerca, um poste...\n"
+"2~Clique no mapa para marcar os pontos do caminho. Arraste um para movê-lo.\n"
+"Shift+Clique~A linha até esse ponto é reta. Sem soltar, mova-a: a régua a guia. Em uma linha reta, move-a inteira. No primeiro ponto, fecha o caminho.\n"
+"3~Em azul você vê como vai ficar. \"Criar\", ou Enter, o coloca.\n"
+"%undo%~Tira o último ponto."
+
+#: u_tutorialtext.pas
+msgid "The pieces"
+msgstr "As peças"
+
+#: u_tutorialtext.pas
+msgid ""
+"With several, they take turns: lamp, tree, lamp, tree...\n"
+"In a row~How many of that one before the next.\n"
+"Edit~Its textures, color, note and properties.\n"
+"Direction~Where it looks. The lamps can look at the road while each tree looks anywhere."
+msgstr ""
+"Com várias, elas se alternam: poste, árvore, poste, árvore...\n"
+"Seguidas~Quantas dessa antes da seguinte.\n"
+"Editar~Suas texturas, cor, nota e propriedades.\n"
+"Direção~Para onde olha. Os postes podem olhar para a rua enquanto cada árvore olha para qualquer lado."
+
+#: u_tutorialtext.pas
+msgid "How they are placed"
+msgstr "Como são colocadas"
+
+#: u_tutorialtext.pas
+msgid ""
+"Joined~One right after another, for fences. \"Gap\" separates them.\n"
+"Distance~One every so many meters.\n"
+"Amount~So many in the whole path.\n"
+"To the side~Moves them away from the line. With \"Both sides\", there is another row across it: for the two sides of a road.\n"
+"Upwards~\"Stacked\" puts more rows on top. In \"Rising\", each piece is higher than the last.\n"
+"Paths in the map~The ones already made, to change them."
+msgstr ""
+"Juntas~Uma logo após a outra, para cercas. \"Vão\" as separa.\n"
+"Distância~Uma a cada tantos metros.\n"
+"Quantidade~Tantas em todo o caminho.\n"
+"Para o lado~Afasta-as da linha. Com \"Dos dois lados\", há outra fileira em frente: para os dois lados de uma rua.\n"
+"Para cima~\"Empilhado\" põe mais fileiras em cima. Em \"Subindo\", cada peça fica mais alta que a anterior.\n"
+"Caminhos no mapa~Os que já foram feitos, para mudá-los."
+
+#: u_tutorialtext.pas
+msgid ""
+"Only for this piece. The others stay as they are.\n"
+"Along the path~Turns with it. \"Turn\" is added: 90 to look to one side.\n"
+"One direction~The same for all, whatever the path does.\n"
+"At a point~Click on the map where they have to look.\n"
+"Random~Each one its own way. \"Shuffle\" changes them all."
+msgstr ""
+"Só para esta peça. As demais ficam como estão.\n"
+"Pelo caminho~Gira com ele. \"Girar\" se soma: 90 para olhar para um lado.\n"
+"Uma direção~A mesma para todas, seja como for o caminho.\n"
+"Para um ponto~Clique no mapa para onde devem olhar.\n"
+"Aleatório~Cada uma para um lado. \"Embaralhar\" muda todas."
+
+#: u_tutorialtext.pas
+msgid "Before placing it"
+msgstr "Antes de colocá-lo"
+
+#: u_tutorialtext.pas
+msgid ""
+"What you change here goes in every copy that is placed from now on. What is already in the map does not change.\n"
+"Textures~Opens the Texture Finder to change this object. The same button brings you back.\n"
+"Note~A comment in the code of each one.\n"
+"Draw distance~From how far it is seen. 0 uses the one of the export."
+msgstr ""
+"O que você muda aqui vai em cada cópia colocada a partir de agora. O que já está no mapa não muda.\n"
+"Texturas~Abre o Buscador de texturas para mudar este objeto. O mesmo botão traz você de volta.\n"
+"Nota~Um comentário no código de cada um.\n"
+"Dist. de visão~De que distância ele se vê. 0 usa a da exportação."
+
+#: u_tutorialtext.pas
+msgid "The camera"
+msgstr "A câmera"
+
+#: u_tutorialtext.pas
+msgid ""
+"Go to~Write X, Y, Z and it flies there. Without Z, it uses the height of the ground.\n"
+"Movement~How fast it goes and how much it turns with the mouse."
+msgstr ""
+"Ir para~Escreva X, Y, Z e ela voa até lá. Sem Z, usa a altura do chão.\n"
+"Movimento~A que velocidade vai e quanto gira com o mouse."
+
+#: u_tutorialtext.pas
+msgid ""
+"Places to use in your code, like the ones of /rs in the game: spawns, doors, parked vehicles...\n"
+"Character, Vehicle~Put one under the mouse. Click to leave it there.\n"
+"%turn_left% / %turn_right%~Turn it before leaving it.\n"
+"Copy all~The coordinates of all of them, ready to paste."
+msgstr ""
+"Lugares para usar no seu código, como os do /rs no jogo: spawns, portas, veículos estacionados...\n"
+"Pessoa, Veículo~Põem um sob o mouse. Clique para deixá-lo ali.\n"
+"%turn_left% / %turn_right%~Giram antes de deixá-lo.\n"
+"Copiar tudo~As coordenadas de todas, prontas para colar."
+
+#: u_tutorialtext.pas
+msgid "Axes at an angle"
+msgstr "Eixos em ângulo"
+
+#: u_tutorialtext.pas
+msgid ""
+"For something that is not straight with the map, like a house on a diagonal street.\n"
+"Pick it in the view~Click on the edge of a wall or a curb, and the arrows follow it.\n"
+"The arrows, the rings, the turns of 90 degrees and the ruler use that angle, and new objects start with it.\n"
+"%axes%~Changes between these axes and the ones of the map."
+msgstr ""
+"Para algo que não está reto com o mapa, como uma casa em uma rua diagonal.\n"
+"Escolher na vista~Clique na borda de uma parede ou de um meio-fio, e as setas a seguem.\n"
+"As setas, os anéis, os giros de 90 graus e a régua usam esse ângulo, e os objetos novos começam com ele.\n"
+"%axes%~Alterna entre estes eixos e os do mapa."
+
+#: u_tutorialtext.pas
+msgid ""
+"Click~Takes the camera there.\n"
+"Yellow circles~Where you have objects, and how many. Click one to go to them.\n"
+"%world_map%~Closes it."
+msgstr ""
+"Clique~Leva a câmera até lá.\n"
+"Círculos amarelos~Onde você tem objetos, e quantos. Clique em um para ir até eles.\n"
+"%world_map%~Fecha."
+
+#: u_tutorialtext.pas
+msgid "Groups"
+msgstr "Grupos"
+
+#: u_tutorialtext.pas
+msgid ""
+"An object can be in several groups, and a group can be inside another.\n"
+"Click~Selects the group, and lets you change its name and color. With Ctrl, adds it to the selection.\n"
+"2 clicks~Takes the camera to it.\n"
+"Ungroup~Separates it. The objects stay in the map."
+msgstr ""
+"Um objeto pode estar em vários grupos, e um grupo pode estar dentro de outro.\n"
+"Clique~Seleciona o grupo, e deixa você mudar seu nome e cor. Com Ctrl, soma-o à seleção.\n"
+"2 cliques~Leva a câmera até ele.\n"
+"Desagrupar~Separa-o. Os objetos continuam no mapa."
+
+#: u_tutorialtext.pas
+msgid "Exact numbers"
+msgstr "Números exatos"
+
+#: u_tutorialtext.pas
+msgid ""
+"Write the position or the rotation, and press Enter. Esc leaves it as it was.\n"
+"Nudge~Moves or turns the selection step by step. \"Step\" says how much.\n"
+"By camera~The same, but as you see it: left, right, forward and back.\n"
+"Move by~Adds those X, Y, Z to where it is."
+msgstr ""
+"Escreva a posição ou a rotação e pressione Enter. Esc a deixa como estava.\n"
+"Ajuste~Move ou gira a seleção passo a passo. \"Passo\" diz quanto.\n"
+"Pela câmera~O mesmo, mas como você vê: esquerda, direita, frente e trás.\n"
+"Deslocar~Soma esses X, Y, Z ao lugar onde está."
+
+#: u_tutorialtext.pas
+msgid "Vehicle colors"
+msgstr "Cores do veículo"
+
+#: u_tutorialtext.pas
+msgid ""
+"The two colors of the vehicle, the same numbers as in SA-MP.\n"
+"Random~Lets the server choose it."
+msgstr ""
+"As duas cores do veículo, com os mesmos números do SA-MP.\n"
+"Aleatório~Deixa o servidor escolher."
+
+#: u_tutorialtext.pas
+msgid "Information and textures"
+msgstr "Informação e texturas"
+
+#: u_tutorialtext.pas
+msgid ""
+"What the object is and the textures it has.\n"
+"Click~On a texture: keeps it in \"Recent\", in the Texture Finder.\n"
+"Right-click~Keeps it in \"Saved\"."
+msgstr ""
+"O que é o objeto e as texturas que tem.\n"
+"Clique~Em uma textura: guarda-a em \"Recentes\", no Buscador de texturas.\n"
+"Botão direito~Guarda-a em \"Salvos\"."
+
+#: u_tutorialtext.pas
+msgid "Opens the menu: save, load or export the map, the options and the keys. Esc does the same"
+msgstr "Abre o menu: salvar, abrir ou exportar o mapa, as opções e as teclas. Esc faz o mesmo"
+
+#: u_tutorialtext.pas
+msgid "Save, load, import or export the map"
+msgstr "Salvar, abrir, importar ou exportar o mapa"
+
+#: u_tutorialtext.pas
+msgid "How the editor looks and works"
+msgstr "Como o editor se vê e funciona"
+
+#: u_tutorialtext.pas
+msgid "All the keys, and how to change them"
+msgstr "Todas as teclas, e como mudá-las"
+
+#: u_tutorialtext.pas
+msgid "Goes back to the first panel"
+msgstr "Volta ao primeiro painel"
+
+#: u_tutorialtext.pas
+msgid "A new empty map: choose the place where you start"
+msgstr "Um mapa novo e vazio: escolha o lugar onde começar"
+
+#: u_tutorialtext.pas
+msgid "Opens one of your saved maps"
+msgstr "Abre um dos seus mapas salvos"
+
+#: u_tutorialtext.pas
+msgid "Writes your changes in the file of the map"
+msgstr "Grava suas mudanças no arquivo do mapa"
+
+#: u_tutorialtext.pas
+msgid "Adds the objects of a .pwn or .txt file to this map"
+msgstr "Soma a este mapa os objetos de um arquivo .pwn ou .txt"
+
+#: u_tutorialtext.pas
+msgid "Adds the objects of the code you have copied, without a file"
+msgstr "Soma os objetos do código que você copiou, sem arquivo"
+
+#: u_tutorialtext.pas
+msgid "Writes the code of the map for your server"
+msgstr "Escreve o código do mapa para o seu servidor"
+
+#: u_tutorialtext.pas
+msgid "Empties the map you have open. The saved file is not deleted"
+msgstr "Esvazia o mapa aberto. O arquivo salvo não é apagado"
+
+#: u_tutorialtext.pas
+msgid "Name, author, server, version and description of the map"
+msgstr "Nome, autor, servidor, versão e descrição do mapa"
+
+#: u_tutorialtext.pas
+msgid "The code of the map as it is now, to read or copy it"
+msgstr "O código do mapa como está agora, para lê-lo ou copiá-lo"
+
+#: u_tutorialtext.pas
+msgid "Continue Map*"
+msgstr "Continuar mapa*"
+
+#: u_tutorialtext.pas
+msgid "Goes on where you left it, also with what was not saved"
+msgstr "Segue de onde você parou, também com o que não foi salvo"
+
+#: u_tutorialtext.pas
+msgid "Start an empty map, or bring one from its code"
+msgstr "Começar um mapa vazio, ou trazer um do seu código"
+
+#: u_tutorialtext.pas
+msgid "An empty map: choose the place where you start"
+msgstr "Um mapa vazio: escolha o lugar onde começar"
+
+#: u_tutorialtext.pas
+msgid "Reads the objects of a .pwn or .txt file"
+msgstr "Lê os objetos de um arquivo .pwn ou .txt"
+
+#: u_tutorialtext.pas
+msgid "Needed to see the collisions of the game map. It takes longer to load"
+msgstr "Necessário para ver as colisões do mapa do jogo. Demora mais para carregar"
+
+#: u_tutorialtext.pas
+msgid "The editor takes the whole screen, over the taskbar"
+msgstr "O editor ocupa a tela toda, por cima da barra de tarefas"
+
+#: u_tutorialtext.pas
+msgid "The list of what is loaded now"
+msgstr "A lista do que está carregado agora"
+
+#: u_tutorialtext.pas
+msgid "LOD Distance Factor*"
+msgstr "Distância dos LOD*"
+
+#: u_tutorialtext.pas
+msgid "When the far, simple models are changed for the good ones. Higher shows fewer simple ones"
+msgstr "Quando os modelos simples, os de longe, são trocados pelos bons. Mais alto mostra menos modelos simples"
+
+#: u_tutorialtext.pas
+msgid "Draw Distance*"
+msgstr "Distância de visão*"
+
+#: u_tutorialtext.pas
+msgid "How far you see. Lower it if the editor runs slowly"
+msgstr "Até onde você vê. Diminua se o editor estiver lento"
+
+#: u_tutorialtext.pas
+msgid "Stream*"
+msgstr "Carga*"
+
+#: u_tutorialtext.pas
+msgid "How many objects are loaded at a time. Higher loads sooner, but may stutter"
+msgstr "Quantos objetos são carregados por vez. Mais alto carrega antes, mas pode engasgar"
+
+#: u_tutorialtext.pas
+msgid "Without them everything is plain, and it loads faster"
+msgstr "Sem elas tudo fica liso, e carrega mais rápido"
+
+#: u_tutorialtext.pas
+msgid "Shows the simple models too, the ones the game uses from far away"
+msgstr "Mostra também os modelos simples, os que o jogo usa de longe"
+
+#: u_tutorialtext.pas
+msgid "Shows the zones where the game hides things or changes the light"
+msgstr "Mostra as zonas onde o jogo esconde coisas ou muda a luz"
+
+#: u_tutorialtext.pas
+msgid "The color of the sea in the editor. It does not change the map"
+msgstr "A cor do mar no editor. Não muda o mapa"
+
+#: u_tutorialtext.pas
+msgid "How much you see through the water"
+msgstr "Quanto se vê através da água"
+
+#: u_tutorialtext.pas
+msgid "How fast the waves move"
+msgstr "A que velocidade se movem as ondas"
+
+#: u_tutorialtext.pas
+msgid "The water moves"
+msgstr "A água se move"
+
+#: u_tutorialtext.pas
+msgid "You cannot see through it"
+msgstr "Não se vê através dela"
+
+#: u_tutorialtext.pas
+msgid "The same light as in the game, for the weather and the hour below. Off, everything is clear to work"
+msgstr "A mesma luz do jogo, com o clima e a hora abaixo. Desligada, tudo fica claro para trabalhar"
+
+#: u_tutorialtext.pas
+msgid "Like that mod, which makes the walls 19353 to 19457 lighter. Turn it off if your game does not have it"
+msgstr "Como esse mod, que clareia as paredes 19353 a 19457. Desligue se o seu jogo não o tem"
+
+#: u_tutorialtext.pas
+msgid "Shows the very transparent parts, like the light of a lamp, as the game does in interiors"
+msgstr "Mostra as partes muito transparentes, como a luz de um abajur, como o jogo faz nos interiores"
+
+#: u_tutorialtext.pas
+msgid "The same number as SetWeather"
+msgstr "O mesmo número de SetWeather"
+
+#: u_tutorialtext.pas
+msgid "The same number as SetWorldTime"
+msgstr "O mesmo número de SetWorldTime"
+
+#: u_tutorialtext.pas
+msgid "Fire, smoke, water..."
+msgstr "Fogo, fumaça, água..."
+
+#: u_tutorialtext.pas
+msgid "Moves the objects that move in the game"
+msgstr "Move os objetos que se movem no jogo"
+
+#: u_tutorialtext.pas
+msgid "The lights of the lamps, as in the game. Most are on from 20 to 7: choose the hour above"
+msgstr "As luzes dos postes, como no jogo. A maioria acende das 20 às 7: escolha a hora acima"
+
+#: u_tutorialtext.pas
+msgid "Correct Alpha mode*"
+msgstr "Modo Alpha correto*"
+
+#: u_tutorialtext.pas
+msgid "Draws glass and fences in the right order. Slower"
+msgstr "Desenha vidros e cercas na ordem certa. Mais lento"
+
+#: u_tutorialtext.pas
+msgid "How clear everything is, when the light of the game is off"
+msgstr "Quão claro fica tudo com a luz do jogo desligada"
+
+#: u_tutorialtext.pas
+msgid "Without the shadows painted on the models"
+msgstr "Sem as sombras pintadas nos modelos"
+
+#: u_tutorialtext.pas
+msgid "The models with their colors of the night"
+msgstr "Os modelos com suas cores da noite"
+
+#: u_tutorialtext.pas
+msgid "Shows the note of each object floating over it"
+msgstr "Mostra a nota de cada objeto flutuando sobre ele"
+
+#: u_tutorialtext.pas
+msgid "Shows which ones have \"Static Object\""
+msgstr "Mostra quais têm \"Objeto estático\""
+
+#: u_tutorialtext.pas
+msgid "Paints each object with the color of its group"
+msgstr "Pinta cada objeto com a cor do seu grupo"
+
+#: u_tutorialtext.pas
+msgid "The names next to the rings of the groups, on the right side of the view"
+msgstr "Os nomes ao lado dos anéis dos grupos, no lado direito da vista"
+
+#: u_tutorialtext.pas
+msgid "They appear when the mouse is near"
+msgstr "Aparecem quando o mouse está perto"
+
+#: u_tutorialtext.pas
+msgid "The part of an object you crash into, in green"
+msgstr "A parte de um objeto em que se bate, em verde"
+
+#: u_tutorialtext.pas
+msgid "Only the one of what is selected"
+msgstr "Só a do que está selecionado"
+
+#: u_tutorialtext.pas
+msgid "Also the one under the mouse, in blue"
+msgstr "Também a do que está sob o mouse, em azul"
+
+#: u_tutorialtext.pas
+msgid "The collisions of the map of the game. They have to be loaded: see the first panel"
+msgstr "As colisões do mapa do jogo. Precisam estar carregadas: veja o primeiro painel"
+
+#: u_tutorialtext.pas
+msgid "Only their lines"
+msgstr "Só suas linhas"
+
+#: u_tutorialtext.pas
+msgid "The arrows stay in the part of the object you are looking at, for big ones"
+msgstr "As setas ficam na parte do objeto para a qual você olha, para os grandes"
+
+#: u_tutorialtext.pas
+msgid "Distances and lines that help you to align"
+msgstr "Distâncias e linhas que ajudam a alinhar"
+
+#: u_tutorialtext.pas
+msgid "Only while you move or turn something"
+msgstr "Só enquanto você move ou gira algo"
+
+#: u_tutorialtext.pas
+msgid "Also when nothing moves"
+msgstr "Também quando nada se move"
+
+#: u_tutorialtext.pas
+msgid "What you drag goes to those lines when it is near"
+msgstr "O que você arrasta vai até essas linhas quando está perto"
+
+#: u_tutorialtext.pas
+msgid "Minutes*"
+msgstr "Minutos*"
+
+#: u_tutorialtext.pas
+msgid "How often your work is kept, apart from the saved map"
+msgstr "De quanto em quanto tempo seu trabalho é guardado, à parte do mapa salvo"
+
+#: u_tutorialtext.pas
+msgid "It is only kept when you close the editor"
+msgstr "Só é guardado ao fechar o editor"
+
+#: u_tutorialtext.pas
+msgid "Asks GitHub if there is a new version"
+msgstr "Pergunta ao GitHub se há uma versão nova"
+
+#: u_tutorialtext.pas
+msgid "What is new, and the button to install it"
+msgstr "O que há de novo, e o botão para instalá-la"
+
+#: u_tutorialtext.pas
+msgid "Look for updates*"
+msgstr "Procurar atualizações*"
+
+#: u_tutorialtext.pas
+msgid "It tells you when there is one. It sends nothing about you or your maps"
+msgstr "Avisa quando houver uma. Não envia nada sobre você nem seus mapas"
+
+#: u_tutorialtext.pas
+msgid "These explanations. Turn it off when you do not need them"
+msgstr "Estas explicações. Desligue quando não precisar mais"
+
+#: u_tutorialtext.pas
+msgid "The cards you closed with \"Got it\" appear again"
+msgstr "Os cartões que você fechou com \"Entendi\" aparecem de novo"
+
+#: u_tutorialtext.pas
+msgid "All the keys as they were at first"
+msgstr "Todas as teclas como eram no início"
+
+#: u_tutorialtext.pas
+msgid "Choose another one in the finder: it takes the place and the rotation of this"
+msgstr "Escolha outro no buscador: fica com o lugar e a rotação deste"
+
+#: u_tutorialtext.pas
+msgid "A comment for you, that also goes in the code"
+msgstr "Um comentário para você, que também vai no código"
+
+#: u_tutorialtext.pas
+msgid "Settings that go in the code, like \"Static Object\""
+msgstr "Ajustes que vão no código, como \"Objeto estático\""
+
+#: u_tutorialtext.pas
+msgid "Leaves it straight, without moving it"
+msgstr "Deixa-o reto, sem movê-lo"
+
+#: u_tutorialtext.pas
+msgid "Select several objects to join them"
+msgstr "Selecione vários objetos para juntá-los"
+
+#: u_tutorialtext.pas
+msgid "Joins them, to select them again with one click. They can still be changed one by one"
+msgstr "Junta-os, para selecioná-los de novo com um clique. Ainda podem ser mudados um a um"
+
+#: u_tutorialtext.pas
+msgid "New subgroup*"
+msgstr "Novo subgrupo*"
+
+#: u_tutorialtext.pas
+msgid "Joins these apart, without taking them out of the big group"
+msgstr "Junta estes à parte, sem tirá-los do grupo grande"
+
+#: u_tutorialtext.pas
+msgid "Separates the group. The objects stay"
+msgstr "Separa o grupo. Os objetos ficam"
+
+#: u_tutorialtext.pas
+msgid "Remove from*"
+msgstr "Tirar d*"
+
+#: u_tutorialtext.pas
+msgid "Takes this object out of the group"
+msgstr "Tira este objeto do grupo"
+
+#: u_tutorialtext.pas
+msgid "Add to*"
+msgstr "Adicionar a*"
+
+#: u_tutorialtext.pas
+msgid "Puts these objects in that group"
+msgstr "Põe estes objetos nesse grupo"
+
+#: u_tutorialtext.pas
+msgid "Saves the group as one object, to place it again in any map"
+msgstr "Salva o grupo como um objeto, para colocá-lo de novo em qualquer mapa"
+
+#: u_tutorialtext.pas
+msgid "Turns it into loose objects"
+msgstr "Transforma-o em objetos soltos"
+
+#: u_tutorialtext.pas
+msgid "ID"
+msgstr "ID"
+
+#: u_tutorialtext.pas
+msgid "The model. The arrows go to the one before and the next"
+msgstr "O modelo. As setas vão ao anterior e ao seguinte"
+
+#: u_tutorialtext.pas
+msgid "From how far it is seen. 0 uses the one of the export"
+msgstr "De que distância ele se vê. 0 usa a da exportação"
+
+#: u_tutorialtext.pas
+msgid "X, Y, Z. Enter applies it"
+msgstr "X, Y, Z. Enter aplica"
+
+#: u_tutorialtext.pas
+msgid "Degrees around X, Y and Z. Enter applies it"
+msgstr "Graus em torno de X, Y e Z. Enter aplica"
+
+#: u_tutorialtext.pas
+msgid "Leaves it straight"
+msgstr "Deixa-o reto"
+
+#: u_tutorialtext.pas
+msgid "Small steps, for what is selected"
+msgstr "Passos pequenos, para o que está selecionado"
+
+#: u_tutorialtext.pas
+msgid "Left, forward, back and right, as you see it now"
+msgstr "Esquerda, frente, trás e direita, como você vê agora"
+
+#: u_tutorialtext.pas
+msgid "How much each press moves or turns"
+msgstr "Quanto move ou gira cada toque"
+
+#: u_tutorialtext.pas
+msgid "X, Y, Z to add to where it is"
+msgstr "X, Y, Z que se somam ao lugar onde está"
+
+#: u_tutorialtext.pas
+msgid "Moves it that much"
+msgstr "Move tudo isso"
+
+#: u_tutorialtext.pas
+msgid "Takes out all the points. What is already made stays"
+msgstr "Tira todos os pontos. O que já foi feito fica"
+
+#: u_tutorialtext.pas
+msgid "Add object*"
+msgstr "Adicionar objeto*"
+
+#: u_tutorialtext.pas
+msgid "Choose a piece in the finder"
+msgstr "Escolha uma peça no buscador"
+
+#: u_tutorialtext.pas
+msgid "One right after another, by the size of each one: for fences"
+msgstr "Uma logo após a outra, pelo tamanho de cada uma: para cercas"
+
+#: u_tutorialtext.pas
+msgid "One every so many meters"
+msgstr "Uma a cada tantos metros"
+
+#: u_tutorialtext.pas
+msgid "So many in the whole path"
+msgstr "Tantas em todo o caminho"
+
+#: u_tutorialtext.pas
+msgid "More rows on top of the first one: for tall walls"
+msgstr "Mais fileiras em cima da primeira: para paredes altas"
+
+#: u_tutorialtext.pas
+msgid "Each piece higher than the one before: for stairs"
+msgstr "Cada peça mais alta que a anterior: para escadas"
+
+#: u_tutorialtext.pas
+msgid "The line goes round the points"
+msgstr "A linha passa pelos pontos em curva"
+
+#: u_tutorialtext.pas
+msgid "The line has a corner in each point"
+msgstr "A linha faz uma esquina em cada ponto"
+
+#: u_tutorialtext.pas
+msgid "Places what you see in blue. Enter does the same"
+msgstr "Coloca o que você vê em azul. Enter faz o mesmo"
+
+#: u_tutorialtext.pas
+msgid "Apply*"
+msgstr "Aplicar*"
+
+#: u_tutorialtext.pas
+msgid "Changes the path that was made for this one"
+msgstr "Troca o caminho que já estava feito por este"
+
+#: u_tutorialtext.pas
+msgid "Turns with the path"
+msgstr "Gira com o caminho"
+
+#: u_tutorialtext.pas
+msgid "The same angle for all of them"
+msgstr "O mesmo ângulo para todas"
+
+#: u_tutorialtext.pas
+msgid "Then click on the map where they have to look"
+msgstr "Depois clique no mapa para onde devem olhar"
+
+#: u_tutorialtext.pas
+msgid "A different angle for each one"
+msgstr "Um ângulo diferente para cada uma"
+
+#: u_tutorialtext.pas
+msgid "Other random angles"
+msgstr "Outros ângulos aleatórios"
+
+#: u_tutorialtext.pas
+msgid "Turn*"
+msgstr "Girar*"
+
+#: u_tutorialtext.pas
+msgid "Degrees to add: 90 to look to one side"
+msgstr "Graus a somar: 90 para olhar para um lado"
+
+#: u_tutorialtext.pas
+msgid "Angle*"
+msgstr "Ângulo*"
+
+#: u_tutorialtext.pas
+msgid "Degrees, like the rotation of an object"
+msgstr "Graus, como a rotação de um objeto"
+
+#: u_tutorialtext.pas
+msgid "Turns it a quarter"
+msgstr "Gira um quarto de volta"
+
+#: u_tutorialtext.pas
+msgid "A bit less"
+msgstr "Um pouco menos"
+
+#: u_tutorialtext.pas
+msgid "A bit more"
+msgstr "Um pouco mais"
+
+#: u_tutorialtext.pas
+msgid "Choose what to paint in the finder"
+msgstr "Escolha no buscador o que pintar"
+
+#: u_tutorialtext.pas
+msgid "Opens the Texture Finder to change this object, before placing it"
+msgstr "Abre o Buscador de texturas para mudar este objeto antes de colocá-lo"
+
+#: u_tutorialtext.pas
+msgid "Closes the textures. What you changed is kept"
+msgstr "Fecha as texturas. O que você mudou é mantido"
+
+#: u_tutorialtext.pas
+msgid "The chosen texture, bigger"
+msgstr "A textura escolhida, maior"
+
+#: u_tutorialtext.pas
+msgid "Its own texture again, in this index"
+msgstr "De novo sua própria textura, neste índice"
+
+#: u_tutorialtext.pas
+msgid "Its own textures again, in all of them"
+msgstr "De novo suas próprias texturas, em todos"
+
+#: u_tutorialtext.pas
+msgid "Hides this part of the object. Press it again to see it"
+msgstr "Oculta esta parte do objeto. Pressione de novo para vê-la"
+
+#: u_tutorialtext.pas
+msgid "Copies all the textures, colors and texts of the object"
+msgstr "Copia todas as texturas, cores e textos do objeto"
+
+#: u_tutorialtext.pas
+msgid "Puts what you copied on the selected objects"
+msgstr "Põe o que você copiou nos objetos selecionados"
+
+#: u_tutorialtext.pas
+msgid "Leaves the texture as it is"
+msgstr "Deixa a textura como é"
+
+#: u_tutorialtext.pas
+msgid "Hex"
+msgstr "Hex"
+
+#: u_tutorialtext.pas
+msgid "The color, as RRGGBB"
+msgstr "A cor, como RRGGBB"
+
+#: u_tutorialtext.pas
+msgid "Less than 100% lets you see through it. Change it with the bar on its left"
+msgstr "Com menos de 100% se vê através dela. Mude com a barra à sua esquerda"
+
+#: u_tutorialtext.pas
+msgid "The size of the picture the text is written in. Bigger is sharper, with smaller letters"
+msgstr "O tamanho da imagem em que o texto é escrito. Maior é mais nítido, com letras menores"
+
+#: u_tutorialtext.pas
+msgid "The size of the letters"
+msgstr "O tamanho das letras"
+
+#: u_tutorialtext.pas
+msgid "Copies this view as the two lines a script needs to put the camera here"
+msgstr "Copia esta vista como as duas linhas de que um script precisa para pôr a câmera aqui"
+
+#: u_tutorialtext.pas
+msgid "Takes the camera to those coordinates"
+msgstr "Leva a câmera a essas coordenadas"
+
+#: u_tutorialtext.pas
+msgid "X, Y, Z. Without Z it uses the height of the ground"
+msgstr "X, Y, Z. Sem Z usa a altura do chão"
+
+#: u_tutorialtext.pas
+msgid "The speeds as they were at first"
+msgstr "As velocidades como eram no início"
+
+#: u_tutorialtext.pas
+msgid "Puts a person under the mouse: click to leave it there"
+msgstr "Põe uma pessoa sob o mouse: clique para deixá-la ali"
+
+#: u_tutorialtext.pas
+msgid "Puts the vehicle of the right under the mouse: click to leave it there"
+msgstr "Põe sob o mouse o veículo da direita: clique para deixá-lo ali"
+
+#: u_tutorialtext.pas
+msgid "Copies the coordinates of all of them"
+msgstr "Copia as coordenadas de todas"
+
+#: u_tutorialtext.pas
+msgid "Use these axes*"
+msgstr "Usar estes eixos*"
+
+#: u_tutorialtext.pas
+msgid "On, the arrows and the new objects follow this angle. Off, the map"
+msgstr "Ligado, as setas e os objetos novos seguem este ângulo. Desligado, o do mapa"
+
+#: u_tutorialtext.pas
+msgid "Then click on the edge of something straight: a wall, a curb"
+msgstr "Depois clique na borda de algo reto: uma parede, um meio-fio"
+
+#: u_tutorialtext.pas
+msgid "Same angle as*"
+msgstr "Mesmo ângulo que*"
+
+#: u_tutorialtext.pas
+msgid "Takes it from what you have selected"
+msgstr "Pega-o do que você tem selecionado"
+
+#: u_tutorialtext.pas
+msgid "Saves this and goes on to export the map"
+msgstr "Salva isto e segue para exportar o mapa"
+
+#: u_tutorialtext.pas
+msgid "Saves it with the map"
+msgstr "Salva isto com o mapa"
+
+#: u_tutorialtext.pas
+msgid ".pwn"
+msgstr ".pwn"
+
+#: u_tutorialtext.pas
+msgid "A filterscript, ready to compile"
+msgstr "Um filterscript, pronto para compilar"
+
+#: u_tutorialtext.pas
+msgid ".txt"
+msgstr ".txt"
+
+#: u_tutorialtext.pas
+msgid "Only the lines of the objects, for your own script"
+msgstr "Só as linhas dos objetos, para o seu próprio script"
+
+#: u_tutorialtext.pas
+msgid "The one of SA-MP. It works without plugins, but with fewer objects"
+msgstr "O do SA-MP. Funciona sem plugins, mas com menos objetos"
+
+#: u_tutorialtext.pas
+msgid "For the streamer plugin"
+msgstr "Para o plugin streamer"
+
+#: u_tutorialtext.pas
+msgid "CreateDynamicObjectEx"
+msgstr "CreateDynamicObjectEx"
+
+#: u_tutorialtext.pas
+msgid "For the streamer plugin, with the distances at which it appears"
+msgstr "Para o plugin streamer, com as distâncias em que aparece"
+
+#: u_tutorialtext.pas
+msgid "From how far the objects are seen, if they do not have their own"
+msgstr "De que distância se veem os objetos que não têm a sua própria"
+
+#: u_tutorialtext.pas
+msgid "What goes before the name of the variable"
+msgstr "O que vai antes do nome da variável"
+
+#: u_tutorialtext.pas
+msgid "Choose where to write the file"
+msgstr "Escolher onde gravar o arquivo"
+
+#: u_tutorialtext.pas
+msgid "Opens the window to write the file"
+msgstr "Abre a janela para gravar o arquivo"
+
+#: u_tutorialtext.pas
+msgid "Writes the code again, after changing the map"
+msgstr "Escreve o código de novo, depois de mudar o mapa"
+
+#: u_tutorialtext.pas
+msgid "The coordinates counted from the center of the map"
+msgstr "As coordenadas contadas a partir do centro do mapa"
+
+#: u_tutorialtext.pas
+msgid "Paints all the groups in the map with their color"
+msgstr "Pinta todos os grupos do mapa com sua cor"
+
+#: u_tutorialtext.pas
+msgid "Takes the camera there"
+msgstr "Leva a câmera até lá"
+
+#: u_tutorialtext.pas
+msgid "A group only for what is selected"
+msgstr "Um grupo só para o que está selecionado"
+
+#: u_tutorialtext.pas
+msgid "box becomes box1, box2, box3..."
+msgstr "caixa vira caixa1, caixa2, caixa3..."
+
+#: u_tutorialtext.pas
+msgid "Always loaded by the streamer: for the main objects of the map. Not with CreateObject"
+msgstr "Sempre carregado pelo streamer: para os objetos principais do mapa. Não com CreateObject"
+
+#: u_tutorialtext.pas
+msgid "Lets the server choose it"
+msgstr "Deixa o servidor escolher"
+
+#: u_tutorialtext.pas
+msgid "It starts high in the sky, for a house or a shop inside"
+msgstr "Começa no alto do céu, para uma casa ou uma loja por dentro"
+
+#: u_tutorialtext.pas
+msgid "The place as you will see it, instead of from above"
+msgstr "O lugar como você o verá, em vez de visto de cima"
+
+#: u_updates.pas
+msgid "No connection"
+msgstr "Sem conexão"
+
+#: u_updates.pas
+msgid "GitHub could not be reached"
+msgstr "Não foi possível chegar ao GitHub"
+
+#: u_updates.pas
+msgid "GitHub answered with error %d"
+msgstr "O GitHub respondeu com o erro %d"
+
+#: u_updates.pas
+msgid "The connection was cut"
+msgstr "A conexão foi cortada"
+
+#: u_updates.pas
+msgid "The answer is too big"
+msgstr "A resposta é grande demais"
+
+#: u_updates.pas
+msgid " could not be replaced: "
+msgstr " não pôde ser substituído: "
+
+#: u_updates.pas
+msgid "The download has files that were not expected"
+msgstr "O download tem arquivos que não eram esperados"
+
+#: u_updates.pas
+msgid "The download is damaged. Try again."
+msgstr "O download está danificado. Tente de novo."
+
+#: u_updates.pas
+msgid "The editor cannot write in its folder."
+msgstr "O editor não consegue gravar na sua pasta."
+
+#: u_updates.pas
+msgid "The download is not version "
+msgstr "O download não é a versão "
+
+#: u_updates.pas
+msgid "Updated to version "
+msgstr "Atualizado para a versão "
+
+#: u_updates.pas
+msgid "GitHub gave an answer that was not expected"
+msgstr "O GitHub deu uma resposta que não era esperada"
+
+#: u_updates.pas
+msgid "Version %s of the editor is available"
+msgstr "A versão %s do editor está disponível"
+
+#: u_updates.pas
+msgid "Checking..."
+msgstr "Procurando..."
+
+#: u_updates.pas
+msgid "Up to date: it is the latest version."
+msgstr "Em dia: é a última versão."
+
+#: u_updates.pas
+msgid "Version %s is available."
+msgstr "A versão %s está disponível."
+
+#: u_updates.pas
+msgid "Version %s opens next time."
+msgstr "A versão %s se abre na próxima vez."
+
+#: u_updates.pas
+msgid "Update available"
+msgstr "Atualização disponível"
+
+#: u_updates.pas
+msgid "You have version %s."
+msgstr "Você tem a versão %s."
+
+#: u_updates.pas
+msgid "Skip this version"
+msgstr "Pular esta versão"
+
+#: u_updates.pas
+msgid "Later"
+msgstr "Depois"
+
+#: u_updates.pas
+msgid "Update and restart"
+msgstr "Atualizar e reiniciar"
+
+#: u_updates.pas
+msgid "This version has to be downloaded from its page."
+msgstr "Esta versão precisa ser baixada na sua página."
+
+#: u_updates.pas
+msgid "The editor closes and opens again. Your map is kept, also what is not saved: choose \"Continue Map\"."
+msgstr "O editor se fecha e se abre de novo. Seu mapa é mantido, também o que não foi salvo: escolha \"Continuar mapa\"."
+
+#: u_updates.pas
+msgid "The editor closes and opens again."
+msgstr "O editor se fecha e se abre de novo."
+
+#: u_updates.pas
+msgid "Try again"
+msgstr "Tentar de novo"
+
+#: u_updates.pas
+msgid "Open the page"
+msgstr "Abrir a página"
+
+#: u_updates.pas
+msgid "There is another editor open. Close it and try again."
+msgstr "Há outro editor aberto. Feche-o e tente de novo."
+
+#: u_updates.pas
+msgid "Downloading..."
+msgstr "Baixando..."
+
+#: u_updates.pas
+msgid "Downloading... %.1f of %.1f MB"
+msgstr "Baixando... %.1f de %.1f MB"
+
+#: u_updates.pas
+msgid "Installing..."
+msgstr "Instalando..."
+
+#: u_updates.pas
+msgid "Version "
+msgstr "Versão "
+
+#: u_updates.pas
+msgid "It does not look for updates on its own."
+msgstr "Não procura atualizações sozinho."
+
+#: u_updates.pas
+msgid "Changes in version "
+msgstr "Mudanças na versão "
+
+#: u_updates.pas
+msgid "Press \"Check now\" to read the changes."
+msgstr "Pressione \"Procurar já\" para ler as mudanças."
+
+#: u_updates.pas
+msgid "Update to version %s..."
+msgstr "Atualizar para a versão %s..."
+
+#: u_workaxes.pas
+msgid "There is no edge here. Drag to draw a line instead"
+msgstr "Não há borda aqui. Arraste para traçar uma linha"
+
+#: u_workaxes.pas
+msgid "That line is too short, or goes straight up"
+msgstr "Essa linha é curta demais, ou vai direto para cima"
+
+#: u_worldmap.pas
+msgid "Original"
+msgstr "Original"
+
+#: u_worldmap.pas
+msgid "Realistic"
+msgstr "Realista"
+
+#: u_worldmap.pas
+msgid "The graphics driver cannot draw the realistic map"
+msgstr "O driver gráfico não consegue desenhar o mapa realista"
+
+#: u_worldmap.pas
+msgid "Click where you want to go. There are no created objects yet."
+msgstr "Clique onde quer ir. Ainda não há objetos criados."
+
+#: u_worldmap.pas
+msgid "Click where you want to go. Created objects: %d"
+msgstr "Clique onde quer ir. Objetos criados: %d"
+
+#: u_worldmap.pas
+msgid "X %.0f   Y %.0f   Z %.0f      Created objects: %d"
+msgstr "X %.0f   Y %.0f   Z %.0f      Objetos criados: %d"
+
+#: u_zones.pas
+msgid "Interior"
+msgstr "Interior"

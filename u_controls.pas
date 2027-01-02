@@ -10,7 +10,7 @@ unit u_controls;
 interface
 
 uses
-  Classes, SysUtils, Graphics, Controls, StdCtrls, ExtCtrls, LCLType, u_overlay, u_hotkeys, u_mainpanels;
+  u_lang, Classes, SysUtils, Graphics, Controls, StdCtrls, ExtCtrls, LCLType, u_overlay, u_hotkeys, u_mainpanels;
 
 type
   TKeySection = class(TOverlayPanel)
@@ -56,7 +56,7 @@ const
   LEFT_     = 10;
   KEY_WIDTH = 106;
   ROW       = 24;
-  HOW_TO    = 'Click a key to change it; right-click puts back the default one.';
+  HOW_TO    = {tr} 'Click a key to change it; right-click puts back the default one.';
 
 { TKeySection }
 
@@ -94,8 +94,8 @@ var
   s: TKeySection;
 begin
   inherited Create(AOwner);
-  FFirst := Start('Change the keys');
-  FFirst.AddButton('Reset all', ResetClick);
+  FFirst := Start(Tr('Change the keys'));
+  FFirst.AddButton(Tr('Reset all'), ResetClick);
   FStatus := TLabel.Create(FFirst);
   FStatus.Parent   := FFirst;
   FStatus.AutoSize := False;
@@ -104,35 +104,35 @@ begin
   Inc(FFirst.FY, 3 * 17);
   Finish(FFirst);
 
-  s := Start('Camera');
+  s := Start(Tr('Camera'));
   AddBinds(s, hkForward, hkRight);
-  s.AddKey('Right mouse', 'Hold to fly: faster and faster');
+  s.AddKey(Tr('Right mouse'), Tr('Hold to fly: faster and faster'));
   AddBinds(s, hkFast, hkFast);
   AddBinds(s, hkLook, hkLook);
-  s.AddKey('Mouse wheel', 'Move forward / back');
+  s.AddKey(Tr('Mouse wheel'), Tr('Move forward / back'));
   Finish(s);
 
-  s := Start('Panels');
+  s := Start(Tr('Panels'));
   AddBinds(s, hkMapOptions, hkFullScreen);
-  s.AddKey('Esc', 'Close, deselect, or menu');
+  s.AddKey('Esc', Tr('Close, deselect, or menu'));
   Finish(s);
 
-  s := Start('Edit');
+  s := Start(Tr('Edit'));
   AddBinds(s, hkCopy, hkCloneMove);
   Finish(s);
 
-  s := Start('Select');
-  s.AddKey('Click', 'Select an object');
-  s.AddKey('Ctrl+Click', 'Add or remove it, or its group');
-  s.AddKey('Ctrl+Shift+Click', 'One piece of a prefab');
-  s.AddKey('Shift+Drag', 'Everything you pass over');
-  s.AddKey('Shift+2 clicks', 'All objects of that type');
-  s.AddKey('2 clicks', 'Its information and textures');
-  s.AddKey('Rings, right', '2 clicks edit, right-click goes');
+  s := Start(Tr('Select'));
+  s.AddKey(Tr('Click'), Tr('Select an object'));
+  s.AddKey(Tr('Ctrl+Click'), Tr('Add or remove it, or its group'));
+  s.AddKey(Tr('Ctrl+Shift+Click'), Tr('One piece of a prefab'));
+  s.AddKey(Tr('Shift+Drag'), Tr('Everything you pass over'));
+  s.AddKey(Tr('Shift+2 clicks'), Tr('All objects of that type'));
+  s.AddKey(Tr('2 clicks'), Tr('Its information and textures'));
+  s.AddKey(Tr('Rings, right'), Tr('2 clicks edit, right-click goes'));
   Finish(s);
 
-  s := Start('Move the selection');
-  s.AddKey('Drag an axis', 'Shift snaps, Ctrl is slow');
+  s := Start(Tr('Move the selection'));
+  s.AddKey(Tr('Drag an axis'), Tr('Shift snaps, Ctrl is slow'));
   AddBinds(s, hkTurnLeft, hkLower);
   AddBinds(s, hkRuler, hkAxes);
   Finish(s);
@@ -169,7 +169,7 @@ end;
 procedure Twnd_controls.Opening;
 begin
   Wait(hkNone);
-  Say(HOW_TO, False);
+  Say(Tr(HOW_TO), False);
 end;
 
 procedure Twnd_controls.Closed;
@@ -186,9 +186,9 @@ begin
   begin
     text := HotkeyText(hk);
     if text = '' then
-      text := '(none)';
+      text := Tr('(none)');
     if hk = FWaiting then
-      text := 'Press a key';
+      text := Tr('Press a key');
     FKeys[hk].Caption := text;
     FFirst.MarkButton(FKeys[hk], hk = FWaiting);
     if HotkeyChanged(hk) then
@@ -213,7 +213,7 @@ end;
 procedure Twnd_controls.KeyClick(Sender: TObject);
 begin
   Wait(THotkey(TLabel(Sender).Tag));
-  Say(HotkeyName(FWaiting) + ': press the new key, or Esc to leave it as it is.', False);
+  Say(HotkeyName(FWaiting) + Tr(': press the new key, or Esc to leave it as it is.'), False);
 end;
 
 procedure Twnd_controls.KeyDown_(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: integer);
@@ -227,11 +227,11 @@ end;
 
 procedure Twnd_controls.ResetClick(Sender: TObject);
 begin
-  if MessageDlg('Put back all the default keys?', mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+  if MessageDlg(Tr('Put back all the default keys?'), mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
     exit;
   ResetHotkeys;
   Wait(hkNone);
-  Say('All the keys are back to the default ones.', False);
+  Say(Tr('All the keys are back to the default ones.'), False);
 end;
 
 procedure Twnd_controls.Assign_(hk: THotkey; combo: integer);
@@ -243,7 +243,7 @@ begin
   if other = hkNone then
     Say(Format('%s: %s', [HotkeyName(hk), HotkeyText(hk)]), False)
   else
-    Say(Format('%s: %s. "%s" used it and has no key now.', [HotkeyName(hk), HotkeyText(hk), HotkeyName(other)]), True);
+    Say(Format(Tr('%s: %s. "%s" used it and has no key now.'), [HotkeyName(hk), HotkeyText(hk), HotkeyName(other)]), True);
 end;
 
 function Twnd_controls.Capture(key: word; shift: TShiftState): boolean;
@@ -256,7 +256,7 @@ begin
   if key = VK_ESCAPE then
   begin
     Wait(hkNone);
-    Say(HOW_TO, False);
+    Say(Tr(HOW_TO), False);
     exit;
   end;
   // Ctrl, Shift y Alt suelen ser el principio de una combinacion
@@ -264,7 +264,7 @@ begin
     exit;
   problem := ComboProblem(FWaiting, ComboOf(FWaiting, key, shift));
   if problem <> '' then
-    Say(problem + '. Press another one, or Esc.', True)
+    Say(problem + Tr('. Press another one, or Esc.'), True)
   else
     Assign_(FWaiting, ComboOf(FWaiting, key, shift));
 end;

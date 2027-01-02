@@ -18,7 +18,7 @@ unit u_workaxes;
 interface
 
 uses
-  Classes, VectorTypes, u_gizmo, u_snap;
+  u_lang, Classes, VectorTypes, u_gizmo, u_snap;
 
 type
   TWorkAxes = object
@@ -492,18 +492,18 @@ begin
     way := Plus(FEdge.b, FEdge.a, -1)
   else
   begin
-    ShowToast('There is no edge here. Drag to draw a line instead');
+    ShowToast(Tr('There is no edge here. Drag to draw a line instead'));
     exit;
   end;
   if Sqrt(Sqr(way[0]) + Sqr(way[1])) < SHORTEST then
   begin
-    ShowToast('That line is too short, or goes straight up');
+    ShowToast(Tr('That line is too short, or goes straight up'));
     exit;
   end;
   Pivot.Clear;    // si no, seguirian mandando los suyos
   WorkAxes.Along(way);
   Cancel;
-  ShowToast('Axes turned to ' + WorkAxes.Name);
+  ShowToast(Tr('Axes turned to ') + WorkAxes.Name);
 end;
 
 procedure TAxisPicker.Draw;
@@ -609,7 +609,7 @@ begin
   else
     Line(FEdge.a, FEdge.b, 1, 0.85, 0.1, 4);
   glPopAttrib;
-  DrawLabel(FMouse.X, FMouse.Y + 24, GtaEditor.GlPanel.Width, GtaEditor.GlPanel.Height, 'Axes at ' + tried.Name);
+  DrawLabel(FMouse.X, FMouse.Y + 24, GtaEditor.GlPanel.Width, GtaEditor.GlPanel.Height, Tr('Axes at ') + tried.Name);
 end;
 
 initialization

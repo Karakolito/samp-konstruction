@@ -29,7 +29,7 @@ unit u_gizmo;
 interface
 
 uses
-  SysUtils, Math, OpenGL12, VectorTypes, CameraClass;
+  u_lang, SysUtils, Math, OpenGL12, VectorTypes, CameraClass;
 
 type
   TVec = array[0..2] of double;
@@ -1049,7 +1049,7 @@ begin
         begin
           t      := startangle + t;
           t      := t - 360 * Round(t / 360);
-          Result := Result + Format('  (%.*f', [digits, t]) + degree + ' to these axes)';
+          Result := Result + Format('  (%.*f', [digits, t]) + degree + Tr(' to these axes)');
         end;
         exit;
       end;

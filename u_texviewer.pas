@@ -21,7 +21,7 @@ unit u_texviewer;
 interface
 
 uses
-  Windows, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
+  u_lang, Windows, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
   OpenGL12, u_overlay, u_theme, u_motion;
 
 type
@@ -284,9 +284,9 @@ begin
   else if Width > 0 then
     Result := Format('%d x %d', [Width, Height])
   else if Source = '' then
-    Result := 'not found'
+    Result := Tr('not found')
   else
-    Result := 'no preview';
+    Result := Tr('no preview');
 end;
 
 { TTextureWindow }
@@ -296,7 +296,7 @@ var
   top: TPanel;
 begin
   inherited Create(AOwner);
-  Title := 'Texture';
+  Title := Tr('Texture');
 
   top := TPanel.Create(Self);
   top.Parent := Self;
@@ -318,7 +318,7 @@ begin
   FInfo.Font.Color := OVERLAY_DIM;
   FInfo.SetBounds(2, 29, 200, 15);
 
-  FAlpha := TDarkCheck.Make(top, 'Transparency', top.ClientWidth - 112, 27, 110, nil);
+  FAlpha := TDarkCheck.Make(top, Tr('Transparency'), top.ClientWidth - 112, 27, 110, nil);
   FAlpha.Anchors  := [akTop, akRight];
   FAlpha.TabStop  := False;
   FAlpha.Checked  := True;

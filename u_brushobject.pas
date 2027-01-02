@@ -15,7 +15,7 @@ unit u_brushobject;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType,
+  u_lang, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, LCLType,
   u_Objects, u_overlay, u_theme, u_objfinder, u_brush;
 
 type
@@ -78,9 +78,9 @@ const
   VIEW_H  = 220;
   BODY_H  = VIEW_H + 164;
   // [es de un camino]
-  TITLES: array[boolean] of string = ('Brush object', 'Path piece');
-  BACK_TEXTS: array[boolean] of string = ('Back to the brush', 'Back to the path');
-  USE_TEXTS: array[boolean] of string = ('Used for what you paint from now on.', 'Used for all of these in the path.');
+  TITLES: array[boolean] of string = {tr} ('Brush object', 'Path piece');
+  BACK_TEXTS: array[boolean] of string = {tr} ('Back to the brush', 'Back to the path');
+  USE_TEXTS: array[boolean] of string = {tr} ('Used for what you paint from now on.', 'Used for all of these in the path.');
 
 constructor Twnd_brushobject.Create(AOwner: TComponent);
 
@@ -124,21 +124,21 @@ begin
   FTextures := MakeButton(FBody, '', TexturesClick);
   FTextures.SetBounds(0, VIEW_H + 12, INNER, 23);
 
-  text('Note', 2, VIEW_H + 48);
+  text(Tr('Note'), 2, VIEW_H + 48);
   FNote := field(92, VIEW_H + 46, INNER - 94);
   FNote.MaxLength := NOTE_LENGTH;
-  FNote.Hint      := 'Exported as a comment in the code, the same for all of them';
+  FNote.Hint      := Tr('Exported as a comment in the code, the same for all of them');
   FNote.ShowHint  := True;
   FNote.OnChange  := NoteChange;
 
-  text('Draw distance', 2, VIEW_H + 74);
+  text(Tr('Draw distance'), 2, VIEW_H + 74);
   FDistance := field(92, VIEW_H + 72, 60);
-  FDistance.Hint     := '0 uses the one in the export options';
+  FDistance.Hint     := Tr('0 uses the one in the export options');
   FDistance.ShowHint := True;
   FDistance.OnExit   := DistanceDone;
 
-  FStatic := TDarkCheck.Make(FBody, 'Static Object', 2, VIEW_H + 98, INNER - 4, StaticChange);
-  FStatic.Hint     := 'Streamer_ToggleItemStatic in the code. Needs CreateDynamicObject or Ex';
+  FStatic := TDarkCheck.Make(FBody, Tr('Static Object'), 2, VIEW_H + 98, INNER - 4, StaticChange);
+  FStatic.Hint     := Tr('Streamer_ToggleItemStatic in the code. Needs CreateDynamicObject or Ex');
   FStatic.ShowHint := True;
   FUse := text('', 2, VIEW_H + 126);
 end;
@@ -182,8 +182,8 @@ begin
   FKit  := kit;
   FKind := kind;
   FLook := FKit.Kinds[kind].look;
-  Title := TITLES[FKit = PathMaker];
-  FUse.Caption := USE_TEXTS[FKit = PathMaker];
+  Title := Tr(TITLES[FKit = PathMaker]);
+  FUse.Caption := Tr(USE_TEXTS[FKit = PathMaker]);
   if FModel.ID <> FLook.id then
   begin
     FModel.Load(FLook.id);
@@ -210,9 +210,9 @@ procedure Twnd_brushobject.ShowBeside;
 var
   offset: integer;
 begin
-  FTextures.Caption := 'Textures, colors and text';
+  FTextures.Caption := Tr('Textures, colors and text');
   if FTexturing then
-    FTextures.Caption := BACK_TEXTS[FKit = PathMaker];
+    FTextures.Caption := Tr(BACK_TEXTS[FKit = PathMaker]);
   offset := Host.Width + 6;
   if FTexturing then
     offset := wnd_texfinder.Width + 6 + COLORTEXT_WIDTH + 6;
@@ -391,7 +391,7 @@ begin
   end;
   if FModel.Model = nil then
   begin
-    ShowToast('The model of this object could not be read');
+    ShowToast(Tr('The model of this object could not be read'));
     exit;
   end;
   if GtaEditor.ActiveControl = FDistance then

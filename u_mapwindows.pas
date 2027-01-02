@@ -18,7 +18,7 @@ unit u_mapwindows;
 interface
 
 uses
-  Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
+  u_lang, Classes, SysUtils, Math, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls,
   LCLIntf, LCLType, u_overlay, u_theme, u_objfinder, u_worldmap, u_placeview;
 
 const
@@ -151,7 +151,7 @@ const
   FLOORS: array[0..4] of record
     id: integer;
     name: string;
-  end = (   // la primera es la elegida de fabrica
+  end = {tr} (   // la primera es la elegida de fabrica
     (id: 19531; name: 'Concrete'), (id: 19529; name: 'Grass'), (id: 19530; name: 'Sand'),
     (id: 19376; name: 'Dark wood'), (id: 19379; name: 'Light wood'));
   ACTION_PAGE = 100;   // acciones de los botones que solo cambian de pagina
@@ -178,15 +178,15 @@ begin
     FPages[i].ParentColor := True;
     FPages[i].SetBounds(1, 36 + HEADER, START_W - 2, 250);
   end;
-  FContinue := AddButton(0, 0, 'Continue Map', Ord(saContinue));
-  AddButton(0, 1, 'Load Map', Ord(saLoad));
-  AddButton(0, 2, 'New/Import Map', ACTION_PAGE + 1);
-  FOptions := AddButton(0, 3, 'Editor Options', OPTIONS_ACTION);
-  AddButton(1, 0, 'New Map', Ord(saNew));
-  AddButton(1, 1, 'Import Map', Ord(saImport));
-  AddButton(1, 2, 'Back', ACTION_PAGE);
+  FContinue := AddButton(0, 0, Tr('Continue Map'), Ord(saContinue));
+  AddButton(0, 1, Tr('Load Map'), Ord(saLoad));
+  AddButton(0, 2, Tr('New/Import Map'), ACTION_PAGE + 1);
+  FOptions := AddButton(0, 3, Tr('Editor Options'), OPTIONS_ACTION);
+  AddButton(1, 0, Tr('New Map'), Ord(saNew));
+  AddButton(1, 1, Tr('Import Map'), Ord(saImport));
+  AddButton(1, 2, Tr('Back'), ACTION_PAGE);
 
-  FColls := TDarkCheck.Make(Self, 'Load collision models', 10, 294 + HEADER, 200, nil);
+  FColls := TDarkCheck.Make(Self, Tr('Load collision models'), 10, 294 + HEADER, 200, nil);
 end;
 
 function Twnd_start.AddButton(page, row: integer; const text: string; action: integer): TDarkButton;
@@ -234,11 +234,11 @@ end;
 procedure Twnd_start.Open(const proceed: string; unsaved, loaded: boolean; animate: boolean);
 begin
   FContinue.Enabled := proceed <> '';
-  FContinue.Caption := 'Continue Map';
+  FContinue.Caption := Tr('Continue Map');
   if proceed <> '' then
-    FContinue.Caption := 'Continue Map: ' + proceed;
+    FContinue.Caption := Tr('Continue Map: ') + proceed;
   if unsaved then
-    FContinue.Caption := FContinue.Caption + ' (not saved)';
+    FContinue.Caption := FContinue.Caption + Tr(' (not saved)');
   FColls.Enabled := not loaded;
   FContinue.Primary := FContinue.Enabled;
   ShowCentered(GtaEditor.GlPanel, START_W, START_H);
@@ -360,18 +360,18 @@ begin
   FSize  := EnsureRange(Screen.WorkAreaHeight - MAP_TOP - FLOOR_H - 100, MIN_MAP, MAP_SIZE);
   FFloor := -1;
   FHover := -1;
-  Caption      := 'New Map';
+  Caption      := Tr('New Map');
   Fades        := False;     // lleva FPlace3D
   ClientWidth  := MAP_SIZE + 3 * LEFT_ + AREA_PX;
   ClientHeight := MAP_TOP + FSize + 52;
 
-  AddText('Name', LEFT_, 17, OVERLAY_DIM);
+  AddText(Tr('Name'), LEFT_, 17, OVERLAY_DIM);
   FName := AddField(58, 11, 280);
   FName.MaxLength := 60;
   FName.OnChange  := Changed;
   First := FName;
 
-  FInterior := TDarkCheck.Make(Self, 'Interior Map', LEFT_ + MAP_SIZE - 100, 15, 100, InteriorChange);
+  FInterior := TDarkCheck.Make(Self, Tr('Interior Map'), LEFT_ + MAP_SIZE - 100, 15, 100, InteriorChange);
   FFloorText := AddText('', LEFT_, 45);
   FFloorText.ShowAccelChar := False;
   FFloorText.Visible       := False;
@@ -388,7 +388,7 @@ begin
   FHelp := AddText('', LEFT_, 45, OVERLAY_DIM);
   for style := Low(TWorldMapStyle) to High(TWorldMapStyle) do
   begin
-    FStyles[style] := TDarkButton.Make(Self, STYLE_TEXT[style], LEFT_ + MAP_SIZE - 160 + Ord(style) * 82, 41, 78, 21, StyleClick);
+    FStyles[style] := TDarkButton.Make(Self, Tr(STYLE_TEXT[style]), LEFT_ + MAP_SIZE - 160 + Ord(style) * 82, 41, 78, 21, StyleClick);
     FStyles[style].Tag     := Ord(style);
     FStyles[style].TabStop := False;
   end;
@@ -407,9 +407,9 @@ begin
   FArea.SetBounds(2 * LEFT_ + MAP_SIZE, MAP_TOP, FAreaSize, FAreaSize);
   FAreaText := AddText('', 2 * LEFT_ + MAP_SIZE, 45, OVERLAY_DIM);
 
-  F3DText := AddText(Format('Drag to look, %s %s %s %s to move', [HotkeyText(hkForward), HotkeyText(hkLeft), HotkeyText(hkBack), HotkeyText(hkRight)]),
+  F3DText := AddText(Format(Tr('Drag to look, %s %s %s %s to move'), [HotkeyText(hkForward), HotkeyText(hkLeft), HotkeyText(hkBack), HotkeyText(hkRight)]),
     2 * LEFT_ + MAP_SIZE, MAP_TOP + FAreaSize + 9, OVERLAY_DIM);
-  F3D := TDarkButton.Make(Self, '3D view', ClientWidth - LEFT_ - 78, MAP_TOP + FAreaSize + 5, 78, 21, Toggle3D);
+  F3D := TDarkButton.Make(Self, Tr('3D view'), ClientWidth - LEFT_ - 78, MAP_TOP + FAreaSize + 5, 78, 21, Toggle3D);
   F3D.TabStop  := False;
   FPlace3D := TPlaceView.Create(Self);
   FPlace3D.Parent := Self;
@@ -417,10 +417,10 @@ begin
   Show3D;
 
   FPlace  := AddText('', LEFT_, MAP_TOP + FSize + 18);
-  FCreate := TDarkButton.Make(Self, 'Create', ClientWidth - LEFT_ - 192, MAP_TOP + FSize + 11, 92, 30, CreateClick);
+  FCreate := TDarkButton.Make(Self, Tr('Create'), ClientWidth - LEFT_ - 192, MAP_TOP + FSize + 11, 92, 30, CreateClick);
   FCreate.Primary := True;
   DefaultButton   := FCreate;
-  FCancel := TDarkButton.Make(Self, 'Cancel', ClientWidth - LEFT_ - 92, MAP_TOP + FSize + 11, 92, 30, nil);
+  FCancel := TDarkButton.Make(Self, Tr('Cancel'), ClientWidth - LEFT_ - 92, MAP_TOP + FSize + 11, 92, 30, nil);
   FCancel.ModalResult := mrCancel;
 end;
 
@@ -503,7 +503,7 @@ end;
 
 procedure Twnd_newmap.PaintArea(Sender: TObject);
 const
-  EMPTY_TEXT = 'Click the map to see the place here';
+  EMPTY_TEXT = {tr} 'Click the map to see the place here';
 begin
   with FArea.Canvas do
   begin
@@ -520,7 +520,7 @@ begin
     Pen.Color   := OVERLAY_LINE;
     Rectangle(0, 0, FAreaSize, FAreaSize);
     if FChosen = False then
-      TextOut((FAreaSize - TextWidth(EMPTY_TEXT)) div 2, FAreaSize div 2 - 8, EMPTY_TEXT);
+      TextOut((FAreaSize - TextWidth(Tr(EMPTY_TEXT))) div 2, FAreaSize div 2 - 8, Tr(EMPTY_TEXT));
   end;
 end;
 
@@ -534,9 +534,9 @@ begin
   FreeAndNil(FView);
   FView := AreaView(MapX, MapY, AREA, FAreaSize, FTop);
   if FView <> nil then
-    FAreaText.Caption := Format('From above, %d x %d', [AREA, AREA])
+    FAreaText.Caption := Format(Tr('From above, %d x %d'), [AREA, AREA])
   else
-    FAreaText.Caption := 'The graphics driver cannot draw this place';
+    FAreaText.Caption := Tr('The graphics driver cannot draw this place');
   FArea.Invalidate;
   Show3D;
 end;
@@ -584,11 +584,11 @@ end;
 procedure Twnd_newmap.Changed(Sender: TObject);
 begin
   if FInterior.Checked then
-    FHelp.Caption := 'Click where to place the interior. It will be in the sky, at height 1000.'
+    FHelp.Caption := Tr('Click where to place the interior. It will be in the sky, at height 1000.')
   else
-    FHelp.Caption := 'Click where you want to build your map.';
+    FHelp.Caption := Tr('Click where you want to build your map.');
   if FChosen = False then
-    FPlace.Caption := 'No location selected.'
+    FPlace.Caption := Tr('No location selected.')
   else if FInterior.Checked then
     FPlace.Caption := Format('X %.0f   Y %.0f   Z 1000', [MapX, MapY])
   else
@@ -600,7 +600,7 @@ procedure Twnd_newmap.CreateClick(Sender: TObject);
 begin
   if FileExists(FileName) then
   begin
-    ShowMessage('There is already a map with that name.');
+    ShowMessage(Tr('There is already a map with that name.'));
     exit;
   end;
   ModalResult := mrOk;
@@ -618,9 +618,9 @@ begin
   begin
     Screen.Cursor := crHourGlass;
     try
-      AddFloor(0, 'No floor');
+      AddFloor(0, Tr('No floor'));
       for i := 0 to High(FLOORS) do
-        AddFloor(FLOORS[i].id, FLOORS[i].name);
+        AddFloor(FLOORS[i].id, Tr(FLOORS[i].name));
     finally
       Screen.Cursor := crDefault;
     end;
@@ -765,8 +765,8 @@ begin
       Brush.Style := bsClear;
       if i = Length(FFloors) then
       begin
-        Words('Object', 32, OVERLAY_TEXT);
-        Words('Finder' + #$E2#$80#$A6, 48, OVERLAY_TEXT);
+        Words(Tr('Object'), 32, OVERLAY_TEXT);
+        Words(Tr('Finder') + #$E2#$80#$A6, 48, OVERLAY_TEXT);
         continue;
       end;
       if FFloors[i].image <> nil then
@@ -793,7 +793,7 @@ begin
     exit;
   if index = Length(FFloors) then
   begin
-    id := ChooseObject('Choose the floor');
+    id := ChooseObject(Tr('Choose the floor'));
     if id < 0 then
       exit;
     index := -1;
@@ -845,13 +845,13 @@ begin
   begin
     if id = 0 then
     begin
-      FFloorText.Caption := 'Floor: none';
+      FFloorText.Caption := Tr('Floor: none');
       exit;
     end;
     axis    := FlatAxis(low, high);
     side[0] := high[(axis + 1) mod 3] - low[(axis + 1) mod 3];
     side[1] := high[(axis + 2) mod 3] - low[(axis + 2) mod 3];
-    FFloorText.Caption := Format('Floor: %s (%d), %.1f x %.1f', [mainidelist[id].ModelName, id, side[0], side[1]]);
+    FFloorText.Caption := Format(Tr('Floor: %s (%d), %.1f x %.1f'), [mainidelist[id].ModelName, id, side[0], side[1]]);
   end;
 end;
 

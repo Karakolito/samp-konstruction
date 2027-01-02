@@ -12,7 +12,7 @@ unit u_objtools;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, u_overlay, u_hotkeys;
+  u_lang, Classes, SysUtils, Types, Math, Graphics, Controls, Forms, StdCtrls, ExtCtrls, u_overlay, u_hotkeys;
 
 const
   OBJTOOLS_WIDTH  = 314;
@@ -71,8 +71,8 @@ const
   OPTION_ROW   = 27;
   TURN_ROW     = 2;    // la fila de los giros, mas alta: el eje y debajo sus teclas
   TURN_HEIGHT  = 37;
-  PIVOT_TEXT   = 'Set as pivot';
-  SAVE_TEXT    = 'Add to Saved'#$20#$E2#$99#$A5;
+  PIVOT_TEXT   = {tr} 'Set as pivot';
+  SAVE_TEXT    = {tr} 'Add to Saved'#$20#$E2#$99#$A5;
 
   // las teclas de cada boton: el giro de 90 y el de -90
   TURNS: array[0..2, 0..1] of THotkey = (
@@ -87,7 +87,7 @@ var
   i: integer;
 begin
   inherited Create(AOwner);
-  Title := 'Object options';
+  Title := Tr('Object options');
   Attach;
 
   FBody := TPanel.Create(Self);
@@ -102,37 +102,37 @@ begin
   Put(GtaEditor.rotationtext, 0, TEXTS_TOP + TEXT_HEIGHT + 2, PANEL_WIDTH - 22 - OVERLAY_ICON, TEXT_HEIGHT);
   Put(GtaEditor.axisicon, PANEL_WIDTH - 16 - OVERLAY_ICON, TEXTS_TOP + 5, OVERLAY_ICON, OVERLAY_ICON);
 
-  AddOption('Swap for another object', 0, 1, SwapClick);
-  FHide := AddOption('Hide', 0, 2, HideClick) as TOverlayButton;
+  AddOption(Tr('Swap for another object'), 0, 1, SwapClick);
+  FHide := AddOption(Tr('Hide'), 0, 2, HideClick) as TOverlayButton;
   FHide.ShowHint := True;
-  FNote  := AddOption('Add note', 1, 1, NoteClick);
-  FProps := AddOption('Properties', 1, 2, PropsClick);
+  FNote  := AddOption(Tr('Add note'), 1, 1, NoteClick);
+  FProps := AddOption(Tr('Properties'), 1, 2, PropsClick);
   for i := 0 to 2 do
   begin
-    FTurns[i] := AddOption('Turn ' + Chr(Ord('X') + i), TURN_ROW, 0, nil) as TOverlayButton;
+    FTurns[i] := AddOption(Tr('Turn ') + Chr(Ord('X') + i), TURN_ROW, 0, nil) as TOverlayButton;
     FTurns[i].SetBounds(i * (THIRD + 4), FTurns[i].Top, THIRD, TURN_HEIGHT);
     FTurns[i].Tag           := i;
     FTurns[i].OnMouseDown   := TurnDown;
     FTurns[i].KeysBelow     := True;
     FTurns[i].ShowHint      := True;
   end;
-  AddOption('Reset rotation', 3, 1, ResetClick);
-  FBring := AddOption('Bring to camera', 3, 2, BringClick) as TOverlayButton;
+  AddOption(Tr('Reset rotation'), 3, 1, ResetClick);
+  FBring := AddOption(Tr('Bring to camera'), 3, 2, BringClick) as TOverlayButton;
   FBring.ShowHint := True;
-  FGroup := AddOption('Group', 4, 0, GroupClick);
-  FPrefab := AddOption('Create prefab', 4, 2, PrefabClick);
+  FGroup := AddOption(Tr('Group'), 4, 0, GroupClick);
+  FPrefab := AddOption(Tr('Create prefab'), 4, 2, PrefabClick);
   FPrefab.Visible := False;
-  FGroups := AddOption('Groups...', 4, 0, GroupsClick);
+  FGroups := AddOption(Tr('Groups...'), 4, 0, GroupsClick);
   FGroups.SetBounds(FGroups.Width - GROUPS_WIDTH, FGroups.Top, GROUPS_WIDTH, FGroups.Height);
-  FGroups.Hint     := 'All the groups this is in. An object can be in several';
+  FGroups.Hint     := Tr('All the groups this is in. An object can be in several');
   FGroups.ShowHint := True;
   FGroup.Width     := FGroups.Left - 4;
   FPrefab.SetBounds(FGroups.Left - 4 - HALF_GROUP, FPrefab.Top, HALF_GROUP, FPrefab.Height);
-  FPivot := AddOption(PIVOT_TEXT, 5, 1, PivotClick) as TOverlayButton;
-  FPivot.Hint     := 'The axes follow the sides of this object: for maps built at an angle';
+  FPivot := AddOption(Tr(PIVOT_TEXT), 5, 1, PivotClick) as TOverlayButton;
+  FPivot.Hint     := Tr('The axes follow the sides of this object: for maps built at an angle');
   FPivot.ShowHint := True;
-  FSave := AddOption(SAVE_TEXT, 5, 2, SaveClick);
-  FSave.Hint     := 'To find it again in "Saved", in the Object Finder';
+  FSave := AddOption(Tr(SAVE_TEXT), 5, 2, SaveClick);
+  FSave.Hint     := Tr('To find it again in "Saved", in the Object Finder');
   FSave.ShowHint := True;
 end;
 
@@ -196,7 +196,7 @@ begin
 
   text := GtaEditor.selectionname(GtaEditor.lb_selection.Items.Count, city.IPL[selipl].InstObjects[selitem].id);
   if (GtaEditor.lb_selection.Items.Count = 1) and city.IPL[selipl].InstObjects[selitem].rawcar then
-    text := 'raw position, ' + text;
+    text := Tr('raw position, ') + text;
   if FName.Caption <> text then
     FName.Caption := text;
   // de un prefab, el sitio y el giro de todo el
@@ -207,17 +207,17 @@ begin
     pose := PoseOf(city.IPL[selipl].InstObjects[selitem]);
   with city.IPL[selipl].InstObjects[selitem] do
   begin
-    GtaEditor.coordstext.Show_('Pos', Format('%0.4f, %0.4f, %0.4f', [pose.pos[0], pose.pos[1], pose.pos[2]]));
-    GtaEditor.rotationtext.Show_('Rot', Format('%0.4f, %0.4f, %0.4f', [pose.rot[0], pose.rot[1], pose.rot[2]]));
+    GtaEditor.coordstext.Show_(Tr('Pos'), Format('%0.4f, %0.4f, %0.4f', [pose.pos[0], pose.pos[1], pose.pos[2]]));
+    GtaEditor.rotationtext.Show_(Tr('Rot'), Format('%0.4f, %0.4f, %0.4f', [pose.rot[0], pose.rot[1], pose.rot[2]]));
     // en amarillo si el objeto ya tiene nota o alguna propiedad puesta
     if FHasNote <> (note <> '') then
     begin
       FHasNote := note <> '';
       MarkButton(FNote, FHasNote);
       if FHasNote then
-        FNote.Caption := 'Edit note'
+        FNote.Caption := Tr('Edit note')
       else
-        FNote.Caption := 'Add note';
+        FNote.Caption := Tr('Add note');
     end;
     if FIsStatic <> isstatic then
     begin
@@ -229,9 +229,9 @@ begin
       FIsSaved := not FIsSaved;
       MarkButton(FSave, FIsSaved);
       if FIsSaved then
-        FSave.Caption := 'Remove from Saved'
+        FSave.Caption := Tr('Remove from Saved')
       else
-        FSave.Caption := SAVE_TEXT;
+        FSave.Caption := Tr(SAVE_TEXT);
     end;
   end;
   if FIsPivot <> Pivot.IsPivot(selipl, selitem) then
@@ -239,9 +239,9 @@ begin
     FIsPivot := not FIsPivot;
     MarkButton(FPivot, FIsPivot);
     if FIsPivot then
-      FPivot.Caption := 'Remove pivot'
+      FPivot.Caption := Tr('Remove pivot')
     else
-      FPivot.Caption := PIVOT_TEXT;
+      FPivot.Caption := Tr(PIVOT_TEXT);
   end;
   if Visible = False then
   begin
@@ -281,13 +281,13 @@ begin
   begin
     keys := PairText(TURNS[i, 0], TURNS[i, 1]);
     FTurns[i].Keys := keys;
-    FTurns[i].Hint := Trim('Click: 90'#$C2#$B0'. Right-click: -90'#$C2#$B0'. ' + keys);
+    FTurns[i].Hint := Trim(Tr('Click: 90'#$C2#$B0'. Right-click: -90'#$C2#$B0'. ') + keys);
   end;
   FBring.Keys := HotkeyText(hkBring);
   FBring.Hint := HotkeyText(hkBring);
   FPivot.Keys := HotkeyText(hkPivot);
   FHide.Keys  := HotkeyText(hkHide);
-  FHide.Hint  := 'To work on what is behind. It is still saved and exported';
+  FHide.Hint  := Tr('To work on what is behind. It is still saved and exported');
 end;
 
 // Al pulsar y no al soltar: asi dos clics seguidos son dos giros, tambien con el derecho.
@@ -320,9 +320,9 @@ begin
   action := GroupAction(id);
   second := '';
   if PrefabSelected > 0 then
-    second := 'Unpack prefab'
+    second := Tr('Unpack prefab')
   else if action = gaUngroup then
-    second := 'Create prefab';
+    second := Tr('Create prefab');
   if FPrefab.Visible <> (second <> '') then
   begin
     FPrefab.Visible := second <> '';
@@ -334,16 +334,16 @@ begin
   case action of
     gaGroup:
     begin
-      text := 'Group these objects';
+      text := Tr('Group these objects');
       if id > 0 then
-        text := Fitting('New subgroup in ' + Groups[id - 1].name, 'New subgroup');
+        text := Fitting(Tr('New subgroup in ') + Groups[id - 1].name, Tr('New subgroup'));
     end;
-    gaUngroup: text := Fitting('Ungroup ' + Groups[id - 1].name, 'Ungroup');
-    gaRemove:  text := Fitting('Remove from ' + Groups[id - 1].name, 'Remove from group');
-    gaAdd:     text := Fitting('Add to ' + Groups[id - 1].name, 'Add to group');
+    gaUngroup: text := Fitting(Tr('Ungroup ') + Groups[id - 1].name, Tr('Ungroup'));
+    gaRemove:  text := Fitting(Tr('Remove from ') + Groups[id - 1].name, Tr('Remove from group'));
+    gaAdd:     text := Fitting(Tr('Add to ') + Groups[id - 1].name, Tr('Add to group'));
     else
     begin
-      text  := 'Group';
+      text  := Tr('Group');
       color := OVERLAY_DIM;   // hacen falta varios objetos
     end;
   end;
@@ -388,7 +388,7 @@ var
 begin
   if PrefabPicked then
   begin
-    ShowToast('It is already saved, in "Prefabs"');
+    ShowToast(Tr('It is already saved, in "Prefabs"'));
     exit;
   end;
   ids := nil;
@@ -404,7 +404,7 @@ begin
       end;
   end;
   if ids = nil then
-    ShowToast('A raw position cannot be saved')
+    ShowToast(Tr('A raw position cannot be saved'))
   else
     SaveObjects(ids, not FIsSaved);
 end;
@@ -413,12 +413,12 @@ procedure Twnd_objtools.SwapClick(Sender: TObject);
 begin
   if PrefabPicked then
   begin
-    ShowToast('Unpack the prefab to swap its objects');
+    ShowToast(Tr('Unpack the prefab to swap its objects'));
     exit;
   end;
   if city.IPL[selipl].InstObjects[selitem].id = SKIN_ID then
   begin
-    ShowToast('A raw position cannot be swapped');
+    ShowToast(Tr('A raw position cannot be swapped'));
     exit;
   end;
   // la de un vehiculo, solo por otro vehiculo

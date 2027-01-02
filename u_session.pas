@@ -15,7 +15,7 @@ unit u_session;
 interface
 
 uses
-  Classes, SysUtils, Math;
+  u_lang, Classes, SysUtils, Math;
 
 type
   TSession = class
@@ -81,7 +81,7 @@ begin
     MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) = False then
   begin
     SysUtils.DeleteFile(filename + '.tmp');
-    raise EInOutError.Create('The file is in use or read-only.');
+    raise EInOutError.Create(Tr('The file is in use or read-only.'));
   end;
 end;
 
@@ -160,7 +160,7 @@ end;
 procedure TSession.Load(lines: TStrings; out mapfile_: string; out unsaved_: boolean);
 begin
   if ReadHead(mapfile_, unsaved_) = False then
-    raise EInOutError.Create('The project file is damaged.');
+    raise EInOutError.Create(Tr('The project file is damaged.'));
   lines.LoadFromFile(ProjectFile);
   lines.Delete(0);
   lines.Delete(0);
@@ -190,7 +190,7 @@ begin
       Inc(n);
     until FileExists(name) = False;
     WriteWhole(name, lines);
-    ShowToast('Your previous project was kept in Maps');
+    ShowToast(Tr('Your previous project was kept in Maps'));
   finally
     lines.Free;
   end;
@@ -202,7 +202,7 @@ var
   text: string;
 begin
   Result := False;
-  fault  := 'Another editor is open.';
+  fault  := Tr('Another editor is open.');
   if FOwned = False then
     exit;
   Restart;
@@ -257,7 +257,7 @@ begin
   if Write(fault) then
     FSaved := GetTickCount64
   else
-    ShowToast('Autosave failed: ' + fault);
+    ShowToast(Tr('Autosave failed: ') + fault);
 end;
 
 function TSession.Countdown: string;
@@ -268,13 +268,13 @@ begin
   if GtaEditor.hasopenmap = False then
     exit;
   if FOwned = False then
-    exit('No autosave: another editor is open');
+    exit(Tr('No autosave: another editor is open'));
   if (FSaved > 0) and (GetTickCount64 - FSaved < SAVED_MS) then
-    exit('Autosaved');
+    exit(Tr('Autosaved'));
   if autosave_minutes = 0 then
     exit;
   left   := Max(0, (int64(FNext) - int64(GetTickCount64) + 999) div 1000);
-  Result := Format('Autosave %d:%.2d', [left div 60, left mod 60]);
+  Result := Format(Tr('Autosave %d:%.2d'), [left div 60, left mod 60]);
 end;
 
 procedure SetAutosave(minutes: integer);
