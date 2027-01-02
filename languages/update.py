@@ -4,7 +4,7 @@ Busca en el codigo los textos de la interfaz (los que van en Tr('...') y los de 
 con {tr}) y, en cada .po de esta carpeta, anade los que falten, sin traducir, y quita los que ya no se
 usan. Despues avisa de lo que este mal. Con --check solo avisa, sin escribir nada.
 
-Para otro idioma: copiar pt_BR.po con el codigo nuevo (es.po), cambiar Language y X-Language-Name en la
+Para otro idioma: copiar pt_BR.po con el codigo nuevo (fr.po), cambiar Language y X-Language-Name en la
 cabecera, vaciar o traducir los msgstr y anadirlo en <Resources> de editor_mod.lpi como LANG_xx.
 """
 import glob

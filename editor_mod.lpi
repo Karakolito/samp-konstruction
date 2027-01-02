@@ -8,15 +8,16 @@
       <ResourceType Value="res"/>
       <UseXPManifest Value="True"/>
       <Icon Value="0"/>
-      <Resources Count="2">
+      <Resources Count="3">
         <Resource_0 FileName="logo_layers.bin" Type="RCDATA" ResourceName="LOGO_LAYERS"/>
         <Resource_1 FileName="languages/pt_BR.po" Type="RCDATA" ResourceName="LANG_PT_BR"/>
+        <Resource_2 FileName="languages/es.po" Type="RCDATA" ResourceName="LANG_ES"/>
       </Resources>
     </General>
     <VersionInfo>
       <UseVersionInfo Value="True"/>
       <MajorVersionNr Value="1"/>
-      <MinorVersionNr Value="9"/>
+      <MinorVersionNr Value="10"/>
       <RevisionNr Value="0"/>
       <StringTable FileDescription="SA:MP Konstruction: Map Editor" ProductName="SA:MP Konstruction: Map Editor"/>
     </VersionInfo>

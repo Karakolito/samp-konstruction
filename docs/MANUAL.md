@@ -363,7 +363,7 @@ The look is shared: colors and panels in `u_overlay.pas`; buttons, check boxes, 
 
 Each language is a `.po` file in `languages/`, which you can edit with [Poedit](https://poedit.net) or any text editor. To fix a text, change its `msgstr`. To add a language:
 
-1. Copy `pt_BR.po` with the code of yours (`es.po`) and, in its header, change `Language` and `X-Language-Name`, the name shown in the options.
+1. Copy `pt_BR.po` with the code of yours (`fr.po`) and, in its header, change `Language` and `X-Language-Name`, the name shown in the options.
 2. Translate each `msgstr`. What is empty is shown in English.
 3. Put the file in a `Languages` folder next to `editor_mod.exe` to try it: it appears in "Editor Options" > "Language", without building anything.
 
@@ -372,7 +372,7 @@ keys between `%`; the `~` of the tutorial cards; the spaces at the start and the
 
 `python languages/update.py` adds the new texts of the code to every `.po`, removes the ones no longer used and warns about what is missing or wrong.
 
-For the language to come inside the program, add its file to `<Resources>` in `editor_mod.lpi`, as `LANG_ES`. In the code, every text of the interface is
+For the language to come inside the program, add its file to `<Resources>` in `editor_mod.lpi`, as `LANG_FR`. In the code, every text of the interface is
 written in English inside `Tr('...')` (`u_lang.pas`).
 
 ## For developers

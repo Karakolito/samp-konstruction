@@ -79,7 +79,7 @@ You can change them in "Menu" > "Controls". The rest are in the [manual](docs/MA
 
 ## Languages
 
-English and Brazilian Portuguese. Choose yours in "Editor Options" > "Language".
+English, Spanish and Brazilian Portuguese. Choose yours in "Editor Options" > "Language".
 
 Want to add another one, or fix a text? Each language is a single `.po` file: see [how to translate](docs/MANUAL.md#translating-the-editor).
 

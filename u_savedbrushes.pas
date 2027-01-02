@@ -166,8 +166,8 @@ begin
       card.Align    := alClient;
       card.Tag      := i;
       card.OnPaint  := CardPaint;
-      load   := button(i, Tr('Load'), INNER - 138, 48, LoadClick);
-      rename := button(i, Tr('Rename'), INNER - 86, 56, RenameClick);
+      load   := button(i, Tr('Load'), INNER - 146, 48, LoadClick);
+      rename := button(i, Tr('Rename'), INNER - 94, 64, RenameClick);
       remove := button(i, #$C3#$97, INNER - 26, 22, DeleteClick);
       remove.Hint     := Tr('Delete it');
       remove.ShowHint := True;
